@@ -2143,6 +2143,9 @@ Start writing formatted text here.\par
             form.append (rat_entry);
             dlg.set_extra_child (form);
 
+            var mark_s = source_buffer.create_mark (null, sel_s, true);
+            var mark_e = source_buffer.create_mark (null, sel_e, false);
+
             dlg.add_response ("cancel", "Cancel");
             dlg.add_response ("apply", "Apply Code");
             dlg.set_default_response ("apply");
@@ -2151,10 +2154,14 @@ Start writing formatted text here.\par
                 if (resp == "apply" && flat_codes.size > 0) {
                     uint idx = code_dd.selected;
                     string cid = flat_codes[(int) idx.clamp (0, flat_codes.size - 1)].id;
-                    string conf = ((Gtk.StringObject) conf_dd.selected_item).string;
-                    string val = ((Gtk.StringObject) val_dd.selected_item).string;
+                    var conf_obj = conf_dd.selected_item as Gtk.StringObject;
+                    var val_obj = val_dd.selected_item as Gtk.StringObject;
+                    string conf = conf_obj != null ? conf_obj.string : "high";
+                    string val = val_obj != null ? val_obj.string : "neutral";
                     Gtk.TextIter cur_s, cur_e;
-                    if (source_buffer.get_selection_bounds (out cur_s, out cur_e)) {
+                    source_buffer.get_iter_at_mark (out cur_s, mark_s);
+                    source_buffer.get_iter_at_mark (out cur_e, mark_e);
+                    if (cur_s.compare (cur_e) < 0) {
                         string cur_exc = source_buffer.get_text (cur_s, cur_e, false);
                         commit_qual_span_on_selection (
                             cur_s, cur_e, cur_exc, cid,
@@ -2165,6 +2172,8 @@ Start writing formatted text here.\par
                         );
                     }
                 }
+                if (!mark_s.get_deleted ()) source_buffer.delete_mark (mark_s);
+                if (!mark_e.get_deleted ()) source_buffer.delete_mark (mark_e);
             });
             dlg.present ((Gtk.Widget?) parent_window ?? this);
         }
@@ -2213,6 +2222,10 @@ Start writing formatted text here.\par
             string doc_after = get_clean_source_text ();
             string slice = Qual.QualSpanParser.extract_lines_slice (doc_after, sp.line_start, sp.line_end);
             sp.source_sha256 = Qual.QualSpanParser.compute_sha256 (slice);
+            if (svc.db == null) {
+                if (parent_window != null) parent_window.show_toast ("Qualitative database unavailable");
+                return;
+            }
             try {
                 svc.db.upsert_span (sp, svc.current_coder, rationale);
                 if (parent_window != null) {
@@ -2227,13 +2240,17 @@ Start writing formatted text here.\par
             Gtk.TextIter cursor;
             source_buffer.get_iter_at_mark (out cursor, source_buffer.get_insert ());
             int line_1b = cursor.get_line () + 1;
+            var svc = (panel_registry != null && panel_registry.qual_panel != null) ? panel_registry.qual_panel.service : null;
             var spans = Qual.QualSpanParser.parse_document (get_clean_source_text ());
+            string? first_visible = null;
             foreach (var sp in spans) {
+                if (svc != null && svc.blinded_mode && sp.coder_id != svc.current_coder) continue;
+                if (first_visible == null) first_visible = sp.span_id;
                 if (line_1b >= sp.line_start && line_1b <= sp.line_end) {
                     return sp.span_id;
                 }
             }
-            return spans.size > 0 ? spans[0].span_id : "document";
+            return first_visible ?? "document";
         }
 
         public void prompt_add_qual_memo () {
@@ -2264,10 +2281,16 @@ Start writing formatted text here.\par
                             author_id = svc.current_coder,
                             body = body
                         };
+                        if (svc.db == null) {
+                            if (parent_window != null) parent_window.show_toast ("Qualitative database unavailable");
+                            return;
+                        }
                         try {
                             svc.db.upsert_memo (memo, svc.current_coder, "Analytical memo added");
                             if (parent_window != null) parent_window.show_toast ("Saved analytical memo to ALCOA+ store");
-                        } catch (GLib.Error err) {}
+                        } catch (GLib.Error err) {
+                            if (parent_window != null) parent_window.show_toast (@"Memo save failed: $(err.message)");
+                        }
                     }
                 }
             });
@@ -2298,10 +2321,16 @@ Start writing formatted text here.\par
                         status = "Open",
                         message = msg_entry.text.strip ()
                     };
+                    if (svc.db == null) {
+                        if (parent_window != null) parent_window.show_toast ("Qualitative database unavailable");
+                        return;
+                    }
                     try {
                         svc.db.upsert_review_query (q, svc.current_coder, "CRA query raised");
                         if (parent_window != null) parent_window.show_toast ("Raised CRA review query");
-                    } catch (GLib.Error err) {}
+                    } catch (GLib.Error err) {
+                        if (parent_window != null) parent_window.show_toast (@"CRA query failed: $(err.message)");
+                    }
                 }
             });
             dlg.present ((Gtk.Widget?) parent_window ?? this);

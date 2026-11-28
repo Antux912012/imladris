@@ -337,10 +337,11 @@ namespace Imladris.Bridges.Cytoscape {
                             var rows = tp.get_root ().get_array ();
                             for (uint i = 0; i < rows.get_length (); i++) {
                                 var r = rows.get_object_element (i);
-                                if (r.has_member ("SUID") && r.has_member ("name")) {
+                                if (r.has_member ("SUID") && !r.get_null_member ("SUID") && r.has_member ("name") && !r.get_null_member ("name")) {
                                     int64 r_suid = r.get_int_member ("SUID");
                                     if (selected_suids.contains (r_suid.to_string ())) {
-                                        selected_names.add (r.get_string_member ("name"));
+                                        string? nm = r.get_string_member ("name");
+                                        if (nm != null && nm != "") selected_names.add (nm);
                                     }
                                 }
                             }
@@ -368,10 +369,17 @@ namespace Imladris.Bridges.Cytoscape {
                 throw new CyRestError.HTTP_FAILED ("No active Cytoscape network SUID.");
             }
             string fmt = (ext.down () == "png") ? "png" : "svg";
-            var msg = new Soup.Message ("GET", @"$(base_url ())/networks/$target_suid/views/first.$fmt");
+            string url = @"$(base_url ())/networks/$target_suid/views/first.$fmt";
+            var msg = new Soup.Message ("GET", url);
             try {
                 var bytes = yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, null);
-                if (msg.status_code < 200 || msg.status_code >= 300 || bytes == null) {
+                if (msg.status_code == 404) {
+                    var vmsg = new Soup.Message ("POST", @"$(base_url ())/networks/$target_suid/views");
+                    yield session.send_and_read_async (vmsg, GLib.Priority.DEFAULT, null);
+                    msg = new Soup.Message ("GET", url);
+                    bytes = yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, null);
+                }
+                if (msg.status_code < 200 || msg.status_code >= 300 || bytes == null || bytes.get_size () == 0) {
                     throw new CyRestError.HTTP_FAILED (@"CyREST image export returned HTTP $(msg.status_code)");
                 }
                 string parent = GLib.Path.get_dirname (dest_path);

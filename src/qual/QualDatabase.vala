@@ -432,7 +432,6 @@ namespace Imladris.Qual {
                         line_end = excluded.line_end,
                         byte_start = excluded.byte_start,
                         byte_end = excluded.byte_end,
-                        source_sha256 = excluded.source_sha256,
                         excerpt = excluded.excerpt,
                         domain = excluded.domain,
                         code_id = excluded.code_id,
@@ -453,6 +452,7 @@ namespace Imladris.Qual {
                     var prev = existing_map.get (sp.span_id);
                     if (prev != null) {
                         sp.created_utc = prev.created_utc;
+                        sp.source_sha256 = prev.source_sha256;
                     }
                     string? prev_json = prev != null ? prev.to_json () : null;
                     string new_json = sp.to_json ();
@@ -565,17 +565,31 @@ namespace Imladris.Qual {
             return counts;
         }
 
-        public Gee.HashMap<string, int> get_density_counts () {
+        public Gee.HashMap<string, int> get_density_counts (string? visible_only_to_coder = null) {
             var density = new Gee.HashMap<string, int> ();
-            string sql = """
-                SELECT node, COUNT(*) FROM (
-                    SELECT source_node AS node FROM network_edges
-                    UNION ALL
-                    SELECT target_node AS node FROM network_edges
-                ) GROUP BY node;
-            """;
+            bool filtered = (visible_only_to_coder != null && visible_only_to_coder != "");
+            string sql = filtered
+                ? """
+                    SELECT node, COUNT(*) FROM (
+                        SELECT ne.source_node AS node FROM network_edges ne
+                        LEFT JOIN spans s ON ne.evidence_span_id = s.span_id
+                        WHERE ne.evidence_span_id IS NULL OR s.coder_id = ?1
+                        UNION ALL
+                        SELECT ne.target_node AS node FROM network_edges ne
+                        LEFT JOIN spans s ON ne.evidence_span_id = s.span_id
+                        WHERE ne.evidence_span_id IS NULL OR s.coder_id = ?1
+                    ) GROUP BY node;
+                """
+                : """
+                    SELECT node, COUNT(*) FROM (
+                        SELECT source_node AS node FROM network_edges
+                        UNION ALL
+                        SELECT target_node AS node FROM network_edges
+                    ) GROUP BY node;
+                """;
             Sqlite.Statement stmt;
             if (db.prepare_v2 (sql, -1, out stmt) == Sqlite.OK) {
+                if (filtered) stmt.bind_text (1, visible_only_to_coder);
                 while (stmt.step () == Sqlite.ROW) {
                     string nid = stmt.column_text (0) ?? "";
                     int cnt = stmt.column_int (1);
@@ -813,7 +827,6 @@ namespace Imladris.Qual {
                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
                     ON CONFLICT(query_id) DO UPDATE SET
                         status = excluded.status,
-                        message = excluded.message,
                         resolution_note = excluded.resolution_note,
                         updated_utc = excluded.updated_utc;
                 """;
@@ -1011,6 +1024,26 @@ namespace Imladris.Qual {
         // =====================================================================
         // AUDIT TRAIL INSPECTION & IMMUTABILITY VERIFICATION
         // =====================================================================
+        public string export_audit_csv (int limit = 1000) {
+            var entries = list_audit_log (limit);
+            var sb = new GLib.StringBuilder ();
+            sb.append ("log_id,timestamp_utc,user_id,action,target_table,target_id,rationale\n");
+            foreach (var a in entries) {
+                string rat = (a.rationale ?? "").replace ("\"", "\"\"").replace ("\n", " ");
+                sb.append_printf (
+                    "%lld,\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\"\n",
+                    a.log_id,
+                    a.timestamp_utc.replace ("\"", "\"\""),
+                    a.user_id.replace ("\"", "\"\""),
+                    a.action.replace ("\"", "\"\""),
+                    a.target_table.replace ("\"", "\"\""),
+                    a.target_id.replace ("\"", "\"\""),
+                    rat
+                );
+            }
+            return sb.str;
+        }
+
         public Gee.ArrayList<QualAuditEntry> list_audit_log (int limit = 250) {
             var res = new Gee.ArrayList<QualAuditEntry> ();
             string sql = """

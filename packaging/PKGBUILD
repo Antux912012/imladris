@@ -1,6 +1,6 @@
 # Maintainer: Antonio De Gaetano <antux912012@users.noreply.github.com>
 pkgname=imladris
-pkgver=0.44.0
+pkgver=0.45.0
 pkgrel=1
 pkgdesc="Native scientific notebook IDE for Quarto, R, Python & Jupyter with GTK4 and AI"
 arch=('x86_64')
@@ -14,6 +14,7 @@ depends=(
     'libsecret'
     'libsoup3'
     'json-glib'
+    'sqlite'
     'libgee'
     'glib2'
     'hicolor-icon-theme'

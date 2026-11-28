@@ -56,7 +56,8 @@ namespace Imladris.Qual {
             string label,
             string node_type,
             string color_hex = "#88C0D0",
-            string domain_cat = "general"
+            string domain_cat = "general",
+            int initial_groundedness = 1
         ) {
             var existing = node_by_id.get (id);
             if (existing != null) return existing;
@@ -67,7 +68,8 @@ namespace Imladris.Qual {
                 label = label != "" ? label : id,
                 node_type = node_type,
                 domain_category = domain_cat,
-                color_hex = color_hex != "" ? color_hex : "#88C0D0"
+                color_hex = color_hex != "" ? color_hex : "#88C0D0",
+                groundedness = initial_groundedness
             };
             nodes.add (n);
             node_by_id.set (id, n);
@@ -149,16 +151,17 @@ namespace Imladris.Qual {
                 }
 
                 if (sp.entity_id != null && sp.entity_id != "") {
-                    var ent_node = g.ensure_node (sp.entity_id, sp.entity_id, "entity", "#A3BE8C", sp.domain);
+                    var ent_node = g.ensure_node (sp.entity_id, sp.entity_id, "entity", "#A3BE8C", sp.domain, 0);
                     ent_node.groundedness++;
                     g.add_or_accumulate_edge (sp.entity_id, sp.code_id, "tagged_with", 1.0, sp.span_id);
                 }
 
                 if (sp.file_path != "") {
                     string doc_base = GLib.Path.get_basename (sp.file_path);
-                    var doc_node = g.ensure_node (doc_base, doc_base, "document", "#EBCB8B", sp.domain);
+                    string doc_id = "doc:" + sp.file_path;
+                    var doc_node = g.ensure_node (doc_id, doc_base, "document", "#EBCB8B", sp.domain, 0);
                     doc_node.groundedness++;
-                    g.add_or_accumulate_edge (sp.code_id, doc_base, "appears_in", 1.0, sp.span_id);
+                    g.add_or_accumulate_edge (sp.code_id, doc_id, "appears_in", 1.0, sp.span_id);
 
                     string ukey = @"$(sp.file_path)::$(sp.line_start / 6)";
                     var ulist = doc_Unit_codes.get (ukey);
@@ -240,6 +243,8 @@ namespace Imladris.Qual {
             double temp = width * 0.12;
             double[] dx = new double[n];
             double[] dy = new double[n];
+            var idx_by_id = new Gee.HashMap<string, int> ();
+            for (int i = 0; i < n; i++) idx_by_id.set (g.nodes[i].id, i);
 
             int iters = (n > 200) ? 15 : (n > 100 ? 25 : 45);
             for (int iter = 0; iter < iters; iter++) {
@@ -259,9 +264,9 @@ namespace Imladris.Qual {
                 }
 
                 foreach (var e in g.edges) {
-                    int si = e.source_int - 1;
-                    int ti = e.target_int - 1;
-                    if (si < 0 || si >= n || ti < 0 || ti >= n) continue;
+                    if (!idx_by_id.has_key (e.source_id) || !idx_by_id.has_key (e.target_id)) continue;
+                    int si = idx_by_id.get (e.source_id);
+                    int ti = idx_by_id.get (e.target_id);
                     double vx = g.nodes[si].x - g.nodes[ti].x;
                     double vy = g.nodes[si].y - g.nodes[ti].y;
                     double dist = double.max (1.0, GLib.Math.sqrt (vx * vx + vy * vy));

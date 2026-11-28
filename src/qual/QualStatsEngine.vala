@@ -13,6 +13,8 @@ namespace Imladris.Qual {
     public class IrrResult : GLib.Object {
         public string metric_name { get; set; default = ""; }
         public double statistic { get; set; default = 0.0; }
+        public double ci_lower { get; set; default = 0.0; }
+        public double ci_upper { get; set; default = 0.0; }
         public double observed_agreement { get; set; default = 0.0; }
         public double expected_agreement { get; set; default = 0.0; }
         public double z_score { get; set; default = 0.0; }
@@ -23,6 +25,7 @@ namespace Imladris.Qual {
         public string interpretation { get; set; default = ""; }
 
         public static string interpret_kappa (double k) {
+            if (k.is_nan ()) return "Insufficient Data";
             if (k < 0.0) return "Poor (< 0.00)";
             if (k < 0.20) return "Slight (0.00–0.20)";
             if (k < 0.40) return "Fair (0.21–0.40)";
@@ -51,7 +54,10 @@ namespace Imladris.Qual {
         public int c_only_b { get; set; default = 0; }
         public int d_neither { get; set; default = 0; }
         public double odds_ratio { get; set; default = 1.0; }
+        public double or_ci_low { get; set; default = 0.0; }
+        public double or_ci_high { get; set; default = double.INFINITY; }
         public double fisher_p_two_sided { get; set; default = 1.0; }
+        public double fisher_q_bh { get; set; default = 1.0; }
         public double chi2_stat { get; set; default = 0.0; }
         public double chi2_p_value { get; set; default = 1.0; }
     }
@@ -146,7 +152,58 @@ namespace Imladris.Qual {
             res.expected_agreement = pe;
             res.z_score = z;
             res.p_value = pval;
+            double se1 = (1.0 - pe) > 1e-15 && dn > 0.0
+                ? GLib.Math.sqrt ((po * (1.0 - po)) / (dn * (1.0 - pe) * (1.0 - pe)))
+                : 0.0;
+            res.ci_lower = (kappa - 1.959964 * se1).clamp (-1.0, 1.0);
+            res.ci_upper = (kappa + 1.959964 * se1).clamp (-1.0, 1.0);
             res.interpretation = IrrResult.interpret_kappa (kappa);
+            return res;
+        }
+
+        /**
+         * Weighted Cohen's Kappa (linear or quadratic Fleiss-Cohen weights) for ordinal categories 0..n_cats-1.
+         */
+        public static IrrResult compute_weighted_cohens_kappa (int[] r1, int[] r2, int n_cats, bool quadratic = true) {
+            var res = new IrrResult () {
+                metric_name = quadratic ? "Weighted Cohen's Kappa (Quadratic)" : "Weighted Cohen's Kappa (Linear)",
+                n_raters = 2,
+                n_categories = n_cats
+            };
+            int n = int.min (r1.length, r2.length);
+            if (n == 0 || n_cats <= 1) return res;
+
+            int[,] mat = new int[n_cats, n_cats];
+            int[] r_sum = new int[n_cats];
+            int[] c_sum = new int[n_cats];
+            int valid_n = 0;
+            for (int i = 0; i < n; i++) {
+                if (r1[i] < 0 || r1[i] >= n_cats || r2[i] < 0 || r2[i] >= n_cats) continue;
+                mat[r1[i], r2[i]]++;
+                r_sum[r1[i]]++;
+                c_sum[r2[i]]++;
+                valid_n++;
+            }
+            res.n_units = valid_n;
+            if (valid_n == 0) return res;
+
+            double dn = (double) valid_n;
+            double kmax = (double) (n_cats - 1);
+            double do_sum = 0.0;
+            double de_sum = 0.0;
+            for (int i = 0; i < n_cats; i++) {
+                for (int j = 0; j < n_cats; j++) {
+                    double d = ((double) (i - j)).abs () / kmax;
+                    double w = quadratic ? (d * d) : d;
+                    do_sum += w * ((double) mat[i, j] / dn);
+                    de_sum += w * (((double) r_sum[i] / dn) * ((double) c_sum[j] / dn));
+                }
+            }
+            double kw = de_sum < 1e-15 ? 1.0 : (1.0 - do_sum / de_sum);
+            res.statistic = kw;
+            res.observed_agreement = 1.0 - do_sum;
+            res.expected_agreement = 1.0 - de_sum;
+            res.interpretation = IrrResult.interpret_kappa (kw);
             return res;
         }
 
@@ -245,7 +302,12 @@ namespace Imladris.Qual {
             }
             int k = cat_set.size;
             res.n_categories = k;
-            if (k <= 1) {
+            if (k == 0) {
+                res.statistic = 0.0;
+                res.interpretation = "Insufficient Data (0 ratings)";
+                return res;
+            }
+            if (k == 1) {
                 res.statistic = 1.0;
                 res.observed_agreement = 1.0;
                 res.expected_agreement = 1.0;
@@ -454,6 +516,10 @@ namespace Imladris.Qual {
                         double fp = fisher_exact_two_sided (a, b, c, d, out or_val);
                         double chi2;
                         double cp = chi_square_2x2 (a, b, c, d, false, out chi2);
+                        // Haldane-Anscombe corrected 95% Wald CI for Odds Ratio
+                        double ha_a = a + 0.5, ha_b = b + 0.5, ha_c = c + 0.5, ha_d = d + 0.5;
+                        double log_or = GLib.Math.log ((ha_a * ha_d) / (ha_b * ha_c));
+                        double se_or = GLib.Math.sqrt (1.0 / ha_a + 1.0 / ha_b + 1.0 / ha_c + 1.0 / ha_d);
                         var er = new EnrichmentResult () {
                             code_a = ci,
                             code_b = cj,
@@ -462,6 +528,8 @@ namespace Imladris.Qual {
                             c_only_b = c,
                             d_neither = d,
                             odds_ratio = or_val,
+                            or_ci_low = GLib.Math.exp (log_or - 1.959964 * se_or),
+                            or_ci_high = GLib.Math.exp (log_or + 1.959964 * se_or),
                             fisher_p_two_sided = fp,
                             chi2_stat = chi2,
                             chi2_p_value = cp
@@ -475,6 +543,16 @@ namespace Imladris.Qual {
                 if (x.fisher_p_two_sided > y.fisher_p_two_sided) return 1;
                 return 0;
             });
+            // Benjamini-Hochberg FDR q-value adjustment (step-up monotonic)
+            int m_tests = enrichments.size;
+            if (m_tests > 0) {
+                double min_q = 1.0;
+                for (int r = m_tests - 1; r >= 0; r--) {
+                    double raw_q = (enrichments[r].fisher_p_two_sided * (double) m_tests) / (double) (r + 1);
+                    min_q = double.min (min_q, double.min (1.0, raw_q));
+                    enrichments[r].fisher_q_bh = min_q;
+                }
+            }
             return matrix;
         }
 
@@ -532,10 +610,14 @@ namespace Imladris.Qual {
             var unit_map = new Gee.HashMap<string, Gee.HashMap<string, QualSpan>> ();
             var unit_keys = new Gee.ArrayList<string> ();
 
+            var coder_line_occ = new Gee.HashMap<string, int> ();
             foreach (var sp in all_spans) {
                 if (sp.coder_id == "" || sp.code_id == "") continue;
                 coders_set.add (sp.coder_id);
-                string ukey = @"$(sp.file_path):$(sp.line_start)";
+                string occ_key = @"$(sp.coder_id)|$(sp.file_path):$(sp.line_start)";
+                int occ = coder_line_occ.has_key (occ_key) ? coder_line_occ.get (occ_key) : 0;
+                coder_line_occ.set (occ_key, occ + 1);
+                string ukey = (occ == 0) ? @"$(sp.file_path):$(sp.line_start)" : @"$(sp.file_path):$(sp.line_start)#$occ";
                 var rmap = unit_map.get (ukey);
                 if (rmap == null) {
                     rmap = new Gee.HashMap<string, QualSpan> ();
@@ -635,11 +717,15 @@ namespace Imladris.Qual {
             var unit_map = new Gee.HashMap<string, Gee.HashMap<string, string>> ();
             var unit_keys = new Gee.ArrayList<string> ();
 
+            var coder_line_occ = new Gee.HashMap<string, int> ();
             foreach (var sp in all_spans) {
                 if (sp.coder_id == "" || sp.code_id == "") continue;
                 coders_set.add (sp.coder_id);
                 codes_set.add (sp.code_id);
-                string ukey = @"$(sp.file_path):$(sp.line_start)";
+                string occ_key = @"$(sp.coder_id)|$(sp.file_path):$(sp.line_start)";
+                int occ = coder_line_occ.has_key (occ_key) ? coder_line_occ.get (occ_key) : 0;
+                coder_line_occ.set (occ_key, occ + 1);
+                string ukey = (occ == 0) ? @"$(sp.file_path):$(sp.line_start)" : @"$(sp.file_path):$(sp.line_start)#$occ";
                 var rmap = unit_map.get (ukey);
                 if (rmap == null) {
                     rmap = new Gee.HashMap<string, string> ();
@@ -705,15 +791,15 @@ namespace Imladris.Qual {
             );
 
             if (enrichments.size > 0) {
-                sb.append ("| Code Pair ($A \\times B$) | Co-Occurs ($a$) | Odds Ratio | Fisher Exact $p$ | $\\chi^2$ Statistic |\n");
-                sb.append ("| :--- | ---: | ---: | ---: | ---: |\n");
+                sb.append ("| Code Pair ($A \\times B$) | Co-Occurs ($a$) | Odds Ratio | Fisher Exact $p$ | BH FDR $q$ | $\\chi^2$ Statistic |\n");
+                sb.append ("| :--- | ---: | ---: | ---: | ---: | ---: |\n");
                 int max_rows = int.min (10, enrichments.size);
                 for (int i = 0; i < max_rows; i++) {
                     var e = enrichments[i];
-                    string or_str = (e.odds_ratio.is_infinity () != 0) ? "Inf" : "%.3f".printf (e.odds_ratio);
+                    string or_str = (e.odds_ratio.is_nan () || e.odds_ratio.is_infinity () != 0) ? "Inf" : "%.3f".printf (e.odds_ratio);
                     sb.append_printf (
-                        "| `%s` × `%s` | %d | %s | %.4g | %.3f |\n",
-                        e.code_a, e.code_b, e.a_both, or_str, e.fisher_p_two_sided, e.chi2_stat
+                        "| `%s` × `%s` | %d | %s | %.4g | %.4g | %.3f |\n",
+                        e.code_a, e.code_b, e.a_both, or_str, e.fisher_p_two_sided, e.fisher_q_bh, e.chi2_stat
                     );
                 }
                 sb.append ("\n: Inter-rater reliability and Fisher's Exact code co-occurrence enrichment {#tbl-qual-biostats}\n\n");
@@ -749,31 +835,48 @@ con <- DBI::dbConnect(RSQLite::SQLite(), db_path)
 on.exit(DBI::dbDisconnect(con), add = TRUE)
 
 spans <- DBI::dbReadTable(con, "spans")
+spans <- spans[!is.na(spans$coder_id) & nzchar(spans$coder_id) & !is.na(spans$code_id) & nzchar(spans$code_id), , drop = FALSE]
 cat(sprintf("Loaded %d qualitative spans across %d coders.\n", nrow(spans), length(unique(spans$coder_id))))
 
-if (nrow(spans) > 0 && requireNamespace("irr", quietly = TRUE)) {
-  spans$unit <- paste(spans$file_path, spans$line_start, sep = ":")
+if (nrow(spans) > 0 && length(unique(spans$coder_id)) >= 2 && requireNamespace("irr", quietly = TRUE)) {
+  occ <- ave(seq_len(nrow(spans)), paste(spans$coder_id, spans$file_path, spans$line_start, sep = "|"), FUN = seq_along) - 1L
+  spans$unit <- ifelse(occ == 0L, paste(spans$file_path, spans$line_start, sep = ":"), sprintf("%s:%d#%d", spans$file_path, spans$line_start, occ))
   mat_df <- reshape(spans[, c("unit", "coder_id", "code_id")], idvar = "unit", timevar = "coder_id", direction = "wide")
-  rating_mat <- t(as.matrix(mat_df[, -1, drop = FALSE]))
-  ka <- irr::kripp.alpha(rating_mat, method = "nominal")
-  cat(sprintf("Krippendorff's alpha (nominal): %.6f (units = %d, raters = %d)\n", ka$value, ka$subjects, ka$raters))
+  if (ncol(mat_df) >= 3) {
+    rating_mat <- t(as.matrix(mat_df[, -1, drop = FALSE]))
+    ka <- irr::kripp.alpha(rating_mat, method = "nominal")
+    cat(sprintf("Krippendorff's alpha (nominal): %.6f (units = %d, raters = %d)\n", ka$value, ka$subjects, ka$raters))
+    if (nrow(rating_mat) >= 2) {
+      kf <- irr::kappam.fleiss(t(rating_mat))
+      cat(sprintf("Fleiss' kappa: %.6f (p = %.4g)\n", kf$value, kf$p.value))
+    }
+  }
 }
 
-# Fisher's Exact Test & Thematic Saturation Curve
+# Fisher's Exact Test (BH FDR) & Thematic Saturation Curve
 if (nrow(spans) > 0) {
-  units <- ifelse(!is.na(spans$entity_id) & nzchar(spans$entity_id), spans$entity_id, spans$file_path)
+  ent_vals <- if ("entity_id" %in% names(spans) && !is.null(spans$entity_id)) spans$entity_id else rep(NA_character_, nrow(spans))
+  units <- ifelse(!is.na(ent_vals) & nzchar(ent_vals), paste0(spans$file_path, "::", ent_vals), sprintf("%s::blk%d", spans$file_path, spans$line_start %/% 6L))
   codes <- sort(unique(spans$code_id))
   all_units <- unique(units)
   if (length(codes) >= 2 && length(all_units) >= 2) {
+    res_list <- list()
     for (i in seq_len(length(codes) - 1)) {
       for (j in (i + 1):length(codes)) {
         has_a <- all_units %in% units[spans$code_id == codes[i]]
         has_b <- all_units %in% units[spans$code_id == codes[j]]
         tbl <- matrix(c(sum(has_a & has_b), sum(has_a & !has_b), sum(!has_a & has_b), sum(!has_a & !has_b)), nrow = 2, byrow = TRUE)
         ft <- stats::fisher.test(tbl, alternative = "two.sided")
-        cat(sprintf("Fisher Exact [%s x %s]: co=%d, OR=%.4f, p=%.6g\n", codes[i], codes[j], tbl[1, 1], ft$estimate, ft$p.value))
+        res_list[[length(res_list) + 1L]] <- data.frame(
+          code_a = codes[i], code_b = codes[j], co = tbl[1, 1],
+          or = unname(ft$estimate), ci_low = ft$conf.int[1], ci_high = ft$conf.int[2], p = ft$p.value
+        )
       }
     }
+    enr_df <- do.call(rbind, res_list)
+    enr_df$q_bh <- stats::p.adjust(enr_df$p, method = "BH")
+    enr_df <- enr_df[order(enr_df$p), , drop = FALSE]
+    print(enr_df, row.names = FALSE)
   }
   docs <- unique(spans$file_path)
   seen <- character(0)

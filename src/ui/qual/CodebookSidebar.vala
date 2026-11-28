@@ -42,6 +42,7 @@ namespace Imladris.UI.Qual {
         private Gtk.ToggleButton blinded_toggle;
         private bool syncing_ui = false;
         private ulong state_hid = 0;
+        private uint coder_debounce_id = 0;
 
         public signal void apply_code_requested (string code_id);
         public signal void filter_by_code_requested (string? code_id);
@@ -62,6 +63,10 @@ namespace Imladris.UI.Qual {
         }
 
         public void cleanup () {
+            if (coder_debounce_id != 0) {
+                GLib.Source.remove (coder_debounce_id);
+                coder_debounce_id = 0;
+            }
             if (state_hid != 0 && service != null) {
                 service.disconnect (state_hid);
                 state_hid = 0;
@@ -115,13 +120,19 @@ namespace Imladris.UI.Qual {
                 tooltip_text = "Active Coder Identity (ALCOA+ user_id)"
             };
             coder_entry.changed.connect (() => {
-                string v = coder_entry.text.strip ();
-                if (v != "") {
-                    service.current_coder = v;
-                    if (service.blinded_mode) {
-                        service.state_changed ();
+                if (syncing_ui) return;
+                if (coder_debounce_id != 0) GLib.Source.remove (coder_debounce_id);
+                coder_debounce_id = GLib.Timeout.add (250, () => {
+                    coder_debounce_id = 0;
+                    string v = coder_entry.text.strip ();
+                    if (v != "" && v != service.current_coder) {
+                        service.current_coder = v;
+                        if (service.blinded_mode) {
+                            service.state_changed ();
+                        }
                     }
-                }
+                    return GLib.Source.REMOVE;
+                });
             });
 
             blinded_toggle = new Gtk.ToggleButton.with_label ("Blinded") {
@@ -242,6 +253,7 @@ namespace Imladris.UI.Qual {
                 }
             });
             selection_model.notify["selected-item"].connect (() => {
+                if (syncing_ui) return;
                 var item = selection_model.selected_item as CodebookRowItem;
                 filter_by_code_requested (item != null ? item.code_id : null);
             });
@@ -256,10 +268,14 @@ namespace Imladris.UI.Qual {
         }
 
         public void refresh () {
+            string? prev_sel_code = (selection_model.selected_item as CodebookRowItem)?.code_id;
             syncing_ui = true;
             blinded_toggle.active = service.blinded_mode;
-            if (coder_entry != null && coder_entry.text != service.current_coder) {
-                coder_entry.text = service.current_coder;
+            if (coder_entry != null) {
+                coder_entry.sensitive = !service.blinded_mode;
+                if (coder_entry.text.strip () != service.current_coder) {
+                    coder_entry.text = service.current_coder;
+                }
             }
             if (profile_dropdown != null && service.active_profile != null) {
                 for (int i = 0; i < service.profiles.size; i++) {
@@ -269,15 +285,18 @@ namespace Imladris.UI.Qual {
                     }
                 }
             }
-            syncing_ui = false;
 
             code_store.remove_all ();
-            if (service.active_profile == null || service.db == null) return;
+            if (service.active_profile == null || service.db == null) {
+                syncing_ui = false;
+                return;
+            }
 
             string? vis_coder = service.blinded_mode ? service.current_coder : null;
             var grounded = service.db.get_groundedness_counts (vis_coder);
-            var density = service.db.get_density_counts ();
+            var density = service.db.get_density_counts (vis_coder);
             string q = search_entry != null ? search_entry.text.strip ().down () : "";
+            uint restore_idx = Gtk.INVALID_LIST_POSITION;
 
             foreach (var cdef in service.active_profile.flatten_codes ()) {
                 if (q != "" && !cdef.label.down ().contains (q) && !cdef.id.down ().contains (q)) {
@@ -285,8 +304,15 @@ namespace Imladris.UI.Qual {
                 }
                 int g = grounded.has_key (cdef.id) ? grounded.get (cdef.id) : 0;
                 int d = density.has_key (cdef.id) ? density.get (cdef.id) : 0;
+                if (prev_sel_code != null && cdef.id == prev_sel_code) {
+                    restore_idx = code_store.get_n_items ();
+                }
                 code_store.append (new CodebookRowItem (cdef, g, d));
             }
+            if (restore_idx != Gtk.INVALID_LIST_POSITION) {
+                selection_model.selected = restore_idx;
+            }
+            syncing_ui = false;
         }
     }
 }

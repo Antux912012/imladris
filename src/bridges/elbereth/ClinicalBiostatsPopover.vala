@@ -60,13 +60,25 @@ namespace Imladris.Bridges.Elbereth {
             root_box.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
 
             stack.add_titled_with_icon (
-                build_power_calculator_tab (),
+                new Gtk.ScrolledWindow () {
+                    child = build_power_calculator_tab (),
+                    hscrollbar_policy = Gtk.PolicyType.NEVER,
+                    vscrollbar_policy = Gtk.PolicyType.AUTOMATIC,
+                    max_content_height = 500,
+                    propagate_natural_height = true
+                },
                 "power_calc",
                 "Power & Sample Size",
                 "accessories-calculator-symbolic"
             );
             stack.add_titled_with_icon (
-                build_clinical_templates_tab (),
+                new Gtk.ScrolledWindow () {
+                    child = build_clinical_templates_tab (),
+                    hscrollbar_policy = Gtk.PolicyType.NEVER,
+                    vscrollbar_policy = Gtk.PolicyType.AUTOMATIC,
+                    max_content_height = 500,
+                    propagate_natural_height = true
+                },
                 "clinical_templates",
                 "Clinical & Omics Studio",
                 "view-statistics-symbolic"
@@ -321,11 +333,7 @@ namespace Imladris.Bridges.Elbereth {
         }
 
         private double get_effective_hr () {
-            double hr = param1_spin.value;
-            if (GLib.Math.fabs (hr - 1.0) < 0.02) {
-                return 0.95;
-            }
-            return hr;
+            return param1_spin.value;
         }
 
         private static string sanitize_identifier (string raw, string fallback) {
@@ -368,7 +376,17 @@ namespace Imladris.Bridges.Elbereth {
                 arm_breakdown_row.subtitle = @"Arm 1: $(calc_n1) | Arm 2: $(calc_n2) (Cohen's d = %.2f)".printf (d);
             } else if (mode == 1) {
                 double diff = GLib.Math.fabs (p2 - p1);
-                if (diff < 0.005) diff = 0.005;
+                if (diff < 0.005) {
+                    calc_n1 = 0;
+                    calc_n2 = 0;
+                    calc_evaluable_n = 0;
+                    calc_enrolled_n = 0;
+                    arm_breakdown_row.subtitle = "Invalid: p1 and p2 must differ by at least 0.005";
+                    evaluable_n_row.subtitle = "N/A (null effect p1 == p2)";
+                    enrolled_n_row.subtitle = "N/A";
+                    power_curve_area.queue_draw ();
+                    return;
+                }
                 double p_bar = 0.5 * (p1 + p2);
                 double num = z_alpha * GLib.Math.sqrt (2.0 * p_bar * (1.0 - p_bar))
                            + z_beta * GLib.Math.sqrt (p1 * (1.0 - p1) + p2 * (1.0 - p2));
@@ -377,9 +395,21 @@ namespace Imladris.Bridges.Elbereth {
                 calc_n1 = (int) GLib.Math.ceil (cc);
                 calc_n2 = calc_n1;
                 calc_evaluable_n = calc_n1 + calc_n2;
-                arm_breakdown_row.subtitle = @"$(calc_n1) per arm (Δp = %.1f%%)".printf (diff * 100.0);
+                arm_breakdown_row.subtitle = @"$(calc_n1) per arm (Fleiss CC, Δp = %.1f%%)".printf (diff * 100.0);
             } else {
                 double hr = get_effective_hr ();
+                if (GLib.Math.fabs (hr - 1.0) < 0.02) {
+                    calc_n1 = 0;
+                    calc_n2 = 0;
+                    calc_evaluable_n = 0;
+                    calc_enrolled_n = 0;
+                    calc_events = 0;
+                    arm_breakdown_row.subtitle = "Invalid: Hazard Ratio cannot be 1.00 (null effect)";
+                    evaluable_n_row.subtitle = "N/A (HR = 1.00)";
+                    enrolled_n_row.subtitle = "N/A";
+                    power_curve_area.queue_draw ();
+                    return;
+                }
                 double ev_prob = double.max (0.05, p2);
                 double log_hr = GLib.Math.log (hr);
                 double req_events = 4.0 * GLib.Math.pow (z_alpha + z_beta, 2.0) / (log_hr * log_hr);
@@ -408,11 +438,12 @@ namespace Imladris.Bridges.Elbereth {
             if (mode == 0) {
                 double d = double.max (0.05, p1);
                 double k = double.max (0.10, p2);
-                double n1 = total_n / (1.0 + k);
-                double se = GLib.Math.sqrt ((1.0 + 1.0 / k) / double.max (1.0, n1));
+                double n1 = double.max (1.0, total_n / (1.0 + k) - (z_alpha * z_alpha) / (2.0 * (1.0 + k)));
+                double se = GLib.Math.sqrt ((1.0 + 1.0 / k) / n1);
                 return normal_cdf (d / se - z_alpha);
             } else if (mode == 1) {
-                double diff = double.max (0.005, GLib.Math.fabs (p2 - p1));
+                double diff = GLib.Math.fabs (p2 - p1);
+                if (diff < 0.005) return 0.0;
                 double n_arm = double.max (2.0, total_n / 2.0);
                 double p_bar = 0.5 * (p1 + p2);
                 double sd_null = GLib.Math.sqrt (2.0 * p_bar * (1.0 - p_bar));
@@ -463,11 +494,15 @@ namespace Imladris.Bridges.Elbereth {
             }
             cr.stroke ();
 
-            // Operating point marker
-            double op_x = pad_l + ((double) calc_evaluable_n / max_n) * plot_w;
-            cr.set_source_rgb (0.96, 0.62, 0.04);
-            cr.arc (op_x, y_target, 4.5, 0, 2 * GLib.Math.PI);
-            cr.fill ();
+            // Operating point marker (plotted at actual computed power for calc_evaluable_n)
+            if (calc_evaluable_n > 0) {
+                double op_x = pad_l + ((double) calc_evaluable_n / max_n) * plot_w;
+                double op_p = compute_power_for_total_n (calc_evaluable_n).clamp (0.0, 1.0);
+                double op_y = pad_t + plot_h * (1.0 - op_p);
+                cr.set_source_rgb (0.96, 0.62, 0.04);
+                cr.arc (op_x, op_y, 4.5, 0, 2 * GLib.Math.PI);
+                cr.fill ();
+            }
 
             cr.set_source_rgb (0.82, 0.86, 0.92);
             cr.set_font_size (10.0);
@@ -526,11 +561,15 @@ print(power_res)
 """.printf (param1_spin.value, alpha, power);
             } else if (endpoint_selector.selected == 1) {
                 return """```{r elbereth-power-prop}
-# ELBERETH ICH E9 POWER VERIFICATION: Two-Sample Proportions
-power_res <- stats::power.prop.test(p1 = %.2f, p2 = %.2f, sig.level = %.3f, power = %.2f, alternative = "two.sided")
-print(power_res)
+# ELBERETH ICH E9 POWER VERIFICATION: Two-Sample Proportions (Fleiss Continuity-Corrected)
+alpha <- %.3f; power <- %.2f; p1 <- %.3f; p2 <- %.3f
+z_alpha <- qnorm(1 - alpha / 2); z_beta <- qnorm(power)
+diff <- abs(p2 - p1); p_bar <- 0.5 * (p1 + p2)
+n_raw <- ((z_alpha * sqrt(2 * p_bar * (1 - p_bar)) + z_beta * sqrt(p1 * (1 - p1) + p2 * (1 - p2)))^2) / (diff^2)
+n_cc <- ceiling((n_raw / 4) * (1 + sqrt(1 + 4 / (n_raw * diff)))^2)
+cat(sprintf("Fleiss CC n/arm: %%d | Total Evaluable N: %%d\n", n_cc, 2 * n_cc))
 ```
-""".printf (param1_spin.value, param2_spin.value, alpha, power);
+""".printf (alpha, power, param1_spin.value, param2_spin.value);
             } else {
                 return """```{r elbereth-power-survival}
 # ELBERETH ICH E9 POWER VERIFICATION: Schoenfeld (1983) Log-Rank Survival Formula
@@ -568,17 +607,19 @@ print(f"Arm 1: {n1} | Arm 2: {n2} | Evaluable N = {n_eval} | Enrolled N = {n_enr
 """.printf (alpha, power, d, k, attrition);
             } else if (mode == 1) {
                 return """```{python elbereth-power-verify}
-# ELBERETH ICH E9 TWO-PROPORTION POWER & SAMPLE SIZE
+# ELBERETH ICH E9 TWO-PROPORTION POWER & SAMPLE SIZE (Fleiss Continuity-Corrected)
 import math
 from scipy.stats import norm
 
 alpha, power, p1, p2, attrition = %.3f, %.2f, %.3f, %.3f, %.2f
 z_alpha, z_beta = norm.ppf(1 - alpha / 2), norm.ppf(power)
+diff = abs(p1 - p2)
 p_bar = (p1 + p2) / 2.0
-n_per_arm = math.ceil(((z_alpha * math.sqrt(2 * p_bar * (1 - p_bar)) + z_beta * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))) ** 2) / max((p1 - p2) ** 2, 1e-12))
+n_raw = ((z_alpha * math.sqrt(2 * p_bar * (1 - p_bar)) + z_beta * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))) ** 2) / max(diff ** 2, 1e-12)
+n_per_arm = math.ceil((n_raw / 4.0) * ((1.0 + math.sqrt(1.0 + 4.0 / max(n_raw * diff, 1e-12))) ** 2))
 n_eval = 2 * n_per_arm
 n_enr = math.ceil(n_eval / max(1.0 - attrition, 0.01))
-print(f"n/arm = {n_per_arm} | Evaluable N = {n_eval} | Enrolled N = {n_enr}")
+print(f"Fleiss CC n/arm = {n_per_arm} | Evaluable N = {n_eval} | Enrolled N = {n_enr}")
 ```
 """.printf (alpha, power, param1_spin.value, param2_spin.value, attrition);
             }
@@ -622,15 +663,14 @@ if (requireNamespace("gtsummary", quietly = TRUE)) {
                     return """```{r cdisc-adtte-survival, message=FALSE, warning=FALSE}
 # CDISC ADTTE SURVIVAL ANALYSIS: Kaplan-Meier & Cox Proportional Hazards
 library(survival)
-surv_obj <- Surv(time = %s[["%s"]], event = %s[["%s"]])
-km_fit <- survfit(surv_obj ~ %s[["%s"]])
-cox_fit <- coxph(surv_obj ~ %s[["%s"]])
+km_fit <- survfit(Surv(%s, %s) ~ %s, data = %s)
+cox_fit <- coxph(Surv(%s, %s) ~ %s, data = %s)
 print(summary(cox_fit))
 plot(km_fit, col = c("#2563eb", "#dc2626"), lwd = 2,
      xlab = "Time", ylab = "Survival Probability",
      main = "Kaplan-Meier Survival Curve by %s")
 ```
-""".printf (df, aval, df, ev, df, arm, df, arm, arm);
+""".printf (aval, ev, arm, df, aval, ev, arm, df, arm);
                 case 2:
                     return """```{r clinical-forest-plot, message=FALSE, warning=FALSE}
 # SUBGROUP HAZARD RATIO / ODDS RATIO FOREST PLOT (95%% CI)
@@ -698,11 +738,12 @@ ax.set_xlabel("Time"); ax.set_ylabel("Survival Probability")
 ax.set_title("Kaplan-Meier Survival Curve by %s")
 plt.tight_layout(); plt.show()
 
+cph_df = pd.get_dummies(%s[["%s", "%s", "%s"]], columns=["%s"], drop_first=True)
 cph = CoxPHFitter()
-cph.fit(%s[["%s", "%s", "%s"]], duration_col="%s", event_col="%s")
+cph.fit(cph_df, duration_col="%s", event_col="%s")
 cph.print_summary()
 ```
-""".printf (df, arm, aval, ev, arm, df, aval, ev, arm, aval, ev);
+""".printf (df, arm, aval, ev, arm, df, aval, ev, arm, arm, aval, ev);
                 case 2:
                     return """```{python clinical-forest-py}
 # SUBGROUP HAZARD RATIO / ODDS RATIO FOREST PLOT (95%% CI)

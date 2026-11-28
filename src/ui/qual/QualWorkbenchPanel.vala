@@ -203,7 +203,16 @@ namespace Imladris.UI.Qual {
             memos_list = new Gtk.ListBox () { selection_mode = Gtk.SelectionMode.NONE, css_classes = { "boxed-list" } };
             vbox.append (memos_list);
 
-            vbox.append (new Gtk.Label ("Immutable ALCOA+ Audit Trail (Append-Only)") { css_classes = { "heading" }, xalign = 0 });
+            var audit_hdr = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+            audit_hdr.append (new Gtk.Label ("Immutable ALCOA+ Audit Trail (Append-Only)") { css_classes = { "heading" }, xalign = 0, hexpand = true });
+            var btn_export_audit = new Gtk.Button.with_label ("Export CSV") {
+                tooltip_text = "Export immutable ALCOA+ audit trail to CSV for regulatory inspection"
+            };
+            btn_export_audit.add_css_class ("flat");
+            btn_export_audit.clicked.connect (prompt_export_audit_csv);
+            audit_hdr.append (btn_export_audit);
+            vbox.append (audit_hdr);
+
             audit_list = new Gtk.ListBox () { selection_mode = Gtk.SelectionMode.NONE, css_classes = { "boxed-list" } };
             vbox.append (audit_list);
 
@@ -255,51 +264,57 @@ namespace Imladris.UI.Qual {
 
             clear_listbox (queries_list);
             var qs = service.db.list_review_queries ();
-            if (qs.size == 0) {
+            int q_shown = 0;
+            foreach (var q in qs) {
+                if (service.blinded_mode && q.raised_by != service.current_coder) continue;
+                q_shown++;
+                var r = new Adw.ActionRow () {
+                    title = @"[$(q.status)] Span $(q.span_id != "" ? q.span_id : "Document") — by $(q.raised_by)",
+                    subtitle = q.message + (q.resolution_note != null && q.resolution_note != "" ? @" | Resolution: $(q.resolution_note)" : ""),
+                    use_markup = false
+                };
+                string btn_lbl = (q.status == "Open") ? "Answer" : (q.status == "Answered" ? "Close" : "Reopen");
+                var btn_act = new Gtk.Button.with_label (btn_lbl) { valign = Gtk.Align.CENTER };
+                btn_act.add_css_class ("flat");
+                var q_ref = q;
+                btn_act.clicked.connect (() => prompt_resolve_cra_query (q_ref));
+                r.add_suffix (btn_act);
+                queries_list.append (r);
+            }
+            if (q_shown == 0) {
                 queries_list.append (new Adw.ActionRow () { title = "No open CRA queries", subtitle = "Right-click a coded span to raise an SDV or protocol query." });
-            } else {
-                foreach (var q in qs) {
-                    var r = new Adw.ActionRow () {
-                        title = @"[$(q.status)] Span $(q.span_id != "" ? q.span_id : "Document") — by $(q.raised_by)",
-                        subtitle = q.message + (q.resolution_note != null ? @" | Resolution: $(q.resolution_note)" : ""),
-                        use_markup = false
-                    };
-                    if (q.status != "Closed") {
-                        var btn_close = new Gtk.Button.with_label (q.status == "Open" ? "Answer" : "Close") { valign = Gtk.Align.CENTER };
-                        btn_close.add_css_class ("flat");
-                        var q_ref = q;
-                        btn_close.clicked.connect (() => {
-                            q_ref.status = (q_ref.status == "Open") ? "Answered" : "Closed";
-                            try { service.db.upsert_review_query (q_ref, service.current_coder, "CRA workflow transition"); } catch (GLib.Error e) {}
-                        });
-                        r.add_suffix (btn_close);
-                    }
-                    queries_list.append (r);
-                }
             }
 
             clear_listbox (memos_list);
             var memos = service.db.list_memos ();
-            if (memos.size == 0) {
+            int m_shown = 0;
+            foreach (var m in memos) {
+                if (service.blinded_mode && m.author_id != service.current_coder) continue;
+                m_shown++;
+                memos_list.append (new Adw.ActionRow () {
+                    title = @"$(m.target_id) · $(m.author_id) · $(m.created_utc)",
+                    subtitle = m.body,
+                    use_markup = false
+                });
+            }
+            if (m_shown == 0) {
                 memos_list.append (new Adw.ActionRow () { title = "No analytical memos yet", subtitle = "Attach theoretical or methodological memos to codes, entities, or spans." });
-            } else {
-                foreach (var m in memos) {
-                    memos_list.append (new Adw.ActionRow () {
-                        title = @"$(m.target_id) · $(m.author_id) · $(m.created_utc)",
-                        subtitle = m.body,
-                        use_markup = false
-                    });
-                }
             }
 
             clear_listbox (audit_list);
-            var logs = service.db.list_audit_log (40);
+            var logs = service.db.list_audit_log (100);
+            int a_shown = 0;
             foreach (var a in logs) {
+                if (service.blinded_mode && a.user_id != service.current_coder) continue;
+                a_shown++;
                 audit_list.append (new Adw.ActionRow () {
                     title = @"#$(a.log_id) $(a.action) on $(a.target_table) ($(a.target_id))",
                     subtitle = @"$(a.timestamp_utc) · user: $(a.user_id)" + (a.rationale != null ? @" · $(a.rationale)" : ""),
                     use_markup = false
                 });
+            }
+            if (a_shown == 0) {
+                audit_list.append (new Adw.ActionRow () { title = "No audit records for active filter", subtitle = "All span, memo, query, and AI adjudication actions are logged here." });
             }
 
             clear_listbox (ai_queue_list);
@@ -428,6 +443,57 @@ namespace Imladris.UI.Qual {
                 }
             });
             dlg.present ((Gtk.Widget?) main_window ?? this);
+        }
+
+        private void prompt_resolve_cra_query (QualReviewQuery q) {
+            string next_status = (q.status == "Open") ? "Answered" : (q.status == "Answered" ? "Closed" : "Open");
+            var dlg = new Adw.AlertDialog (
+                @"$(next_status == "Open" ? "Reopen" : (next_status == "Answered" ? "Answer" : "Close")) CRA Query",
+                @"$(q.message)"
+            );
+            var note_entry = new Gtk.Entry () {
+                text = q.resolution_note ?? "",
+                placeholder_text = "Enter resolution note / ALCOA+ rationale (required)..."
+            };
+            dlg.set_extra_child (note_entry);
+            dlg.add_response ("cancel", "Cancel");
+            dlg.add_response ("confirm", next_status == "Open" ? "Reopen" : "Save & Transition");
+            dlg.set_default_response ("confirm");
+            dlg.set_response_appearance ("confirm", Adw.ResponseAppearance.SUGGESTED);
+            dlg.response.connect ((resp) => {
+                if (resp == "confirm") {
+                    string note = note_entry.text.strip ();
+                    if (note == "") {
+                        if (main_window != null) main_window.show_toast ("Resolution note is required for ALCOA+ CRA workflow");
+                        return;
+                    }
+                    q.status = next_status;
+                    q.resolution_note = note;
+                    try {
+                        service.db.upsert_review_query (q, service.current_coder, @"CRA status -> $next_status: $note");
+                    } catch (GLib.Error e) {
+                        if (main_window != null) main_window.show_toast (@"CRA query update failed: $(e.message)");
+                    }
+                }
+            });
+            dlg.present ((Gtk.Widget?) main_window ?? this);
+        }
+
+        private void prompt_export_audit_csv () {
+            if (service.db == null) return;
+            var dlg = new Gtk.FileDialog () {
+                title = "Export Immutable ALCOA+ Audit Trail (CSV)",
+                initial_name = "imladris-alcoa-audit-log.csv"
+            };
+            dlg.save.begin (main_window, null, (o, r) => {
+                try {
+                    var f = dlg.save.end (r);
+                    if (f != null && f.get_path () != null) {
+                        GLib.FileUtils.set_contents (f.get_path (), service.db.export_audit_csv (5000));
+                        if (main_window != null) main_window.show_toast ("Exported ALCOA+ audit trail CSV");
+                    }
+                } catch (GLib.Error e) {}
+            });
         }
 
         internal static void clear_listbox (Gtk.ListBox lb) {

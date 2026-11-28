@@ -23,6 +23,8 @@ namespace Imladris.UI.Qual {
         private Gtk.DropDown sdv_dropdown;
         private Gtk.Label summary_label;
         private Gtk.Button clear_graph_filter_btn;
+        private Gtk.Button btn_quarto;
+        private Gtk.Button btn_csv;
         private string? code_filter = null;
         private Gee.ArrayList<EvidenceMatrixRow> current_rows;
 
@@ -99,7 +101,7 @@ namespace Imladris.UI.Qual {
             };
             filter_bar.append (summary_label);
 
-            var btn_quarto = new Gtk.Button.with_label ("Insert Quarto Table") {
+            btn_quarto = new Gtk.Button.with_label ("Insert Quarto Table") {
                 tooltip_text = "Insert active Evidence Matrix as a captioned Quarto Markdown table"
             };
             btn_quarto.add_css_class ("flat");
@@ -109,7 +111,7 @@ namespace Imladris.UI.Qual {
             });
             filter_bar.append (btn_quarto);
 
-            var btn_csv = new Gtk.Button.with_label ("Export CSV/TSV") {
+            btn_csv = new Gtk.Button.with_label ("Export CSV/TSV") {
                 tooltip_text = "Export Evidence Matrix to CSV or TSV file"
             };
             btn_csv.add_css_class ("flat");
@@ -188,6 +190,9 @@ namespace Imladris.UI.Qual {
 
         public void refresh () {
             coder_filter_entry.sensitive = !service.blinded_mode;
+            if (service.blinded_mode && coder_filter_entry.text != "") {
+                coder_filter_entry.text = "";
+            }
             clear_graph_filter_btn.visible = (service.selected_graph_nodes.size > 0);
 
             string? f_coder = coder_filter_entry.text.strip ();
@@ -227,6 +232,9 @@ namespace Imladris.UI.Qual {
                 total_spans += r.span_count;
             }
             summary_label.label = @"$(current_rows.size) matrix cells · $(total_spans) spans";
+            bool has_rows = (current_rows.size > 0);
+            if (btn_quarto != null) btn_quarto.sensitive = has_rows;
+            if (btn_csv != null) btn_csv.sensitive = has_rows;
         }
 
         private void prompt_export_delimited () {

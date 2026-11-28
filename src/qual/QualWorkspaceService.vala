@@ -231,7 +231,10 @@ namespace Imladris.Qual {
                 coder_list.sort ();
 
                 string snip = first.excerpt.replace ("\n", " ").strip ();
-                if (snip.length > 96) snip = snip.substring (0, 93) + "...";
+                if (snip.char_count () > 96) {
+                    int byte_end = snip.index_of_nth_char (93);
+                    snip = snip.substring (0, byte_end) + "...";
+                }
 
                 var row = new EvidenceMatrixRow ();
                 row.entity_label = ent;

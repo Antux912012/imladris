@@ -26,6 +26,13 @@ namespace Imladris.Bridges.Qual {
             if (up.has_prefix ("UNIPROTKB:")) return "UniProtKB:" + s.substring (10).strip ().up ();
             if (up.has_prefix ("UNIPROT:")) return "UniProtKB:" + s.substring (8).strip ().up ();
             if (up.has_prefix ("ENSEMBL:")) return "Ensembl:" + s.substring (8).strip ().up ();
+            if (up.has_prefix ("HGNC:")) return "HGNC:" + s.substring (5).strip ();
+            if (up.has_prefix ("DOID:")) return "DOID:" + s.substring (5).strip ();
+            if (up.has_prefix ("REACTOME:") || up.has_prefix ("R-HSA-")) {
+                return up.has_prefix ("REACTOME:") ? ("Reactome:" + s.substring (9).strip ().up ()) : ("Reactome:" + up);
+            }
+            if (up.has_prefix ("NCBIGENE:")) return "NCBIGene:" + s.substring (9).strip ();
+            if (up.has_prefix ("REFSEQ:")) return "RefSeq:" + s.substring (7).strip ().up ();
             if (up.has_prefix ("GO:")) {
                 string digits = s.substring (3).strip ();
                 return "GO:" + pad_digits (digits, 7);
@@ -42,8 +49,12 @@ namespace Imladris.Bridges.Qual {
             }
 
             // Pattern-based recognition
-            if (up.has_prefix ("ENSG") || up.has_prefix ("ENSMUSG") || up.has_prefix ("ENST")) {
+            if (up.has_prefix ("ENSG") || up.has_prefix ("ENSMUSG") || up.has_prefix ("ENSRNOG") ||
+                up.has_prefix ("ENST") || up.has_prefix ("ENSMUST") || up.has_prefix ("ENSP")) {
                 return "Ensembl:" + up;
+            }
+            if (up.has_prefix ("NM_") || up.has_prefix ("NP_") || up.has_prefix ("NR_") || up.has_prefix ("XM_")) {
+                return "RefSeq:" + up;
             }
             if (is_all_digits (s) && s.length >= 6 && s.length <= 10 && hint.contains ("sec")) {
                 return "SEC-CIK:" + pad_digits (s, 10);
@@ -54,7 +65,7 @@ namespace Imladris.Bridges.Qual {
                 return "UniProtKB:" + up;
             }
             if (hint.contains ("ensembl")) {
-                return "Ensembl:" + s;
+                return "Ensembl:" + up;
             }
             if (hint.contains ("go")) {
                 return is_all_digits (s) ? ("GO:" + pad_digits (s, 7)) : ("GO:" + up);
@@ -89,11 +100,14 @@ namespace Imladris.Bridges.Qual {
                         sb.append_len ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
                         var p = new Json.Parser ();
                         p.load_from_data (sb.str, -1);
-                        var obj = p.get_root ().get_object ();
-                        if (obj.has_member ("results") && obj.get_array_member ("results").get_length () > 0) {
-                            var r0 = obj.get_array_member ("results").get_object_element (0);
-                            if (r0.has_member ("primaryAccession")) {
-                                return "UniProtKB:" + r0.get_string_member ("primaryAccession");
+                        var root = p.get_root ();
+                        if (root != null && root.get_node_type () == Json.NodeType.OBJECT) {
+                            var obj = root.get_object ();
+                            if (obj.has_member ("results") && obj.get_array_member ("results").get_length () > 0) {
+                                var r0 = obj.get_array_member ("results").get_object_element (0);
+                                if (r0.has_member ("primaryAccession") && !r0.get_null_member ("primaryAccession")) {
+                                    return "UniProtKB:" + r0.get_string_member ("primaryAccession");
+                                }
                             }
                         }
                     }
@@ -106,9 +120,12 @@ namespace Imladris.Bridges.Qual {
                         sb.append_len ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
                         var p = new Json.Parser ();
                         p.load_from_data (sb.str, -1);
-                        var obj = p.get_root ().get_object ();
-                        if (obj.has_member ("id")) {
-                            return "Ensembl:" + obj.get_string_member ("id");
+                        var root = p.get_root ();
+                        if (root != null && root.get_node_type () == Json.NodeType.OBJECT) {
+                            var obj = root.get_object ();
+                            if (obj.has_member ("id") && !obj.get_null_member ("id")) {
+                                return "Ensembl:" + obj.get_string_member ("id").up ();
+                            }
                         }
                     }
                 }
@@ -352,24 +369,31 @@ Do NOT wrap the JSON in conversational prose. Every suggestion enters human-in-t
                 if (cid == "") continue;
 
                 var sp = new QualSpan ();
-                sp.span_id = a.has_member ("span_id") ? a.get_string_member ("span_id") : QualSpan.generate_short_id ();
-                sp.file_path = a.has_member ("file_path") ? a.get_string_member ("file_path") : default_file_path;
-                sp.line_start = a.has_member ("line_start") ? int.max (1, (int) a.get_int_member ("line_start")) : 1;
-                sp.line_end = a.has_member ("line_end") ? int.max (sp.line_start, (int) a.get_int_member ("line_end")) : sp.line_start;
+                sp.file_path = (a.has_member ("file_path") && !a.get_null_member ("file_path")) ? a.get_string_member ("file_path") : default_file_path;
+                bool has_line = a.has_member ("line_start") && !a.get_null_member ("line_start");
+                sp.line_start = has_line ? int.max (1, (int) a.get_int_member ("line_start")) : 1;
+                sp.line_end = (a.has_member ("line_end") && !a.get_null_member ("line_end")) ? int.max (sp.line_start, (int) a.get_int_member ("line_end")) : sp.line_start;
                 sp.domain = domain;
                 sp.code_id = cid;
                 sp.coder_id = actor_id;
-                sp.valence = a.has_member ("valence") ? a.get_string_member ("valence") : "";
-                sp.confidence = a.has_member ("confidence") ? a.get_string_member ("confidence") : "high";
+                sp.valence = (a.has_member ("valence") && !a.get_null_member ("valence")) ? a.get_string_member ("valence") : "";
+                sp.confidence = (a.has_member ("confidence") && !a.get_null_member ("confidence")) ? a.get_string_member ("confidence") : "high";
                 if (a.has_member ("entity_id") && !a.get_null_member ("entity_id")) {
                     sp.entity_id = YavannaQualResolver.normalize_entity_id (a.get_string_member ("entity_id"), resolver);
                 }
-                sp.excerpt = a.has_member ("excerpt") ? a.get_string_member ("excerpt") : @"$source_label ($rule_desc)";
+                sp.excerpt = (a.has_member ("excerpt") && !a.get_null_member ("excerpt")) ? a.get_string_member ("excerpt") : @"$source_label ($rule_desc)";
+                // Deterministic span_id for idempotent re-runs of quantitative chunks
+                if (a.has_member ("span_id") && !a.get_null_member ("span_id")) {
+                    sp.span_id = a.get_string_member ("span_id");
+                } else {
+                    string det_seed = @"$source_label|$(sp.entity_id ?? "")|$cid|$(sp.line_start)";
+                    sp.span_id = "qh-" + QualSpanParser.compute_sha256 (det_seed).substring (0, 8);
+                }
                 string resolved_path = sp.file_path;
                 if (resolved_path != "" && !GLib.Path.is_absolute (resolved_path) && svc.workspace_dir != "") {
                     resolved_path = GLib.Path.build_filename (svc.workspace_dir, resolved_path);
                 }
-                if (resolved_path != "" && GLib.FileUtils.test (resolved_path, GLib.FileTest.EXISTS)) {
+                if (has_line && resolved_path != "" && GLib.FileUtils.test (resolved_path, GLib.FileTest.EXISTS)) {
                     sp.file_path = resolved_path;
                     try {
                         string doc_txt;
@@ -380,7 +404,8 @@ Do NOT wrap the JSON in conversational prose. Every suggestion enters human-in-t
                         sp.source_sha256 = QualSpanParser.compute_sha256 (sp.excerpt);
                     }
                 } else {
-                    sp.source_sha256 = QualSpanParser.compute_sha256 (sp.excerpt);
+                    if (resolved_path != "") sp.file_path = resolved_path;
+                    sp.source_sha256 = QualSpanParser.compute_sha256 (@"$(sp.excerpt)|$rule_desc");
                 }
 
                 svc.db.upsert_span (sp, actor_id, @"Arekyer hook ($source_label): $rule_desc");
@@ -403,7 +428,9 @@ Do NOT wrap the JSON in conversational prose. Every suggestion enters human-in-t
         public static string generate_r_hook_snippet (string df_name = "deseq2_res") {
             return """```{r arekyer-qual-hook}
 # Emit .qual-hook.json mapping quantitative DESeq2 thresholds to qualitative tags
-sig_hits <- subset(%s, !is.na(padj) & padj < 0.05 & abs(log2FoldChange) > 1.5)
+df_in <- as.data.frame(%s)
+if (!"gene_id" %%in%% names(df_in)) df_in$gene_id <- rownames(df_in)
+sig_hits <- subset(df_in, !is.na(padj) & padj < 0.05 & abs(log2FoldChange) > 1.5)
 ann <- lapply(seq_len(nrow(sig_hits)), function(i) {
   r <- sig_hits[i, ]
   list(

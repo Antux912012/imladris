@@ -142,6 +142,13 @@ namespace Imladris.Qual {
             b.end_object ();
         }
 
+        private static string safe_json_str (Json.Object o, string key, string fallback) {
+            if (o.has_member (key) && !o.get_null_member (key)) {
+                return o.get_string_member (key) ?? fallback;
+            }
+            return fallback;
+        }
+
         public static QualGraph deserialize (string cx2_json) throws GLib.Error {
             var g = new QualGraph ();
             var parser = new Json.Parser ();
@@ -153,6 +160,8 @@ namespace Imladris.Qual {
 
             var int_to_str_id = new Gee.HashMap<int, string> ();
             var arr = root.get_array ();
+
+            // Pass 1: networkAttributes and nodes (aspect order in CX2 is not guaranteed)
             for (uint i = 0; i < arr.get_length (); i++) {
                 var elem = arr.get_element (i);
                 if (elem.get_node_type () != Json.NodeType.OBJECT) continue;
@@ -162,16 +171,16 @@ namespace Imladris.Qual {
                     var na = obj.get_array_member ("networkAttributes");
                     if (na.get_length () > 0) {
                         var n0 = na.get_object_element (0);
-                        if (n0.has_member ("name")) g.name = n0.get_string_member ("name");
-                        if (n0.has_member ("domain")) g.domain = n0.get_string_member ("domain");
+                        g.name = safe_json_str (n0, "name", g.name);
+                        g.domain = safe_json_str (n0, "domain", g.domain);
                     }
                 } else if (obj.has_member ("nodes")) {
                     var narr = obj.get_array_member ("nodes");
                     for (uint j = 0; j < narr.get_length (); j++) {
                         var no = narr.get_object_element (j);
-                        int iid = no.has_member ("id") ? (int) no.get_int_member ("id") : (int) (j + 1);
-                        double x = no.has_member ("x") ? no.get_double_member ("x") : 0.0;
-                        double y = no.has_member ("y") ? no.get_double_member ("y") : 0.0;
+                        int iid = (no.has_member ("id") && !no.get_null_member ("id")) ? (int) no.get_int_member ("id") : (int) (j + 1);
+                        double x = (no.has_member ("x") && !no.get_null_member ("x")) ? no.get_double_member ("x") : 0.0;
+                        double y = (no.has_member ("y") && !no.get_null_member ("y")) ? no.get_double_member ("y") : 0.0;
                         string nid = @"n-$iid";
                         string lbl = nid;
                         string ntype = "code";
@@ -180,18 +189,18 @@ namespace Imladris.Qual {
                         int grnd = 1;
                         int dens = 0;
                         bool sdv = true;
-                        if (no.has_member ("v")) {
+                        if (no.has_member ("v") && !no.get_null_member ("v")) {
                             var v = no.get_object_member ("v");
-                            if (v.has_member ("name")) nid = v.get_string_member ("name");
-                            if (v.has_member ("label")) lbl = v.get_string_member ("label");
-                            if (v.has_member ("node_type")) ntype = v.get_string_member ("node_type");
-                            if (v.has_member ("domain_category")) dcat = v.get_string_member ("domain_category");
-                            if (v.has_member ("color")) col = v.get_string_member ("color");
-                            if (v.has_member ("groundedness")) grnd = (int) v.get_int_member ("groundedness");
-                            if (v.has_member ("density")) dens = (int) v.get_int_member ("density");
-                            if (v.has_member ("sdv_verified")) sdv = v.get_boolean_member ("sdv_verified");
+                            nid = safe_json_str (v, "name", nid);
+                            lbl = safe_json_str (v, "label", nid);
+                            ntype = safe_json_str (v, "node_type", ntype);
+                            dcat = safe_json_str (v, "domain_category", dcat);
+                            col = safe_json_str (v, "color", col);
+                            if (v.has_member ("groundedness") && !v.get_null_member ("groundedness")) grnd = (int) v.get_int_member ("groundedness");
+                            if (v.has_member ("density") && !v.get_null_member ("density")) dens = (int) v.get_int_member ("density");
+                            if (v.has_member ("sdv_verified") && !v.get_null_member ("sdv_verified")) sdv = v.get_boolean_member ("sdv_verified");
                         }
-                        var node = g.ensure_node (nid, lbl, ntype, col, dcat);
+                        var node = g.ensure_node (nid, lbl, ntype, col, dcat, grnd);
                         node.int_id = iid;
                         node.x = x;
                         node.y = y;
@@ -200,37 +209,35 @@ namespace Imladris.Qual {
                         node.sdv_verified = sdv;
                         int_to_str_id.set (iid, nid);
                     }
-                } else if (obj.has_member ("edges")) {
-                    var earr = obj.get_array_member ("edges");
-                    for (uint j = 0; j < earr.get_length (); j++) {
-                        var eo = earr.get_object_element (j);
-                        int s_int = (int) eo.get_int_member ("s");
-                        int t_int = (int) eo.get_int_member ("t");
-                        string? s_id = int_to_str_id.get (s_int);
-                        string? t_id = int_to_str_id.get (t_int);
-                        if (s_id == null || t_id == null) continue;
-                        string inter = "co_occurs";
-                        double w = 1.0;
-                        string? sp_id = null;
-                        if (eo.has_member ("v")) {
-                            var v = eo.get_object_member ("v");
-                            if (v.has_member ("interaction")) inter = v.get_string_member ("interaction");
-                            if (v.has_member ("weight")) w = v.get_double_member ("weight");
-                            if (v.has_member ("evidence_span_id")) sp_id = v.get_string_member ("evidence_span_id");
+                }
+            }
+
+            // Pass 2: edges
+            for (uint i = 0; i < arr.get_length (); i++) {
+                var elem = arr.get_element (i);
+                if (elem.get_node_type () != Json.NodeType.OBJECT) continue;
+                var obj = elem.get_object ();
+                if (!obj.has_member ("edges")) continue;
+                var earr = obj.get_array_member ("edges");
+                for (uint j = 0; j < earr.get_length (); j++) {
+                    var eo = earr.get_object_element (j);
+                    int s_int = (int) eo.get_int_member ("s");
+                    int t_int = (int) eo.get_int_member ("t");
+                    string? s_id = int_to_str_id.get (s_int);
+                    string? t_id = int_to_str_id.get (t_int);
+                    if (s_id == null || t_id == null) continue;
+                    string inter = "co_occurs";
+                    double w = 1.0;
+                    string? sp_id = null;
+                    if (eo.has_member ("v") && !eo.get_null_member ("v")) {
+                        var v = eo.get_object_member ("v");
+                        inter = safe_json_str (v, "interaction", inter);
+                        if (v.has_member ("weight") && !v.get_null_member ("weight")) w = v.get_double_member ("weight");
+                        if (v.has_member ("evidence_span_id") && !v.get_null_member ("evidence_span_id")) {
+                            sp_id = v.get_string_member ("evidence_span_id");
                         }
-                        var edge = new QualGraphEdge () {
-                            int_id = eo.has_member ("id") ? (int) eo.get_int_member ("id") : (int) (g.edges.size + 1),
-                            id = @"e-$(g.edges.size + 1)",
-                            source_int = s_int,
-                            target_int = t_int,
-                            source_id = s_id,
-                            target_id = t_id,
-                            interaction = inter,
-                            weight = w,
-                            evidence_span_id = sp_id
-                        };
-                        g.edges.add (edge);
                     }
+                    g.add_or_accumulate_edge (s_id, t_id, inter, w, sp_id);
                 }
             }
             return g;
@@ -390,8 +397,13 @@ namespace Imladris.Qual {
                 int ds = block.index_of ("<data ", p);
                 if (ds < 0) break;
                 int gt = block.index_of_char ('>', ds);
-                int de = block.index_of ("</data>", ds);
-                if (gt < 0 || de < 0 || de < gt) break;
+                if (gt < 0) break;
+                if (gt > ds && block[gt - 1] == '/') {
+                    p = gt + 1;
+                    continue;
+                }
+                int de = block.index_of ("</data>", gt);
+                if (de < 0) break;
                 string key = extract_xml_attr (block.substring (ds, gt - ds + 1), "<data ", "key");
                 string val = unescape_xml (block.substring (gt + 1, de - gt - 1).strip ());
                 switch (key) {
@@ -415,8 +427,13 @@ namespace Imladris.Qual {
                 int ds = block.index_of ("<data ", p);
                 if (ds < 0) break;
                 int gt = block.index_of_char ('>', ds);
-                int de = block.index_of ("</data>", ds);
-                if (gt < 0 || de < 0 || de < gt) break;
+                if (gt < 0) break;
+                if (gt > ds && block[gt - 1] == '/') {
+                    p = gt + 1;
+                    continue;
+                }
+                int de = block.index_of ("</data>", gt);
+                if (de < 0) break;
                 string key = extract_xml_attr (block.substring (ds, gt - ds + 1), "<data ", "key");
                 string val = unescape_xml (block.substring (gt + 1, de - gt - 1).strip ());
                 switch (key) {
@@ -432,6 +449,10 @@ namespace Imladris.Qual {
             return s
                 .replace ("&quot;", "\"")
                 .replace ("&apos;", "'")
+                .replace ("&#39;", "'")
+                .replace ("&#10;", "\n")
+                .replace ("&#x0A;", "\n")
+                .replace ("&#x0a;", "\n")
                 .replace ("&lt;", "<")
                 .replace ("&gt;", ">")
                 .replace ("&amp;", "&");

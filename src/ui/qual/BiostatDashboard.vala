@@ -173,15 +173,22 @@ namespace Imladris.UI.Qual {
             QualStatsEngine.analyze_workspace_irr (all_spans, out last_cohen, out last_kripp, out diffs);
             last_fleiss = QualStatsEngine.compute_workspace_fleiss_kappa (all_spans);
 
-            row_cohen.subtitle = @"κ = %.4f · Po = %.3f · Pe = %.3f · N = $(last_cohen.n_units) · p = %.3g ($(last_cohen.interpretation))".printf (
-                last_cohen.statistic, last_cohen.observed_agreement, last_cohen.expected_agreement, last_cohen.p_value
-            );
-            row_fleiss.subtitle = @"κ_F = %.4f · Raters = $(last_fleiss.n_raters) · Units = $(last_fleiss.n_units) · p = %.3g ($(last_fleiss.interpretation))".printf (
-                last_fleiss.statistic, last_fleiss.p_value
-            );
-            row_kripp.subtitle = @"α = %.4f · Raters = $(last_kripp.n_raters) · Units = $(last_kripp.n_units) ($(last_kripp.interpretation))".printf (
-                last_kripp.statistic
-            );
+            row_cohen.subtitle = (last_cohen.n_units > 0 && !last_cohen.statistic.is_nan ())
+                ? @"κ = %.4f (95%% CI: %.3f–%.3f) · Po = %.3f · Pe = %.3f · N = $(last_cohen.n_units) · p = %.3g ($(last_cohen.interpretation))".printf (
+                    last_cohen.statistic, last_cohen.ci_lower, last_cohen.ci_upper,
+                    last_cohen.observed_agreement, last_cohen.expected_agreement, last_cohen.p_value
+                )
+                : @"N/A ($(last_cohen.interpretation))";
+            row_fleiss.subtitle = (last_fleiss.n_units > 0 && !last_fleiss.statistic.is_nan ())
+                ? @"κ_F = %.4f · Raters = $(last_fleiss.n_raters) · Units = $(last_fleiss.n_units) · p = %.3g ($(last_fleiss.interpretation))".printf (
+                    last_fleiss.statistic, last_fleiss.p_value
+                )
+                : @"N/A ($(last_fleiss.interpretation))";
+            row_kripp.subtitle = (last_kripp.n_units > 0 && !last_kripp.statistic.is_nan ())
+                ? @"α = %.4f · Raters = $(last_kripp.n_raters) · Units = $(last_kripp.n_units) ($(last_kripp.interpretation))".printf (
+                    last_kripp.statistic
+                )
+                : @"N/A ($(last_kripp.interpretation))";
 
             QualWorkbenchPanel.clear_listbox (diffs_list);
             if (diffs.size == 0) {
@@ -216,11 +223,11 @@ namespace Imladris.UI.Qual {
                 });
             } else {
                 foreach (var e in last_enrichments) {
-                    string or_s = (e.odds_ratio.is_infinity () != 0) ? "∞" : "%.2f".printf (e.odds_ratio);
+                    string or_s = (e.odds_ratio.is_nan () || e.odds_ratio.is_infinity () != 0) ? "∞" : "%.2f".printf (e.odds_ratio);
                     var r = new Adw.ActionRow () {
                         title = @"$(e.code_a) × $(e.code_b)",
-                        subtitle = @"Co-occurs: $(e.a_both) | Odds Ratio: $or_s | Fisher p = %.4g | χ² = %.3f (p = %.4g)".printf (
-                            e.fisher_p_two_sided, e.chi2_stat, e.chi2_p_value
+                        subtitle = @"Co-occurs: $(e.a_both) | OR: $or_s | Fisher p = %.4g | q_BH = %.4g | χ² = %.3f".printf (
+                            e.fisher_p_two_sided, e.fisher_q_bh, e.chi2_stat
                         ),
                         use_markup = false
                     };

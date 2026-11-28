@@ -27,6 +27,8 @@ namespace Imladris.UI.Qual {
         private double drag_start_x = 0.0;
         private double drag_start_y = 0.0;
         private bool showing_imported_graph = false;
+        private bool is_panning = false;
+        private QualGraphNode? hovered_node = null;
 
         public signal void insert_figure_requested (string quarto_snippet);
 
@@ -97,6 +99,22 @@ namespace Imladris.UI.Qual {
             btn_import.clicked.connect (prompt_import_network);
             bar.append (btn_import);
 
+            var btn_fit = new Gtk.Button.with_label ("Fit View") {
+                tooltip_text = "Zoom and center graph to fit viewport"
+            };
+            btn_fit.add_css_class ("flat");
+            btn_fit.clicked.connect (fit_view_to_canvas);
+            bar.append (btn_fit);
+
+            var btn_r_chunk = new Gtk.Button.with_label ("Copy R Chunk") {
+                tooltip_text = "Insert reproducible R igraph / ggraph network analysis chunk"
+            };
+            btn_r_chunk.add_css_class ("flat");
+            btn_r_chunk.clicked.connect (() => {
+                insert_figure_requested (build_r_igraph_chunk ());
+            });
+            bar.append (btn_r_chunk);
+
             bar.append (new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0) { hexpand = true });
 
             status_lbl = new Gtk.Label ("0 nodes") {
@@ -114,8 +132,10 @@ namespace Imladris.UI.Qual {
             canvas.set_draw_func (draw_network);
 
             var click_ctrl = new Gtk.GestureClick ();
-            click_ctrl.pressed.connect ((n_press, x, y) => {
-                handle_canvas_click (x, y);
+            click_ctrl.released.connect ((n_press, x, y) => {
+                if (!is_panning) {
+                    handle_canvas_click (x, y);
+                }
             });
             canvas.add_controller (click_ctrl);
 
@@ -123,17 +143,43 @@ namespace Imladris.UI.Qual {
             drag_ctrl.drag_begin.connect ((sx, sy) => {
                 drag_start_x = pan_x;
                 drag_start_y = pan_y;
+                is_panning = false;
             });
             drag_ctrl.drag_update.connect ((ox, oy) => {
+                if (ox.abs () > 4.0 || oy.abs () > 4.0) {
+                    is_panning = true;
+                }
                 pan_x = drag_start_x + ox;
                 pan_y = drag_start_y + oy;
                 canvas.queue_draw ();
             });
+            drag_ctrl.drag_end.connect ((ox, oy) => {
+                is_panning = false;
+            });
             canvas.add_controller (drag_ctrl);
+
+            var motion_ctrl = new Gtk.EventControllerMotion ();
+            motion_ctrl.motion.connect ((x, y) => {
+                var hit = find_node_at_view_pos (x, y);
+                if (hit != hovered_node) {
+                    hovered_node = hit;
+                    canvas.tooltip_text = hit != null
+                        ? @"$(hit.label) [$(hit.node_type)] · ID: $(hit.id)\nGroundedness: $(hit.groundedness) · Density: $(hit.density) · SDV: $(hit.sdv_verified ? "Verified" : "Modified")"
+                        : null;
+                    canvas.queue_draw ();
+                }
+            });
+            canvas.add_controller (motion_ctrl);
 
             var scroll_ctrl = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.VERTICAL);
             scroll_ctrl.scroll.connect ((dx, dy) => {
-                zoom = (zoom * (dy < 0 ? 1.12 : 0.89)).clamp (0.35, 3.5);
+                double factor = (dy < 0) ? 1.12 : 0.89;
+                double new_zoom = (zoom * factor).clamp (0.25, 4.0);
+                double cx = canvas.get_width () / 2.0;
+                double cy = canvas.get_height () / 2.0;
+                pan_x = cx - ((cx - pan_x) / zoom) * new_zoom;
+                pan_y = cy - ((cy - pan_y) / zoom) * new_zoom;
+                zoom = new_zoom;
                 canvas.queue_draw ();
                 return true;
             });
@@ -167,24 +213,54 @@ namespace Imladris.UI.Qual {
             }
             graph = NetworkBuilder.build_from_workspace (service, layout_mode, open_buffers);
             status_lbl.label = @"$(graph.nodes.size) nodes · $(graph.edges.size) edges";
+            fit_view_to_canvas ();
+        }
+
+        public void fit_view_to_canvas () {
+            if (graph == null || graph.nodes.size == 0) {
+                zoom = 1.0;
+                pan_x = 0.0;
+                pan_y = 0.0;
+                canvas.queue_draw ();
+                return;
+            }
+            double min_x = graph.nodes[0].x, max_x = graph.nodes[0].x;
+            double min_y = graph.nodes[0].y, max_y = graph.nodes[0].y;
+            foreach (var n in graph.nodes) {
+                if (n.x < min_x) min_x = n.x;
+                if (n.x > max_x) max_x = n.x;
+                if (n.y < min_y) min_y = n.y;
+                if (n.y > max_y) max_y = n.y;
+            }
+            double cw = double.max (320.0, canvas.get_width () > 0 ? canvas.get_width () : 480.0);
+            double ch = double.max (220.0, canvas.get_height () > 0 ? canvas.get_height () : 320.0);
+            double gw = double.max (80.0, (max_x - min_x) + 120.0);
+            double gh = double.max (80.0, (max_y - min_y) + 120.0);
+            zoom = double.min ((cw * 0.88) / gw, (ch * 0.85) / gh).clamp (0.3, 2.2);
+            double gcx = (min_x + max_x) / 2.0;
+            double gcy = (min_y + max_y) / 2.0;
+            pan_x = (cw / 2.0) - gcx * zoom;
+            pan_y = (ch / 2.0) - gcy * zoom;
             canvas.queue_draw ();
         }
 
-        private void handle_canvas_click (double view_x, double view_y) {
+        private QualGraphNode? find_node_at_view_pos (double view_x, double view_y) {
             double gx = (view_x - pan_x) / zoom;
             double gy = (view_y - pan_y) / zoom;
-
-            QualGraphNode? hit = null;
-            foreach (var n in graph.nodes) {
+            for (int i = graph.nodes.size - 1; i >= 0; i--) {
+                var n = graph.nodes[i];
                 double r = (14.0 + GLib.Math.sqrt (n.groundedness) * 4.0).clamp (14.0, 32.0);
                 double dx = gx - n.x;
                 double dy = gy - n.y;
                 if (dx * dx + dy * dy <= (r + 4.0) * (r + 4.0)) {
-                    hit = n;
-                    break;
+                    return n;
                 }
             }
+            return null;
+        }
 
+        private void handle_canvas_click (double view_x, double view_y) {
+            var hit = find_node_at_view_pos (view_x, view_y);
             if (hit != null) {
                 var sel = new Gee.ArrayList<string> ();
                 sel.add (hit.id);
@@ -265,7 +341,7 @@ namespace Imladris.UI.Qual {
         }
 
         private async void push_to_cytoscape_async () {
-            rebuild_graph ();
+            if (!showing_imported_graph) rebuild_graph ();
             var client = CyRestClient.get_default ();
             string cy_layout = (layout_mode == GraphLayoutMode.HIERARCHICAL) ? "hierarchical" : "force-directed";
             try {
@@ -296,7 +372,7 @@ namespace Imladris.UI.Qual {
         }
 
         private async void insert_svg_figure_async () {
-            rebuild_graph ();
+            if (!showing_imported_graph) rebuild_graph ();
             string fig_dir = GLib.Path.build_filename (service.workspace_dir, "figures");
             GLib.DirUtils.create_with_parents (fig_dir, 0755);
             string fname = "qual-network-" + new GLib.DateTime.now_utc ().format ("%Y%m%d-%H%M%S") + ".svg";
@@ -323,7 +399,7 @@ namespace Imladris.UI.Qual {
         }
 
         private void prompt_export_network () {
-            rebuild_graph ();
+            if (!showing_imported_graph) rebuild_graph ();
             var dlg = new Gtk.FileDialog () {
                 title = "Export Qualitative Network (.cx2 or .graphml)",
                 initial_name = "qualitative-network.cx2"
@@ -357,13 +433,26 @@ namespace Imladris.UI.Qual {
                             : Cx2Serializer.deserialize (raw);
                         showing_imported_graph = true;
                         status_lbl.label = @"$(graph.nodes.size) nodes · $(graph.edges.size) edges (imported)";
-                        canvas.queue_draw ();
+                        fit_view_to_canvas ();
                         if (parent_window != null) parent_window.show_toast (@"Imported $(graph.nodes.size) nodes from $(GLib.Path.get_basename (p))");
                     }
-                } catch (GLib.Error e) {
+                    } catch (GLib.Error e) {
                     if (parent_window != null) parent_window.show_toast (@"Network import failed: $(e.message)");
                 }
             });
+        }
+
+        private string build_r_igraph_chunk () {
+            return """```{r qual-network-igraph, message=FALSE, warning=FALSE}
+# Reproducible Qualitative Network Analysis (GraphML -> igraph centrality)
+library(igraph)
+g <- igraph::read_graph("qualitative-network.graphml", format = "graphml")
+deg <- igraph::degree(g, mode = "all")
+bet <- igraph::betweenness(g, directed = TRUE)
+cat(sprintf("Nodes: %d | Edges: %d | Density: %.4f\n", igraph::vcount(g), igraph::ecount(g), igraph::edge_density(g)))
+print(head(sort(deg, decreasing = TRUE), 10))
+```
+""";
         }
     }
 }

@@ -429,6 +429,7 @@ namespace Imladris.Qual {
                     string attr_block;
                     if (try_match_span_at (doc_text, i, out end_pos, out excerpt, out attr_block)) {
                         var span = new QualSpan ();
+                        span.created_utc = "";
                         span.file_path = file_path;
                         span.byte_start = i;
                         span.byte_end = end_pos;
@@ -482,6 +483,9 @@ namespace Imladris.Qual {
             }
             if (span.source_uri != null && span.source_uri != "") {
                 sb.append_printf (" uri=\"%s\"", escape_attr (span.source_uri));
+            }
+            if (span.created_utc != "") {
+                sb.append_printf (" created=\"%s\"", escape_attr (span.created_utc));
             }
             var extra_keys = new Gee.ArrayList<string> ();
             foreach (var k in span.extra_attrs.keys) extra_keys.add (k);

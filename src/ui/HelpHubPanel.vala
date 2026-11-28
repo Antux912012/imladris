@@ -24,6 +24,7 @@ namespace Imladris.UI {
         private Gtk.ListBox catalog_list;
         private ManualDescriptor? active_manual = null;
         private string active_search_highlight = "";
+        private uint open_generation = 0;
         private ulong theme_hid = 0;
         private ulong dark_hid = 0;
         private ulong catalog_hid = 0;
@@ -306,11 +307,27 @@ namespace Imladris.UI {
         public async void open_manual_async (string manual_id) {
             var m = client.find_manual (manual_id);
             if (m == null) return;
+            uint my_gen = ++open_generation;
             active_manual = m;
+            select_sidebar_row_by_id (manual_id);
             string md = yield client.get_manual_markdown_async (manual_id, false);
+            if (my_gen != open_generation) return;
             string html = render_manual_html (m, md, active_search_highlight);
             active_search_highlight = "";
             web_view.load_html (html, "file:///");
+        }
+
+        private void select_sidebar_row_by_id (string manual_id) {
+            if (catalog_list == null) return;
+            var ch = catalog_list.get_first_child ();
+            while (ch != null) {
+                var row = ch as Gtk.ListBoxRow;
+                if (row != null && row.get_data<string> ("manual-id") == manual_id) {
+                    catalog_list.select_row (row);
+                    return;
+                }
+                ch = ch.get_next_sibling ();
+            }
         }
 
         public void lookup_and_jump (string symbol, string? lang_hint) {

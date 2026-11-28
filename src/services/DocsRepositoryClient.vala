@@ -82,7 +82,9 @@ namespace Imladris.Services {
                 GLib.FileUtils.get_contents (p, out raw);
                 var parser = new Json.Parser ();
                 parser.load_from_data (raw, -1);
-                var obj = parser.get_root ().get_object ();
+                var root = parser.get_root ();
+                if (root == null || root.get_node_type () != Json.NodeType.OBJECT) return;
+                var obj = root.get_object ();
                 foreach (string k in obj.get_members ()) {
                     etags.set (k, obj.get_string_member (k));
                 }
