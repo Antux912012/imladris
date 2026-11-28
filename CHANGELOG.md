@@ -2,6 +2,21 @@
 
 All notable changes to **Imladris** are documented in this file.
 
+## [0.45.0] - 2026-11-28
+
+### Added
+- **Qualitative Analysis Engine (`QualDatabase`, `QualWorkspaceService`, `QualSpanParser`):** Plain-text Pandoc `{.qual}` spans backed by SQLite WAL sidecar (`.imladris-qual.db`), SHA-256 Source Data Verification (SDV), immutable ALCOA+ `audit_log`, Blinded Dual-Coding mode, hierarchical Codebook Sidebar, and virtualized Evidence Matrix with Quarto/CSV/TSV export.
+- **Qualitative Biostatistical Engine:** Native computation of Cohen's Kappa, Fleiss' Kappa, Krippendorff's Alpha, Fisher's Exact enrichment, and Thematic Saturation Curves.
+- **Bidirectional Cytoscape Bridge & Native Graph View (`CyRestClient`):** Bidirectional Cytoscape CyREST (`localhost:1234`) synchronization, lossless CX2 and GraphML exchange, and a native GTK4/Cairo Qualitative Graph View.
+- **11-Domain Help & Documentation Hub (`HelpHubPanel`, `DocsRepositoryClient`):** Inline `F1` symbol lookup across 11 domains with manual ETag updates and SHA-256-verified offline cache.
+- **Global Legal & Compliance Register (`docs/legal/`):** Added EU/UK/US compliance suite (`PRIVACY_POLICY.md`, `TERMS_AND_CONDITIONS.md`, `COOKIE_AND_STORAGE_POLICY.md`, `RIGHT_OF_WITHDRAWAL.md`, `ACCESSIBILITY_STATEMENT.md`, `LICENSES_AND_DPA_REGISTER.md`, `DATA_MAP_AND_COMPLIANCE_AUDIT.md`).
+
+### Changed & Fixed
+- **Hardware Compatibility (`main.vala`):** Added adaptive `GSK_RENDERER` guard supporting Intel 4th-Gen (Haswell) integrated graphics through modern GPUs.
+- **Independent Security & Reliability Hardening:** Disabled `allow_file_access_from_file_urls` and `allow_universal_access_from_file_urls` in `WebViewFactory`; removed auto-fetch on map in `HelpHubPanel`; enforced `airgapped` checks in `QualSubsystemBridges`; removed unconditional `GALAXY_API_KEY` injection in `PlatformUtils`; gated MCP `.tex` execution behind `IMLADRIS_MCP_ALLOW_EXEC=1`; added `-no-shell-escape` to LaTeX exports; disabled symlink copying in `SandboxController`; enforced `https://` for non-local AI endpoints; fixed `WebSyncService` signal cleanup and `Window` null-path guards.
+- **License Alignment:** Aligned `PRIVACY.md` and `NOTICE` to `Apache-2.0` for core studio code and `GPL-3.0-or-later` for bundled `data/icons/papirus/` symbolic icons.
+- **Verified:** All 18/18 Meson test suites pass (`GSETTINGS_BACKEND=memory`).
+
 ## [0.44.0] - 2026-11-26
 
 ### Added

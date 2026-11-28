@@ -5,6 +5,15 @@ SPDX-License-Identifier: Apache-2.0
 
 # FlatPark Release Changelog (`io.github.Antux912012.Imladris`)
 
+## [0.45.0] - 2026-11-28 — Stable Release (`stable` branch, `Apache-2.0`)
+
+- **Qualitative Analysis Engine & ALCOA+ Provenance:** Added plain-text Pandoc `{.qual}` spans backed by an SQLite WAL sidecar (`.imladris-qual.db`), SHA-256 Source Data Verification (SDV), immutable ALCOA+ `audit_log`, Blinded Dual-Coding mode, hierarchical Codebook Sidebar, and virtualized Evidence Matrix with Quarto/CSV/TSV exports.
+- **Biostatistical Agreement & Enrichment:** Native Cohen's Kappa, Fleiss' Kappa, Krippendorff's Alpha, Fisher's Exact enrichment, and Thematic Saturation Curves.
+- **Bidirectional Cytoscape Bridge & Native Graph View:** Bidirectional Cytoscape CyREST (`localhost:1234`) sync, lossless CX2 and GraphML exchange, and a native GTK4/Cairo Qualitative Graph View.
+- **11-Domain Help & Documentation Hub & Hardware Guard:** Added inline `F1` symbol lookup with manual ETag updates and SHA-256 offline cache, plus an adaptive `GSK_RENDERER` guard for Intel 4th-Gen (Haswell) through modern GPUs.
+- **Security, Privacy & Legal Compliance:** Disabled WebKitGTK `file://` universal access, removed auto-fetch on Help Hub map, added `-no-shell-escape` on LaTeX exports, gated MCP `.tex` execution behind `IMLADRIS_MCP_ALLOW_EXEC=1`, aligned `PRIVACY.md` and `NOTICE` to `Apache-2.0` core + Papirus `GPL-3.0-or-later`, and published EU/UK/US legal & accessibility documentation (`docs/legal/`).
+- **Verified:** All 18/18 Meson test suites pass (`GSETTINGS_BACKEND=memory`).
+
 ## [0.44.0] - 2026-11-26 — Stable Release (`stable` branch, `Apache-2.0`)
 
 - **Left/Right Review Notes Sidebar (`Ctrl+Alt+M` / `Ctrl+Shift+R`):** Professors, reviewers, and co-authors can now attach threaded chat-style review comments to specific lines or line ranges without modifying source code. Notes are saved cleanly in `.imladris/reviews/*.comments.json` sidecars with gutter badges, fuzzy re-anchoring, multi-reviewer merge, and Markdown rebuttal export.
