@@ -42,11 +42,13 @@ namespace Imladris.Qual {
         public Gee.ArrayList<QualGraphNode> nodes { get; owned set; }
         public Gee.ArrayList<QualGraphEdge> edges { get; owned set; }
         public Gee.HashMap<string, QualGraphNode> node_by_id { get; owned set; }
+        private Gee.HashMap<string, QualGraphEdge> edge_by_key;
 
         public QualGraph () {
             nodes = new Gee.ArrayList<QualGraphNode> ();
             edges = new Gee.ArrayList<QualGraphEdge> ();
             node_by_id = new Gee.HashMap<string, QualGraphNode> ();
+            edge_by_key = new Gee.HashMap<string, QualGraphEdge> ();
         }
 
         public QualGraphNode ensure_node (
@@ -83,11 +85,11 @@ namespace Imladris.Qual {
             var dst = node_by_id.get (dst_id);
             if (src == null || dst == null || src_id == dst_id) return;
 
-            foreach (var e in edges) {
-                if (e.source_id == src_id && e.target_id == dst_id && e.interaction == interaction) {
-                    e.weight += weight;
-                    return;
-                }
+            string ekey = @"$src_id\t$dst_id\t$interaction";
+            var existing = edge_by_key.get (ekey);
+            if (existing != null) {
+                existing.weight += weight;
+                return;
             }
 
             var edge = new QualGraphEdge () {
@@ -102,6 +104,7 @@ namespace Imladris.Qual {
                 evidence_span_id = span_id
             };
             edges.add (edge);
+            edge_by_key.set (ekey, edge);
             src.density++;
             dst.density++;
         }
@@ -238,7 +241,8 @@ namespace Imladris.Qual {
             double[] dx = new double[n];
             double[] dy = new double[n];
 
-            for (int iter = 0; iter < 45; iter++) {
+            int iters = (n > 200) ? 15 : (n > 100 ? 25 : 45);
+            for (int iter = 0; iter < iters; iter++) {
                 for (int i = 0; i < n; i++) { dx[i] = 0.0; dy[i] = 0.0; }
 
                 for (int i = 0; i < n; i++) {

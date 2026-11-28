@@ -2053,7 +2053,7 @@ Start writing formatted text here.\par
             string fp = (file_location != null && file_location.get_path () != null)
                 ? file_location.get_path ()
                 : initial_title;
-            if (doc_text.contains (".qual") || svc.db.list_spans (fp).size > 0) {
+            if (doc_text.contains (".qual") || svc.db.has_spans_for_file (fp)) {
                 try {
                     svc.db.sync_document_spans (fp, doc_text, svc.current_coder);
                 } catch (GLib.Error e) {}
@@ -2073,12 +2073,18 @@ Start writing formatted text here.\par
             if (!text.contains (".qual")) return;
 
             var spans = Qual.QualSpanParser.parse_document (text);
+            int prev_byte = 0;
+            int prev_char = 0;
             foreach (var sp in spans) {
                 if (sp.coder_id != "" && sp.coder_id != current_coder) {
-                    // Hide '[' before excerpt and ']{.qual ...}' after excerpt
-                    int open_char = text.substring (0, sp.byte_start).char_count ();
+                    // Incremental O(M) byte-to-char conversion across sorted spans
+                    prev_char += text.substring (prev_byte, sp.byte_start - prev_byte).char_count ();
+                    prev_byte = sp.byte_start;
+                    int open_char = prev_char;
                     int exc_chars = sp.excerpt.char_count ();
-                    int close_end_char = text.substring (0, sp.byte_end).char_count ();
+                    prev_char += text.substring (prev_byte, sp.byte_end - prev_byte).char_count ();
+                    prev_byte = sp.byte_end;
+                    int close_end_char = prev_char;
 
                     Gtk.TextIter b1, b2, e1, e2;
                     source_buffer.get_iter_at_offset (out b1, open_char);

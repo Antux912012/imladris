@@ -48,12 +48,37 @@ namespace Imladris {
                 uint minor = Gtk.get_minor_version ();
                 string gl_renderer = (minor >= 14 && minor < 18) ? "ngl" : "gl";
                 GLib.Environment.set_variable ("GSK_RENDERER", gl_renderer, true);
+            } else if (is_legacy_intel_gen7_or_older ()) {
+                // On Intel 4th Gen (Haswell) and older iGPUs, OpenGL NGL/GL avoids experimental Vulkan stalls.
+                uint minor = Gtk.get_minor_version ();
+                string gl_renderer = (minor >= 14 && minor < 18) ? "ngl" : "gl";
+                GLib.Environment.set_variable ("GSK_RENDERER", gl_renderer, true);
             }
-            // When gpu_backend == 0 (Auto) and hw_accel == true, let GTK4 pick its native default renderer.
+            // When gpu_backend == 0 (Auto) on modern GPUs, let GTK4 pick its native default renderer.
         }
 
         GtkSource.init ();
         var app = new Application ();
         return app.run (args);
+    }
+
+    private static bool is_legacy_intel_gen7_or_older () {
+        try {
+            string cpuinfo;
+            if (GLib.FileUtils.get_contents ("/proc/cpuinfo", out cpuinfo)) {
+                foreach (string ln in cpuinfo.split ("\n")) {
+                    if (ln.has_prefix ("model name")) {
+                        if (ln.contains ("Intel(R)") && (
+                            ln.contains ("-4") || ln.contains ("-3") || ln.contains ("-2") ||
+                            ln.contains ("Haswell") || ln.contains ("Ivy Bridge") || ln.contains ("Sandy Bridge")
+                        )) {
+                            return true;
+                        }
+                        break;
+                    }
+                }
+            }
+        } catch (GLib.Error e) {}
+        return false;
     }
 }

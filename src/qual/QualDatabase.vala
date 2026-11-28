@@ -95,6 +95,9 @@ namespace Imladris.Qual {
             this.db = (owned) opened;
             exec_raw ("PRAGMA journal_mode=WAL;");
             exec_raw ("PRAGMA synchronous=NORMAL;");
+            exec_raw ("PRAGMA temp_store=MEMORY;");
+            exec_raw ("PRAGMA cache_size=-8000;");
+            exec_raw ("PRAGMA busy_timeout=5000;");
             exec_raw ("PRAGMA foreign_keys=ON;");
             migrate_schema ();
         }
@@ -499,6 +502,16 @@ namespace Imladris.Qual {
             if (any_change) {
                 database_changed ();
             }
+        }
+
+        public bool has_spans_for_file (string file_path) {
+            if (db == null || file_path == "") return false;
+            Sqlite.Statement stmt;
+            if (db.prepare_v2 ("SELECT 1 FROM spans WHERE file_path = ?1 LIMIT 1;", -1, out stmt) != Sqlite.OK) {
+                return false;
+            }
+            stmt.bind_text (1, file_path);
+            return stmt.step () == Sqlite.ROW;
         }
 
         public Gee.ArrayList<QualSpan> list_spans (

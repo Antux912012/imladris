@@ -169,6 +169,14 @@ namespace Imladris.UI.Qual {
                     content_height = 10,
                     valign = Gtk.Align.CENTER
                 };
+                swatch.set_draw_func ((area, cr, w, h) => {
+                    string hex = area.get_data<string> ("swatch-hex") ?? "#88C0D0";
+                    Gdk.RGBA rgba = Gdk.RGBA ();
+                    if (!rgba.parse (hex)) rgba.parse ("#88C0D0");
+                    cr.set_source_rgba (rgba.red, rgba.green, rgba.blue, 1.0);
+                    cr.arc (w / 2.0, h / 2.0, double.min (w, h) / 2.0, 0, 2 * GLib.Math.PI);
+                    cr.fill ();
+                });
                 var lbl = new Gtk.Label ("") {
                     xalign = 0,
                     hexpand = true,
@@ -204,14 +212,7 @@ namespace Imladris.UI.Qual {
                 var count_lbl = lbl.get_next_sibling () as Gtk.Label;
                 var apply_btn = count_lbl.get_next_sibling () as Gtk.Button;
 
-                string hex = item.color_hex;
-                swatch.set_draw_func ((area, cr, w, h) => {
-                    Gdk.RGBA rgba = Gdk.RGBA ();
-                    if (!rgba.parse (hex)) rgba.parse ("#88C0D0");
-                    cr.set_source_rgba (rgba.red, rgba.green, rgba.blue, 1.0);
-                    cr.arc (w / 2.0, h / 2.0, double.min (w, h) / 2.0, 0, 2 * GLib.Math.PI);
-                    cr.fill ();
-                });
+                swatch.set_data<string> ("swatch-hex", item.color_hex);
                 swatch.queue_draw ();
 
                 lbl.label = item.label;

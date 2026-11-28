@@ -253,7 +253,7 @@ namespace Imladris.UI.Qual {
         public void refresh_auxiliary_tabs () {
             if (service.db == null) return;
 
-            clear_lb (queries_list);
+            clear_listbox (queries_list);
             var qs = service.db.list_review_queries ();
             if (qs.size == 0) {
                 queries_list.append (new Adw.ActionRow () { title = "No open CRA queries", subtitle = "Right-click a coded span to raise an SDV or protocol query." });
@@ -278,7 +278,7 @@ namespace Imladris.UI.Qual {
                 }
             }
 
-            clear_lb (memos_list);
+            clear_listbox (memos_list);
             var memos = service.db.list_memos ();
             if (memos.size == 0) {
                 memos_list.append (new Adw.ActionRow () { title = "No analytical memos yet", subtitle = "Attach theoretical or methodological memos to codes, entities, or spans." });
@@ -292,7 +292,7 @@ namespace Imladris.UI.Qual {
                 }
             }
 
-            clear_lb (audit_list);
+            clear_listbox (audit_list);
             var logs = service.db.list_audit_log (40);
             foreach (var a in logs) {
                 audit_list.append (new Adw.ActionRow () {
@@ -302,7 +302,7 @@ namespace Imladris.UI.Qual {
                 });
             }
 
-            clear_lb (ai_queue_list);
+            clear_listbox (ai_queue_list);
             var pending = service.db.list_ai_suggestions ("Pending Review");
             if (pending.size == 0) {
                 ai_queue_list.append (new Adw.ActionRow () {
@@ -430,7 +430,7 @@ namespace Imladris.UI.Qual {
             dlg.present ((Gtk.Widget?) main_window ?? this);
         }
 
-        private static void clear_lb (Gtk.ListBox lb) {
+        internal static void clear_listbox (Gtk.ListBox lb) {
             var ch = lb.get_first_child ();
             while (ch != null) {
                 var nx = ch.get_next_sibling ();

@@ -183,7 +183,7 @@ namespace Imladris.UI.Qual {
                 last_kripp.statistic
             );
 
-            clear_listbox (diffs_list);
+            QualWorkbenchPanel.clear_listbox (diffs_list);
             if (diffs.size == 0) {
                 diffs_list.append (new Adw.ActionRow () {
                     title = "No dual-coded overlapping spans yet",
@@ -208,7 +208,7 @@ namespace Imladris.UI.Qual {
 
             string[] cids;
             QualStatsEngine.compute_cooccurrence_and_enrichment (all_spans, out cids, out last_enrichments);
-            clear_listbox (enrichment_list);
+            QualWorkbenchPanel.clear_listbox (enrichment_list);
             if (last_enrichments.size == 0) {
                 enrichment_list.append (new Adw.ActionRow () {
                     title = "Insufficient multi-code units for enrichment test",
@@ -230,15 +230,6 @@ namespace Imladris.UI.Qual {
 
             last_saturation = QualStatsEngine.compute_thematic_saturation (all_spans);
             saturation_canvas.queue_draw ();
-        }
-
-        private static void clear_listbox (Gtk.ListBox lb) {
-            var ch = lb.get_first_child ();
-            while (ch != null) {
-                var nx = ch.get_next_sibling ();
-                lb.remove (ch);
-                ch = nx;
-            }
         }
 
         private void draw_saturation_curve (Gtk.DrawingArea area, Cairo.Context cr, int width, int height) {

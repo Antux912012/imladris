@@ -251,12 +251,14 @@ namespace Imladris.UI.Qual {
                 }
                 cr.stroke ();
 
-                cr.set_source_rgb (dark ? 0.925 : 0.12, dark ? 0.937 : 0.15, dark ? 0.957 : 0.20);
-                cr.set_font_size (11.0);
-                Cairo.TextExtents ext;
-                cr.text_extents (n.label, out ext);
-                cr.move_to (n.x - ext.width / 2.0, n.y + r + 13.0);
-                cr.show_text (n.label);
+                if (zoom >= 0.45) {
+                    cr.set_source_rgb (dark ? 0.925 : 0.12, dark ? 0.937 : 0.15, dark ? 0.957 : 0.20);
+                    cr.set_font_size (11.0);
+                    Cairo.TextExtents ext;
+                    cr.text_extents (n.label, out ext);
+                    cr.move_to (n.x - ext.width / 2.0, n.y + r + 13.0);
+                    cr.show_text (n.label);
+                }
             }
 
             cr.restore ();

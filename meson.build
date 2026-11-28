@@ -2,12 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 
 project('imladris', 'vala', 'c',
-  version: '0.44.0',
+  version: '0.45.0',
   default_options: ['warning_level=1']
 )
 
 gnome = import('gnome')
 cc = meson.get_compiler('c')
+# Ensure universal x86-64 baseline compatibility (Intel 4th Gen Haswell through modern CPUs)
+if host_machine.cpu_family() == 'x86_64' and get_option('buildtype') == 'release'
+  add_project_arguments(cc.get_supported_arguments(['-mtune=generic']), language: 'c')
+endif
 m_dep = cc.find_library('m', required: false)
 core_inc = include_directories('src/core')
 
