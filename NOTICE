@@ -20,3 +20,7 @@ Hybrid Open-Core & Enterprise Policy:
   integrations (McpServer) may use any license chosen by their authors.
 - Commercial Enterprise Packs (SSO, centralized GxP audit/policy management,
   and proprietary LIMS/ELN connectors) are licensed separately.
+
+Third-Party Bundled Assets:
+- Papirus Symbolic Icons (`data/icons/papirus/`): Copyright (C) Papirus Development Team,
+  licensed under the GNU General Public License v3.0 (GPL-3.0-or-later).

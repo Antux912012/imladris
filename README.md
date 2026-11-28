@@ -18,7 +18,7 @@ SPDX-License-Identifier: Apache-2.0
   <a href="https://antux912012.github.io/imladris/"><img src="https://img.shields.io/badge/Website-Landing%20Page-88C0D0?style=flat-square&logo=googlechrome&logoColor=white" alt="Landing Page"></a>
   <a href="https://flatpark.org/apps/io.github.Antux912012.Imladris/"><img src="https://img.shields.io/badge/Flatpark-io.github.Antux912012.Imladris-4B89AC?style=flat-square&logo=flatpak&logoColor=white" alt="Flatpark"></a>
   <a href="https://github.com/Antux912012/imladris/wiki"><img src="https://img.shields.io/badge/Docs-Technical%20Wiki-5E81AC?style=flat-square&logo=readthedocs&logoColor=white" alt="Technical Wiki"></a>
-  <a href="https://github.com/Antux912012/imladris/releases/tag/v0.44.0"><img src="https://img.shields.io/badge/Release-v0.44.0-blue?style=flat-square" alt="Release v0.44.0"></a>
+  <a href="https://github.com/Antux912012/imladris/releases/tag/v0.45.0"><img src="https://img.shields.io/badge/Release-v0.45.0-blue?style=flat-square" alt="Release v0.45.0"></a>
   <a href="https://github.com/Antux912012/imladris-on-web"><img src="https://img.shields.io/badge/Sister%20Project-Imladris%20on%20Web-2496ED?style=flat-square" alt="Imladris on Web"></a>
   <img src="https://img.shields.io/badge/GTK4%20%2F%20Libadwaita-1.5%2B-blue?style=flat-square" alt="Toolkit">
   <img src="https://img.shields.io/badge/License-Apache--2.0%20(Open--Core)-brightgreen?style=flat-square" alt="License">
@@ -26,7 +26,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <p align="center">
   <strong><a href="https://antux912012.github.io/imladris/">Landing Page</a></strong> ·
-  <strong><a href="https://github.com/Antux912012/imladris/releases/tag/v0.44.0">Download v0.44.0 (.deb / .rpm / Flatpak / AUR / NixOS)</a></strong> ·
+  <strong><a href="https://github.com/Antux912012/imladris/releases/tag/v0.45.0">Download v0.45.0 (.deb / .rpm / Flatpak / AUR / NixOS)</a></strong> ·
   <strong><a href="https://github.com/Antux912012/imladris-on-web">Imladris on Web (Self-Hosted)</a></strong> ·
   <strong><a href="https://github.com/Antux912012/imladris/wiki">Technical Wiki</a></strong> ·
   <strong><a href="docs/paper/imladris-scientific-paper.qmd">Scientific Paper</a></strong> ·
@@ -44,7 +44,7 @@ Scientific computing teams in pharma, biotech, academia, and regulated R&amp;D f
 
 **Imladris** is compiled directly to native machine code using **Vala**, **GTK4**, **Libadwaita**, **GtkSourceView 5**, and **WebKitGTK 6.0**, keeping idle memory below 120 MB and cold startup under 0.6 seconds. For teams requiring browser-based multi-user co-authoring, inline peer review, and container orchestration on lab or university servers, see the self-hosted sister project **[Imladris on Web](https://github.com/Antux912012/imladris-on-web)**.
 
-| Operational Dimension | Electron / JVM Desktop IDEs | Imladris (`v0.44.0`) |
+| Operational Dimension | Electron / JVM Desktop IDEs | Imladris (`v0.45.0`) |
 | :--- | :--- | :--- |
 | **Idle Memory Footprint** | 1.2–2.5 GB RAM | **&lt; 120 MB RAM** (native Vala/GTK4 binary) |
 | **Cold Startup Latency** | 4.0–9.0 seconds | **&lt; 0.6 seconds** |
@@ -172,17 +172,17 @@ flatpak run --filesystem=host --command=flatpak-builder-lint org.flatpak.Builder
 ```
 
 ### Native Packages (`.deb`, `.rpm`, AUR, Solus, NixOS)
-Pre-built packages are available on [GitHub Releases v0.42.1](https://github.com/Antux912012/imladris/releases/tag/v0.42.1):
+Pre-built packages are available on [GitHub Releases v0.45.0](https://github.com/Antux912012/imladris/releases/tag/v0.45.0):
 
 ```bash
 # Debian / Ubuntu / elementary OS (includes integrated toolchain dependencies):
-sudo apt install ./imladris_0.42.1_amd64.deb
+sudo apt install ./imladris_0.45.0_amd64.deb
 
 # Fedora / RHEL / CentOS / AlmaLinux:
-sudo dnf install ./imladris-0.42.1-1.fc44.x86_64.rpm
+sudo dnf install ./imladris-0.45.0-1.fc41.x86_64.rpm
 
 # openSUSE:
-sudo zypper install ./imladris-0.42.1-1.fc44.x86_64.rpm
+sudo zypper install ./imladris-0.45.0-1.fc41.x86_64.rpm
 
 # Arch Linux (AUR):
 paru -S imladris
@@ -195,7 +195,7 @@ nix run github:Antux912012/imladris
 - **Flatpak Toolchain Extension**: `flatpak install io.github.Antux912012.Imladris.Toolchain.flatpak`
 
 ### Build from Source (Meson &amp; Ninja)
-Requires `valac >= 0.56`, `meson >= 0.60`, `ninja`, `gtk4 >= 4.12`, `libadwaita-1 >= 1.5`, `gtksourceview-5 >= 5.10`, `webkitgtk-6.0 >= 2.40`, `javascriptcoregtk-6.0`, `libsoup-3.0`, `json-glib-1.0`, `libsecret-1`, and `libgee-0.8`:
+Requires `valac >= 0.56`, `meson >= 0.60`, `ninja`, `gtk4 >= 4.14`, `libadwaita-1 >= 1.5`, `gtksourceview-5 >= 5.10`, `webkitgtk-6.0 >= 2.40`, `javascriptcoregtk-6.0`, `libsoup-3.0`, `json-glib-1.0`, `libsecret-1`, `sqlite3`, and `libgee-0.8`:
 
 ```bash
 git clone https://github.com/Antux912012/imladris.git

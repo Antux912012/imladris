@@ -80,11 +80,12 @@ namespace Imladris.Bridges.Qual {
         public static async string resolve_cloud_or_normalize_async (
             string raw_query,
             string resolver_hint = "",
-            Soup.Session? custom_session = null
+            Soup.Session? custom_session = null,
+            bool airgapped = false
         ) {
             string fallback = normalize_entity_id (raw_query, resolver_hint);
             string q = raw_query.strip ();
-            if (q == "" || q.contains (":")) return fallback;
+            if (airgapped || q == "" || q.contains (":")) return fallback;
 
             var sess = custom_session ?? new Soup.Session () { timeout = 5, user_agent = "Imladris-Yavanna-Qual/1.0" };
             string hint = resolver_hint.down ();

@@ -1123,7 +1123,7 @@ function onunload() {
             if (community_session == null) {
                 community_session = new Soup.Session () {
                     timeout = 20,
-                    user_agent = "Imladris/0.43.1 (https://github.com/Antux912012/imladris)"
+                    user_agent = "Imladris/0.45.0 (https://github.com/Antux912012/imladris)"
                 };
             }
             return community_session;
@@ -1268,7 +1268,11 @@ function onunload() {
             foreach (var asset_entry in entry.asset_urls.entries) {
                 string rel_path = asset_entry.key;
                 string asset_url = asset_entry.value;
-                if (rel_path.has_prefix ("/") || rel_path.contains ("..")) {
+                if (rel_path.has_prefix ("/") || rel_path.contains ("..") || rel_path.contains ("\\")) {
+                    continue;
+                }
+                string clean_rel = rel_path.strip ();
+                if (clean_rel == "" || clean_rel == "manifest.json" || clean_rel == "main.js") {
                     continue;
                 }
                 var a_bytes = yield download_https_bytes_async (asset_url, cancellable);

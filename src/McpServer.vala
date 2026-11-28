@@ -541,6 +541,9 @@ namespace Imladris {
             }
 
             if (name == "compile_latex") {
+                if (GLib.Environment.get_variable ("IMLADRIS_MCP_ALLOW_EXEC") != "1") {
+                    return "Security Error: Compiling LaTeX documents via MCP requires IMLADRIS_MCP_ALLOW_EXEC=1.";
+                }
                 if (file_path == "") {
                     return "Error: compile_latex requires a 'file_path' argument.";
                 }
@@ -695,9 +698,9 @@ namespace Imladris {
                         if (safe_out == null) return out_err ?? "Security Error: Invalid output path.";
 
                         string low_src = safe_path.down ();
-                        if ((low_src.has_suffix (".qmd") || low_src.has_suffix (".rmd") || low_src.has_suffix (".ipynb")) &&
+                        if ((low_src.has_suffix (".qmd") || low_src.has_suffix (".rmd") || low_src.has_suffix (".ipynb") || low_src.has_suffix (".tex")) &&
                             GLib.Environment.get_variable ("IMLADRIS_MCP_ALLOW_EXEC") != "1") {
-                            return "Security Error: Rendering executable notebooks (.qmd/.Rmd/.ipynb) via MCP requires IMLADRIS_MCP_ALLOW_EXEC=1.";
+                            return "Security Error: Rendering executable notebooks or LaTeX (.qmd/.Rmd/.ipynb/.tex) via MCP requires IMLADRIS_MCP_ALLOW_EXEC=1.";
                         }
                         if (fmt == "pdf") {
                             ExportService.export_to_pdf (safe_path, safe_out, content);

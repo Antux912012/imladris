@@ -115,6 +115,11 @@ namespace Imladris {
                     );
                 }
             }
+            if (!SettingsManager.is_local_url (endpoint) && !endpoint.down ().has_prefix ("https://")) {
+                throw new GLib.IOError.PERMISSION_DENIED (
+                    @"Refusing to send API credentials over unencrypted HTTP to non-local endpoint '$endpoint'. Use https://."
+                );
+            }
         }
 
         private static GLib.Regex? cached_ssn_rx = null;

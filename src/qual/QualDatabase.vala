@@ -97,7 +97,7 @@ namespace Imladris.Qual {
             exec_raw ("PRAGMA synchronous=NORMAL;");
             exec_raw ("PRAGMA temp_store=MEMORY;");
             exec_raw ("PRAGMA cache_size=-8000;");
-            exec_raw ("PRAGMA busy_timeout=5000;");
+            exec_raw ("PRAGMA busy_timeout=250;");
             exec_raw ("PRAGMA foreign_keys=ON;");
             migrate_schema ();
         }

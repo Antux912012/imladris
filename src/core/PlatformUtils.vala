@@ -274,7 +274,8 @@ namespace Imladris.Core {
                 }
             }
 
-            inject_galaxy_credentials (launcher);
+            // Security: GALAXY_API_KEY is NOT injected globally into arbitrary document subprocesses.
+            // Callers requiring Galaxy credentials invoke inject_galaxy_credentials(launcher) explicitly.
         }
 
         private static Secret.Schema? _galaxy_secret_schema = null;

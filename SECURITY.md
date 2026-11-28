@@ -15,8 +15,8 @@ We provide security updates for the current minor release branch:
 
 | Version Branch | Supported | Security Patch Delivery Channel |
 | :--- | :--- | :--- |
-| `0.25.x` | **Yes** | GitHub Releases, Flatpak, Debian, Fedora RPM, AUR |
-| `< 0.25.0` | No | Upgrade to the latest stable release |
+| `0.45.x` | **Yes** | GitHub Releases, Flatpak, Debian, Fedora RPM, AUR |
+| `< 0.45.0` | No | Upgrade to the latest stable release |
 
 ---
 

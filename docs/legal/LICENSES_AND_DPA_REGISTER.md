@@ -8,12 +8,12 @@
 
 | Component / Asset | Location | Licence (SPDX) | Commercial Use Permitted? | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Imladris Core Desktop Studio** | `src/`, `LICENSE`, `NOTICE`, `meson.build` | `Apache-2.0` | Yes | **Action Item:** Update `PRIVACY.md:59` (currently states `GPL-3.0-or-later`) to align with `Apache-2.0` + bundled GPLv3 assets, per counsel guidance |
+| **Imladris Core Desktop Studio** | `src/`, `LICENSE`, `NOTICE`, `meson.build` | `Apache-2.0` | Yes | Aligned across `LICENSE`, `NOTICE`, `PRIVACY.md`, `meson.build`, and packaging manifests |
 | **GTK4, Libadwaita, GtkSourceView 5, GLib, Libsoup 3, Json-GLib, Libgee, Libsecret** | System / Flatpak runtime (`org.gnome.Platform`) | `LGPL-2.1-or-later` / `LGPL-2.0-or-later` | Yes | Dynamically linked |
 | **WebKitGTK 6.0 / JavaScriptCoreGTK 6.0** | System / Flatpak runtime | `LGPL-2.1-or-later` / `BSD-2-Clause` | Yes | Dynamically linked |
 | **SQLite 3** | System / Flatpak runtime (`sqlite3`) | `blessing` (Public Domain) | Yes | Dynamically linked |
 | **Cairo & PangoCairo** | System / Flatpak runtime | `LGPL-2.1-or-later` / `MPL-1.1` | Yes | Dynamically linked |
-| **Papirus Symbolic Icons** | `data/icons/hicolor/` | `GPL-3.0-only` / `GPL-3.0-or-later` | Yes | Bundled via GResource; preserve attribution & GPLv3 compliance |
+| **Papirus Symbolic Icons** | `data/icons/papirus/` | `GPL-3.0-only` / `GPL-3.0-or-later` | Yes | Bundled via GResource; attributed in `NOTICE` and `PRIVACY.md` |
 | **UI & Manual Typography** | `HelpHubPanel.vala`, `data/style.css` | System fonts (`Inter`, `Cantarell`, `JetBrains Mono`, `system-ui`, `monospace`) | Yes | **Zero external Google Fonts CDN calls**; local system fonts only |
 
 ---

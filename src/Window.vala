@@ -1684,7 +1684,8 @@ namespace Imladris {
             }
         }
 
-        public async void open_file_from_path (string fpath) {
+        public async void open_file_from_path (string? fpath) {
+            if (fpath == null || fpath == "") return;
             try {
                 var file = GLib.File.new_for_path (fpath);
                 string name = file.get_basename ();
@@ -1980,7 +1981,7 @@ namespace Imladris {
 
             try {
                 var file = yield dialog.save (this, null);
-                if (file != null) {
+                if (file != null && file.get_path () != null) {
                     yield save_document_async ();
                     doc.append_console_log (@"▶ Packaging workspace '$proj_name' into $(file.get_basename ())...");
                     try {
@@ -2020,7 +2021,7 @@ namespace Imladris {
 
             try {
                 var folder = yield dialog.select_folder (this, null);
-                if (folder != null) {
+                if (folder != null && folder.get_path () != null) {
                     yield save_document_async ();
                     string target_dir = Path.build_filename (folder.get_path (), proj_name);
                     doc.append_console_log (@"▶ Exporting project '$proj_name' to RStudio workspace at $target_dir...");
@@ -2061,7 +2062,7 @@ namespace Imladris {
 
             try {
                 var folder = yield dialog.select_folder (this, null);
-                if (folder != null) {
+                if (folder != null && folder.get_path () != null) {
                     yield save_document_async ();
                     string target_dir = Path.build_filename (folder.get_path (), proj_name);
                     doc.append_console_log (@"▶ Exporting project '$proj_name' to Jupyter workspace at $target_dir...");

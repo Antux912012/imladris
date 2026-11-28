@@ -58,7 +58,7 @@ namespace Imladris.UI {
                     if (client.manuals.size > 0) {
                         open_manual_async.begin (client.manuals[0].id);
                     }
-                    client.refresh_manifest_async.begin ();
+                    // Privacy: do not contact remote servers on panel map; use local cache unless user clicks Download All.
                 }
             });
         }
@@ -153,7 +153,7 @@ namespace Imladris.UI {
             };
             btn_external.add_css_class ("flat");
             btn_external.clicked.connect (() => {
-                if (active_manual != null && active_manual.canonical_url != "") {
+                if (active_manual != null && (active_manual.canonical_url.has_prefix ("https://") || active_manual.canonical_url.has_prefix ("http://"))) {
                     try {
                         GLib.AppInfo.launch_default_for_uri (active_manual.canonical_url, null);
                     } catch (GLib.Error e) {}
@@ -350,6 +350,10 @@ namespace Imladris.UI {
         }
 
         private async void download_all_offline_async () {
+            if (Core.SettingsManager.get_default ().is_airgapped ()) {
+                toast_requested ("Air-Gapped Mode active — using bundled offline manuals");
+                return;
+            }
             int count = yield client.download_all_for_offline_async ();
             populate_sidebar ();
             toast_requested (@"Cached $count manuals in ~/.cache/imladris/docs/ for offline use");
@@ -527,7 +531,7 @@ namespace Imladris.UI {
                 accent, accent,
                 GLib.Markup.escape_text (m.track),
                 GLib.Markup.escape_text (m.version),
-                GLib.Markup.escape_text (m.canonical_url),
+                GLib.Markup.escape_text ((m.canonical_url.has_prefix ("https://") || m.canonical_url.has_prefix ("http://")) ? m.canonical_url : "#"),
                 body_html,
                 Json.to_string (new Json.Node.alloc ().init_string (highlight), false)
             );

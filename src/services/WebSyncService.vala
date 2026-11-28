@@ -28,6 +28,7 @@ namespace Imladris.Services {
         private Gee.HashSet<string> syncing_docs;
         private GLib.NetworkMonitor? net_monitor = null;
         private uint reconnect_timer_id = 0;
+        private ulong net_monitor_hid = 0;
         private bool network_available = true;
 
         public signal void link_updated (string doc_key);
@@ -51,6 +52,10 @@ namespace Imladris.Services {
         }
 
         ~WebSyncService () {
+            if (net_monitor_hid != 0 && net_monitor != null) {
+                net_monitor.disconnect (net_monitor_hid);
+                net_monitor_hid = 0;
+            }
             if (reconnect_timer_id != 0) {
                 GLib.Source.remove (reconnect_timer_id);
                 reconnect_timer_id = 0;
@@ -110,7 +115,7 @@ namespace Imladris.Services {
             net_monitor = GLib.NetworkMonitor.get_default ();
             if (net_monitor != null) {
                 network_available = net_monitor.get_network_available ();
-                net_monitor.network_changed.connect ((avail) => {
+                net_monitor_hid = net_monitor.network_changed.connect ((avail) => {
                     bool was_offline = !network_available;
                     network_available = avail;
                     connectivity_changed (avail && !Core.SettingsManager.get_default ().airgapped_mode);
@@ -602,13 +607,14 @@ namespace Imladris.Services {
                 var root = parser.get_root ();
                 if (root == null || root.get_node_type () != Json.NodeType.OBJECT) return;
                 var obj = root.get_object ();
-                if (!obj.has_member ("links")) return;
+                if (!obj.has_member ("links") || obj.get_member ("links").get_node_type () != Json.NodeType.ARRAY) return;
                 var arr = obj.get_array_member ("links");
                 links.clear ();
                 for (uint i = 0; i < arr.get_length (); i++) {
+                    if (arr.get_element (i).get_node_type () != Json.NodeType.OBJECT) continue;
                     var lo = arr.get_object_element (i);
                     var link = new WebDocumentLink ();
-                    link.doc_key = lo.has_member ("docKey") ? lo.get_string_member ("docKey") : "";
+                    link.doc_key = (lo.has_member ("docKey") && !lo.get_null_member ("docKey")) ? lo.get_string_member ("docKey") : "";
                     if (link.doc_key.length == 0) continue;
                     link.instance_url = lo.has_member ("instanceUrl") ? lo.get_string_member ("instanceUrl") : "";
                     link.workspace_id = lo.has_member ("workspaceId") ? lo.get_string_member ("workspaceId") : "";

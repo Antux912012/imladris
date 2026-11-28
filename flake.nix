@@ -45,6 +45,9 @@
               sqlite
               libsecret
               libgee
+              zlib
+              cairo
+              pango
               gsettings-desktop-schemas
             ];
 

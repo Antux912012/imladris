@@ -11,7 +11,7 @@ Imladris is designed from first principles as a **local-first, private scientifi
 
 ## 1. Zero Telemetry & No Remote Tracking
 * **No Telemetry**: Imladris collects **zero** analytics, telemetry, diagnostics, or tracking data.
-* **No "Phone Home" Calls**: The application does not contact remote servers on startup, during editing, or on application shutdown.
+* **No "Phone Home" Calls**: The application does not contact remote servers on startup, during editing, or on application shutdown. Help Hub manual updates and package index refreshes occur strictly on explicit user action.
 * **Status Bar Telemetry**: The telemetry displayed in the bottom status bar (`Elrond running on <model> - <RAM/VRAM> used`) is **strictly local hardware telemetry** gathered by polling the local process table (`/proc/<pid>/status` and sysfs) for the local `llama-server` process. It is never transmitted over any network interface.
 
 ---
@@ -56,7 +56,6 @@ Under the European Union General Data Protection Regulation (GDPR) and equivalen
 ---
 
 ## 5. Open Source Licensing & Code Provenance
-* **Core License**: Imladris is released under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**.
-* **Permissive (MIT) Compatibility**: Any integrated or referenced permissive libraries are fully compatible with and subsumed under GPLv3 terms.
-* **Bundled Assets**: Bundled Papirus symbolic icons are distributed under the GNU GPLv3 license.
+* **Core License**: Imladris is released under the **Apache License, Version 2.0 (`Apache-2.0`)**, as specified in `LICENSE`, `NOTICE`, and `meson.build`.
+* **Bundled Assets**: Bundled Papirus symbolic icons (`data/icons/papirus/`) are distributed under the GNU GPLv3 license (`GPL-3.0-or-later`) by the Papirus Development Team.
 * **Flathub AI Disclosure**: In compliance with Flathub Generative AI policies, development transparency and code provenance details are explicitly documented in the project repository and release documentation.

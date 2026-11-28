@@ -47,8 +47,8 @@ namespace Imladris.UI {
                 ? WebKit.HardwareAccelerationPolicy.ALWAYS
                 : WebKit.HardwareAccelerationPolicy.NEVER;
             settings.enable_webgl = enable_hw;
-            settings.allow_file_access_from_file_urls = true;
-            settings.allow_universal_access_from_file_urls = true;
+            settings.allow_file_access_from_file_urls = false;
+            settings.allow_universal_access_from_file_urls = false;
             settings.enable_write_console_messages_to_stdout = false;
             settings.enable_developer_extras = false;
         }

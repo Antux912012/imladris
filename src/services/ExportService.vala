@@ -558,11 +558,11 @@ namespace Imladris.Services {
                             } else if (tex_src.contains ("fontspec") || tex_src.contains ("unicode-math") || tex_src.contains ("\\setmainfont")) {
                                 latexmk_mode = "-xelatex";
                             }
-                            tex_ok = run_tool_process_with_output ("latexmk", { latexmk_mode, "-interaction=nonstopmode", "-file-line-error", base_name }, src_dir, out tex_log, tex_env);
+                            tex_ok = run_tool_process_with_output ("latexmk", { latexmk_mode, "-norc", "-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", base_name }, src_dir, out tex_log, tex_env);
                         } else if (engine == "tectonic") {
                             tex_ok = run_tool_process_with_output ("tectonic", { "--keep-logs", base_name }, src_dir, out tex_log, tex_env);
                         } else {
-                            tex_ok = run_tool_process_with_output (engine, { "-interaction=nonstopmode", "-file-line-error", base_name }, src_dir, out tex_log, tex_env);
+                            tex_ok = run_tool_process_with_output (engine, { "-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", base_name }, src_dir, out tex_log, tex_env);
                             bool has_bib = has_uncommented_tex_cmd (tex_src, "\\bibliography{") || has_uncommented_tex_cmd (tex_src, "\\addbibresource");
                             if (tex_ok && has_bib) {
                                 string bib_tool = (has_uncommented_tex_cmd (tex_src, "\\addbibresource") && !tex_src.contains ("backend=bibtex")) ? "biber" : "bibtex";

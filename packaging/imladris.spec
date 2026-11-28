@@ -92,6 +92,12 @@ export GSETTINGS_BACKEND=memory
 %{_datadir}/imladris/
 
 %changelog
+* Fri Nov 28 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.45.0-1
+- Release 0.45.0: Qualitative Analysis Engine, Bidirectional Cytoscape Bridge, 11-Domain Help Hub, security hardening, and Haswell-to-modern optimizations.
+
+* Tue Nov 26 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.44.0-1
+- Release 0.44.0: Multi-screen popouts, packaging, and UI refinements.
+
 * Wed Nov 25 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.43.2-1
 - Release 0.43.2: Strict in-sandbox Flatpak toolchain isolation (no host flatpak-spawn escape, bundled micromamba/uv/quarto/pandoc, hidden Host toggle in Flatpak).
 
