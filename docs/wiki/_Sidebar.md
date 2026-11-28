@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Antonio De Gaetano <antux912012@users.noreply.githu
 SPDX-License-Identifier: Apache-2.0
 -->
 
-### 🌿 Imladris IDE (v0.40.0)
+### 🌿 Imladris IDE (v0.45.0)
 
 * [[Home|Home]]
 * 🌐 [Official Landing Page](https://antux912012.github.io/imladris/)
