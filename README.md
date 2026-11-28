@@ -75,7 +75,7 @@ For teams requiring browser-based multi-user co-authoring, inline peer review, a
 * **Offline-First Reference**: Provides an 11-domain Help &amp; Documentation Hub with manual ETag updates, a SHA-256-verified offline cache, and `F1` symbol lookup.
 * **Hardware Renderer Guard**: Includes the Haswell-to-modern `GSK_RENDERER` guard for stable rendering on Intel 4th-Gen through current GPUs.
 
-### Recent Highlights (`v0.43.0`–`v0.44.0`)
+### Recent Highlights (`v0.43.0`–`v0.45.0`)
 * **Threaded Review Notes Sidebar (`Ctrl+Alt+M` / `Ctrl+Shift+R`)**: Left/right collapsible peer-review sidebar anchored to line ranges via `Gtk.TextMark` and gutter badges, persisted in `.imladris/reviews/*.comments.json` sidecars with fuzzy re-anchoring, multi-reviewer merge, and Markdown rebuttal export.
 * **18 Ptyxis / Rewaita Color Palettes**: Light and dark workspace palettes paired with GNOME Accent Colors and Eye-Friendly sepia mode.
 * **6-Quadrant Ultrawide &amp; Multi-Screen Popouts**: Supports 6-quadrant ultrawide layouts, persistent multi-screen independent panel popouts, and a Panel Manager.
