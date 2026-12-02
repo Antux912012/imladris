@@ -112,7 +112,7 @@ For teams requiring browser-based multi-user co-authoring, inline peer review, a
 * **Publisher &amp; Presentation Templates**: Built-in templates for IEEE, ACM (`acmart`), Springer LNCS (`llncs`), Elsevier (`elsarticle`), Nature, PLOS ONE, APS (`revtex4-2`), NeurIPS, ICML, MDPI, and Beamer/Quarto/Marp/Reveal.js/Slidev/Typst decks.
 * **Multi-Format Export (`ExportService` + `export_native.c`)**: Built-in Cairo + Pango A4 vector PDF renderer, zero-dependency zlib PKZIP OASIS ODT/ODP packagers, RTF serializer, and headless Quarto/RMarkdown/Pandoc/LaTeX compilation for **DOCX**, HTML, PDF, RevealJS, Beamer, and Typst.
 
-### Elrond AI &amp; Hardware Auto-Optimizer
+### <img src="data/icons/hicolor/256x256/apps/ai-elrond.png" alt="Elrond AI" width="22" height="22"> Elrond AI &amp; Hardware Auto-Optimizer
 * **Hardware Auto-Optimizer (`ElrondHardwareProbe`, `ElrondOptimizer`)**: Probes `llama-server --list-devices`, `/proc/meminfo`, and CPU cores across 5 tiers (NVIDIA, AMD, Intel Arc, iGPU, CPU), with 15-second `/health` crash recovery and automatic CPU fallback.
 * **Local Offline &amp; Cloud Failover**: Manages ten curated Hugging Face GGUF presets via `llama-server` plus Ollama/LM Studio, or opt-in cloud providers (Gemini with account model discovery, Claude, OpenAI, GitHub Copilot OAuth, Groq, Cerebras, OpenRouter `:free`, GitHub Models) with HTTP 429 failover.
 * **Direct Editor Writing (`Ctrl+Shift+E`)**: Streams code directly into active chunks or selections with inline diff preview, preserving Quarto `#|` options and supporting single-step `Ctrl+Z` undo.

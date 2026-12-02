@@ -100,7 +100,7 @@
     <file alias="scalable/apps/ai-cursor.svg">icons/papirus/scalable/apps/ai-cursor.svg</file>
     <file alias="scalable/apps/ai-custom.svg">icons/papirus/scalable/apps/ai-custom.svg</file>
     <file alias="scalable/apps/ai-deepseek.svg">icons/papirus/scalable/apps/ai-deepseek.svg</file>
-    <file alias="scalable/apps/ai-elrond.svg">icons/papirus/scalable/apps/ai-elrond.svg</file>
+    <file alias="256x256/apps/ai-elrond.png">icons/hicolor/256x256/apps/ai-elrond.png</file>
     <file alias="scalable/apps/ai-gemini.svg">icons/papirus/scalable/apps/ai-gemini.svg</file>
     <file alias="scalable/apps/ai-kimi.svg">icons/papirus/scalable/apps/ai-kimi.svg</file>
     <file alias="scalable/apps/ai-lmstudio.svg">icons/papirus/scalable/apps/ai-lmstudio.svg</file>
