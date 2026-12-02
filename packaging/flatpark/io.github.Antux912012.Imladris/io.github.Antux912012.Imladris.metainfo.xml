@@ -78,6 +78,20 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.46.0" date="2026-12-02" type="stable">
+      <description>
+        <p>Release 0.46.0: Coding View (VS Code / Zed layout), Embedded POSIX PTY Terminal (VT100), Git Source Control + Conflict Resolver, Lazy LSP (F12 Go-to-Definition), Nextflow &amp; Snakemake DSLs, Remote-SSH/Slurm Bridge, Taniquetil 3D Viewer, and Pantone Colors Plugin:</p>
+        <ul>
+          <li>Coding View (Ctrl+Alt+3): 3-column IDE layout alongside 4-Quadrant, 6-Quadrant Ultrawide, and Focus Mode.</li>
+          <li>Embedded POSIX PTY Terminal (pty_native.c) with VT100 alternate-screen (CSI ?1049h/l), cursor addressing, ANSI SGR colors, and lazy spawn.</li>
+          <li>Real Git Source Control Panel with branch switcher, unified diff, stage/unstage/discard, and inline Ours/Theirs merge-conflict resolution.</li>
+          <li>Lazy LSP Client (pyright-langserver, pylsp, ruff, R languageserver) with F12 Go-to-Definition and publishDiagnostics.</li>
+          <li>Nextflow (.nf) and Snakemake (Snakefile, .smk) format profiles, syntax highlighting specs, and DSL IntelliSense.</li>
+          <li>Remote-SSH / SSHFS &amp; HPC Slurm Bridge (Ctrl+Alt+H), Taniquetil 3D C-alpha pLDDT viewer, and Pantone Colors Theme Studio plugin.</li>
+          <li>Verified: All 19/19 Meson and Vala test suites passing.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.45.0" date="2026-11-28" type="stable">
       <description>
         <p>Release 0.45.0: Qualitative Analysis Engine, Bidirectional Cytoscape Bridge, 11-Domain Help Hub, Haswell-to-Modern Hardware Guard, Security Hardening, and Global Legal Compliance:</p>
