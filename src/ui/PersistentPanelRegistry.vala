@@ -27,7 +27,8 @@ namespace Imladris.UI {
         public Gtk.Box notebook_cell_toolbar { get; private set; }
         public Gtk.Box live_preview_panel { get; private set; }
         public Gtk.Box console_panel { get; private set; }
-        public Gtk.TextView terminal_view { get; private set; }
+        public TerminalPanel terminal_panel { get; private set; }
+        public GitPanel git_panel { get; private set; }
         public EnvironmentController environment_controller { get; private set; }
         public DataGridViewer data_grid_viewer { get; private set; }
         public ElrondChatPanel elrond_chat_panel { get; private set; }
@@ -623,48 +624,19 @@ namespace Imladris.UI {
             console_panel.append (repl_bar);
             panels.set (PanelId.CONSOLE, console_panel);
 
-            // 4. TERMINAL PANEL
-            var term_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0) {
-                hexpand = true,
-                vexpand = true
-            };
-            terminal_view = new Gtk.TextView () {
-                editable = false,
-                monospace = true,
-                wrap_mode = Gtk.WrapMode.WORD_CHAR,
-                top_margin = 10,
-                bottom_margin = 10,
-                left_margin = 10,
-                right_margin = 10
-            };
-            terminal_view.buffer.text = "Imladris System Shell (bash)\nWorking Directory: " + GLib.Environment.get_current_dir () + "\n$ ";
-            var term_scroll = new Gtk.ScrolledWindow () {
-                child = terminal_view,
-                hexpand = true,
-                vexpand = true
-            };
-            var term_input_bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6) {
-                margin_top = 4,
-                margin_bottom = 4,
-                margin_start = 6,
-                margin_end = 6
-            };
-            var term_prompt_lbl = new Gtk.Label ("$") { css_classes = { "monospace", "heading" } };
-            var term_entry = new Gtk.Entry () {
-                placeholder_text = "Run shell command (e.g. ls -la, git status, quarto --version)...",
-                hexpand = true
-            };
-            term_entry.activate.connect (() => {
-                string c = term_entry.text.strip ();
-                if (c.length == 0) return;
-                term_entry.text = "";
-                run_shell_command (c);
+            // 4. TERMINAL PANEL (Native POSIX PTY Terminal)
+            terminal_panel = new TerminalPanel ();
+            panels.set (PanelId.TERMINAL, terminal_panel);
+
+            // 4b. SOURCE CONTROL (GIT PANEL)
+            git_panel = new GitPanel ();
+            git_panel.set_directory (current_browser_dir != "" ? current_browser_dir : GLib.Environment.get_current_dir ());
+            git_panel.open_file_requested.connect ((abs_path) => {
+                if (main_window != null) {
+                    main_window.open_file_from_path.begin (abs_path);
+                }
             });
-            term_input_bar.append (term_prompt_lbl);
-            term_input_bar.append (term_entry);
-            term_box.append (term_scroll);
-            term_box.append (term_input_bar);
-            panels.set (PanelId.TERMINAL, term_box);
+            panels.set (PanelId.GIT, git_panel);
 
             // 5. ENVIRONMENT PANEL (Active Dataframe & Variable Inspector)
             environment_controller = new EnvironmentController (main_window);
@@ -1171,10 +1143,13 @@ namespace Imladris.UI {
                 if (qual_panel != null) {
                     qual_panel.sync_workspace_dir (new_dir);
                 }
+                if (terminal_panel != null) {
+                    terminal_panel.set_working_directory (new_dir);
+                }
+                if (git_panel != null) {
+                    git_panel.set_directory (new_dir);
+                }
                 populate_files_browser ();
-                Gtk.TextIter end;
-                terminal_view.buffer.get_end_iter (out end);
-                terminal_view.buffer.insert (ref end, "\n[Working Directory changed to: " + new_dir + "]\n$ ", -1);
             });
             sess_plot_hid = sess_mgr.plot_generated.connect ((plot_path) => {
                 register_generated_plot (plot_path);
@@ -1894,57 +1869,6 @@ namespace Imladris.UI {
             }
         }
 
-        private void run_shell_command (string cmd) {
-            Gtk.TextIter end;
-            terminal_view.buffer.get_end_iter (out end);
-            terminal_view.buffer.insert (ref end, cmd + "\n", -1);
-
-            string trimmed = cmd.strip ();
-            string cwd = current_browser_dir != "" ? current_browser_dir : get_session_manager ().current_working_dir;
-            if (cwd == "") cwd = GLib.Environment.get_current_dir ();
-
-            if (trimmed == "cd" || trimmed.has_prefix ("cd ")) {
-                string raw_target = trimmed == "cd" ? "~" : trimmed.substring (3).strip ();
-                if ((raw_target.has_prefix ("\"") && raw_target.has_suffix ("\"")) ||
-                    (raw_target.has_prefix ("'") && raw_target.has_suffix ("'"))) {
-                    if (raw_target.length >= 2) {
-                        raw_target = raw_target.substring (1, raw_target.length - 2);
-                    }
-                }
-                string resolved;
-                if (raw_target == "" || raw_target == "~") {
-                    resolved = GLib.Environment.get_home_dir ();
-                } else if (raw_target.has_prefix ("~/")) {
-                    resolved = GLib.Path.build_filename (GLib.Environment.get_home_dir (), raw_target.substring (2));
-                } else if (GLib.Path.is_absolute (raw_target)) {
-                    resolved = raw_target;
-                } else {
-                    resolved = GLib.Path.build_filename (cwd, raw_target);
-                }
-                var target_file = GLib.File.new_for_path (resolved);
-                string? norm_path = target_file.get_path ();
-                if (norm_path != null && GLib.FileUtils.test (norm_path, GLib.FileTest.IS_DIR)) {
-                    current_browser_dir = norm_path;
-                    populate_files_browser ();
-                    Gtk.TextIter e_cd;
-                    terminal_view.buffer.get_end_iter (out e_cd);
-                    terminal_view.buffer.insert (ref e_cd, "[cwd: " + norm_path + "]\n$ ", -1);
-                } else {
-                    Gtk.TextIter e_err;
-                    terminal_view.buffer.get_end_iter (out e_err);
-                    terminal_view.buffer.insert (ref e_err, "✖ cd: no such directory: " + raw_target + "\n$ ", -1);
-                }
-                return;
-            }
-
-            ExecutionEngine.capture_command_in_dir_async.begin ({ "bash", "-c", cmd }, cwd, null, 60000, (obj, res) => {
-                string output = ExecutionEngine.capture_command_in_dir_async.end (res);
-                Gtk.TextIter e2;
-                terminal_view.buffer.get_end_iter (out e2);
-                terminal_view.buffer.insert (ref e2, output + "\n$ ", -1);
-            });
-        }
-
         public void refresh_environment_and_outline (string? cached_text = null) {
             Gtk.Widget? child = outline_list.get_first_child ();
             while (child != null) {
@@ -2213,6 +2137,12 @@ namespace Imladris.UI {
             } else {
                 current_browser_dir = get_session_manager ().current_working_dir;
             }
+            populate_files_browser ();
+        }
+
+        public void set_browser_directory (string dir) {
+            current_browser_dir = dir;
+            root_project_dir = dir;
             populate_files_browser ();
         }
 
@@ -2636,9 +2566,9 @@ namespace Imladris.UI {
                 pop.popdown ();
                 string target_dir = current_browser_dir != "" ? current_browser_dir : get_session_manager ().current_working_dir;
                 activate_panel_in_dock (PanelId.TERMINAL);
-                Gtk.TextIter end;
-                terminal_view.buffer.get_end_iter (out end);
-                terminal_view.buffer.insert (ref end, "\n[cwd: " + target_dir + "]\n$ ", -1);
+                if (terminal_panel != null && target_dir != "") {
+                    terminal_panel.set_working_directory (target_dir);
+                }
             });
             vbox.append (btn_ot);
 

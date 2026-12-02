@@ -191,6 +191,8 @@ namespace Imladris {
             this.set_accels_for_action ("win.manage_panels", { "<Control><Shift>l" });
             this.set_accels_for_action ("win.open_web_sync", { "<Control><Shift>w" });
             this.set_accels_for_action ("win.layout_ultrawide_6", { "<Control><Alt>6" });
+            this.set_accels_for_action ("win.layout_coding_ide", { "<Control><Alt>3" });
+            this.set_accels_for_action ("win.open_remote_ssh", { "<Control><Alt>h" });
             this.set_accels_for_action ("app.insert_video", { "<Control><Shift>v" });
             this.set_accels_for_action ("app.quit", { "<Control>q" });
             this.set_accels_for_action ("win.undo", { "<Control>z" });
@@ -244,6 +246,7 @@ namespace Imladris {
             Services.PersistentSessionManager.get_default ().shutdown_all ();
             Services.PersistentSessionManager.shutdown_all_pooled ();
             Services.ShinyService.get_default ().stop_app ();
+            Services.RemoteSshService.get_default ().unmount_all_sync ();
             base.shutdown ();
         }
 

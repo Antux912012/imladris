@@ -55,6 +55,7 @@ namespace Imladris.Bridges.Taniquetil {
         private Gtk.Button btn_inject_badge;
         private Gtk.Button btn_inject_r;
         private Gtk.Button btn_inject_py;
+        private Gtk.Button btn_view_3d;
 
         // Resolved Structural Metadata
         private string entry_id = "";
@@ -212,9 +213,14 @@ namespace Imladris.Bridges.Taniquetil {
             btn_inject_py.tooltip_text = "Insert Python structure and PAE matrix loader";
             btn_inject_py.clicked.connect (inject_python_chunk);
 
+            btn_view_3d = new Gtk.Button.with_label ("3D Structure…");
+            btn_view_3d.tooltip_text = "Open interactive 3D C-alpha pLDDT structure viewer";
+            btn_view_3d.clicked.connect (on_view_3d_clicked);
+
             action_box.append (btn_inject_badge);
             action_box.append (btn_inject_r);
             action_box.append (btn_inject_py);
+            action_box.append (btn_view_3d);
             root_box.append (action_box);
 
             this.set_child (root_box);
@@ -384,6 +390,7 @@ namespace Imladris.Bridges.Taniquetil {
                 row_mean_plddt.subtitle = @"%.1f / 100".printf (this.global_plddt);
 
                 plddt_bar.queue_draw ();
+                btn_view_3d.sensitive = (this.pdb_url != "");
                 action_box.sensitive = true;
 
                 status_label.label = this.fragment_count > 1
@@ -488,6 +495,14 @@ print(f"Loaded %s (v{af_version}): mean pLDDT = %.1f (%lld residues) -> {cif_pat
 """.printf (label, safe_entry, latest_version, safe_gene, global_plddt, latest_version, Core.PlatformUtils.escape_string_literal (cif_url), Core.PlatformUtils.escape_string_literal (pae_doc_url), safe_entry_lit, safe_entry_lit, global_plddt, seq_length);
 
             insert_snippet_requested (chunk);
+            this.popdown ();
+        }
+
+        private void on_view_3d_clicked () {
+            if (pdb_url == "") return;
+            var parent_win = this.get_root () as Gtk.Window;
+            var viewer = new Structure3DWindow (parent_win, entry_id, pdb_url);
+            viewer.present ();
             this.popdown ();
         }
     }

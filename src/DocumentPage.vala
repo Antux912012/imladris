@@ -1702,6 +1702,12 @@ Start writing formatted text here.\par
             var intellisense_provider = new Editor.CodeIntelliSenseProvider (this);
             completion.add_provider (intellisense_provider);
 
+            var py_lsp = new Lsp.LspCompletionProvider ("python", file_location != null ? file_location.get_uri () : null);
+            completion.add_provider (py_lsp);
+
+            var r_lsp = new Lsp.LspCompletionProvider ("r", file_location != null ? file_location.get_uri () : null);
+            completion.add_provider (r_lsp);
+
             var citation_provider = new Editor.CitationCompletionProvider (this);
             completion.add_provider (citation_provider);
 

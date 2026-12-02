@@ -1249,6 +1249,85 @@ namespace Imladris.Core {
             accent_color_changed (accent);
         }
 
+        public void apply_custom_theme_override (
+            string accent_hex,
+            bool is_dark,
+            string window_bg,
+            string view_bg,
+            string header_bg,
+            string fg
+        ) {
+            if (!Gtk.is_initialized ()) return;
+            string safe_accent = accent_hex.strip ();
+            if (!safe_accent.has_prefix ("#") || (safe_accent.length != 7 && safe_accent.length != 4)) return;
+
+            if (accent_css_provider == null) {
+                accent_css_provider = new Gtk.CssProvider ();
+                var display = Gdk.Display.get_default ();
+                if (display != null) {
+                    add_css_provider_for_display (
+                        display,
+                        accent_css_provider,
+                        Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 10
+                    );
+                }
+            }
+            string accent_css = """
+                @define-color accent_color %s;
+                @define-color accent_bg_color %s;
+                @define-color accent_fg_color #ffffff;
+            """.printf (safe_accent, safe_accent);
+            accent_css_provider.load_from_string (accent_css);
+
+            if (palette_css_provider == null) {
+                palette_css_provider = new Gtk.CssProvider ();
+                var display = Gdk.Display.get_default ();
+                if (display != null) {
+                    add_css_provider_for_display (
+                        display,
+                        palette_css_provider,
+                        Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 5
+                    );
+                }
+            }
+
+            Adw.StyleManager.get_default ().color_scheme = is_dark
+                ? Adw.ColorScheme.FORCE_DARK
+                : Adw.ColorScheme.FORCE_LIGHT;
+
+            string css = """
+                :root, window {
+                    --window-bg-color: %s;
+                    --window-fg-color: %s;
+                    --view-bg-color: %s;
+                    --view-fg-color: %s;
+                    --headerbar-bg-color: %s;
+                    --headerbar-fg-color: %s;
+                    --card-bg-color: %s;
+                    --card-fg-color: %s;
+                    --popover-bg-color: %s;
+                    --popover-fg-color: %s;
+                    --dialog-bg-color: %s;
+                    --dialog-fg-color: %s;
+                    --sidebar-bg-color: %s;
+                    --sidebar-fg-color: %s;
+                }
+                @define-color window_bg_color %s;
+                @define-color window_fg_color %s;
+                @define-color view_bg_color %s;
+                @define-color view_fg_color %s;
+                @define-color headerbar_bg_color %s;
+                @define-color headerbar_fg_color %s;
+                @define-color card_bg_color %s;
+                @define-color popover_bg_color %s;
+            """.printf (
+                window_bg, fg, view_bg, fg, header_bg, fg,
+                view_bg, fg, view_bg, fg, window_bg, fg, header_bg, fg,
+                window_bg, fg, view_bg, fg, header_bg, fg, view_bg, view_bg
+            );
+            palette_css_provider.load_from_string (css);
+        }
+
         public void apply_palette (string palette_id) {
             var pal = ThemePalettes.find_by_id (palette_id);
             if (Gtk.is_initialized ()) {

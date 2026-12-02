@@ -60,7 +60,15 @@ For teams requiring browser-based multi-user co-authoring, inline peer review, a
 
 ---
 
-## What's New in v0.45.0 (and Recent Highlights)
+## What's New in v0.46.0 (and Recent Highlights)
+
+### Coding View, PTY Terminal, Git & Lazy LSP (`v0.46.0`)
+* **Coding View (`Ctrl+Alt+3`)**: Familiar 3-column VS Code / Codium / Zed layout (`LayoutTopology.CODING_IDE`) alongside 4-Quadrant, 6-Quadrant Ultrawide, and Focus Mode.
+* **Embedded POSIX PTY Terminal (`pty_native.c` + `TerminalPanel`)**: Interactive `xterm-256color` shell (`bash`/`zsh`, `ssh`, `conda`, `squeue`) with non-blocking async I/O, ANSI SGR colors, `Ctrl+C` (`SIGINT`), and lazy spawn on `map`.
+* **Git Source Control Panel (`GitService` + `GitPanel`)**: Branch switcher, ahead/behind badges, stage/unstage/discard, `Ctrl+Enter` commit, pull/push, and `GtkSource.View` unified diff viewer.
+* **Lazy LSP Client (`LspClient`)**: Auto-discovers `pyright-langserver`, `pylsp`, `ruff`, and `R languageserver` on demand with JSON-RPC 2.0 completion & `publishDiagnostics`.
+* **Remote-SSH / SSHFS & HPC Slurm Bridge (`Ctrl+Alt+H`)**: Connect to university/institute HPC login nodes, mount remote workspaces via SSHFS, and monitor live `squeue` jobs.
+* **Taniquetil 3D Structure Viewer & Pantone Colors Plugin**: Interactive offline 3D C-alpha pLDDT protein viewer (`Structure3DWindow`) and the `pantone-colors-theme` plugin (Aqua Splash, Blue Navy, Viva Magenta, Very Peri, Mocha Mousse, etc.).
 
 ### Qualitative Analysis Engine (`v0.45.0`)
 * **Plain-Text Coding &amp; ALCOA+ Provenance**: Stores inline Pandoc `{.qual}` spans backed by an SQLite WAL sidecar (`.imladris-qual.db`), SHA-256 Source Data Verification (SDV), and an immutable ALCOA+ `audit_log`.
@@ -280,6 +288,8 @@ imladris document.qmd        # Open document, notebook, .Rproj, or .mallorn arch
 | `Ctrl+Enter` / `Ctrl+Shift+Enter` | Execute Line/Selection or Active Chunk |
 | `Ctrl+Shift+A` | Run / Stop Embedded R Shiny Application |
 | `Ctrl+Alt+M` / `Ctrl+Shift+R` | Add Review Comment on Selection / Toggle Review Notes Sidebar |
+| `Ctrl+Alt+3` / `Ctrl+Alt+6` | Switch to Coding View (VS Code / Zed) / 6-Quadrant Ultrawide |
+| `Ctrl+Alt+H` | Open Remote-SSH &amp; HPC Slurm Cluster Manager |
 | `Ctrl+F1` / `Ctrl+Comma` | Toggle Ribbon Toolbar / Preferences |
 
 ---

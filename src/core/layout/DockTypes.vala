@@ -98,7 +98,8 @@ namespace Imladris.Core.Layout {
         SHINY_VIEWER,
         GALAXY,
         WEB_SYNC,
-        QUALITATIVE;
+        QUALITATIVE,
+        GIT;
 
         public string to_id_string () {
             switch (this) {
@@ -120,6 +121,7 @@ namespace Imladris.Core.Layout {
                 case GALAXY: return "galaxy";
                 case WEB_SYNC: return "web-sync";
                 case QUALITATIVE: return "qualitative";
+                case GIT: return "git";
                 default: return "source-editor";
             }
         }
@@ -144,6 +146,7 @@ namespace Imladris.Core.Layout {
                 case "galaxy": return GALAXY;
                 case "web-sync": return WEB_SYNC;
                 case "qualitative": return QUALITATIVE;
+                case "git": return GIT;
                 default: return null;
             }
         }
@@ -168,6 +171,7 @@ namespace Imladris.Core.Layout {
                 case GALAXY: return "Arekyer Bridge";
                 case WEB_SYNC: return "Imladris Web";
                 case QUALITATIVE: return "Qualitative";
+                case GIT: return "Source Control";
                 default: return "Panel";
             }
         }
@@ -192,6 +196,7 @@ namespace Imladris.Core.Layout {
                 case GALAXY: return "applications-internet-symbolic";
                 case WEB_SYNC: return "network-server-symbolic";
                 case QUALITATIVE: return "view-list-bullet-symbolic";
+                case GIT: return "applications-development-symbolic";
                 default: return "application-x-addon-symbolic";
             }
         }
@@ -215,7 +220,8 @@ namespace Imladris.Core.Layout {
                 SHINY_VIEWER,
                 GALAXY,
                 WEB_SYNC,
-                QUALITATIVE
+                QUALITATIVE,
+                GIT
             };
         }
     }
@@ -224,13 +230,15 @@ namespace Imladris.Core.Layout {
         QUAD_4,
         LEFT_TALL_3,
         RIGHT_TALL_3,
-        QUAD_6_ULTRAWIDE;
+        QUAD_6_ULTRAWIDE,
+        CODING_IDE;
 
         public string to_id_string () {
             switch (this) {
                 case LEFT_TALL_3: return "LEFT_TALL_3";
                 case RIGHT_TALL_3: return "RIGHT_TALL_3";
                 case QUAD_6_ULTRAWIDE: return "QUAD_6_ULTRAWIDE";
+                case CODING_IDE: return "CODING_IDE";
                 case QUAD_4:
                 default: return "QUAD_4";
             }
@@ -241,6 +249,7 @@ namespace Imladris.Core.Layout {
                 case "LEFT_TALL_3": return LEFT_TALL_3;
                 case "RIGHT_TALL_3": return RIGHT_TALL_3;
                 case "QUAD_6_ULTRAWIDE": return QUAD_6_ULTRAWIDE;
+                case "CODING_IDE": return CODING_IDE;
                 case "QUAD_4":
                 default: return QUAD_4;
             }
@@ -251,6 +260,7 @@ namespace Imladris.Core.Layout {
                 case LEFT_TALL_3: return "Left Editor Full-Height (3 Panels)";
                 case RIGHT_TALL_3: return "Right Side Full-Height (3 Panels)";
                 case QUAD_6_ULTRAWIDE: return "3×2 Ultrawide Grid (6 Panels — 21:9 / 34:9)";
+                case CODING_IDE: return "Coding View (VS Code / Codium / Zed)";
                 case QUAD_4:
                 default: return "2×2 Quadrant Grid (4 Panels)";
             }
@@ -485,7 +495,7 @@ namespace Imladris.Core.Layout {
             );
             quadrants.set (
                 QuadrantId.Q3_TOP_RIGHT,
-                new QuadrantConfig (QuadrantId.Q3_TOP_RIGHT, { PanelId.ENVIRONMENT, PanelId.QUALITATIVE, PanelId.HISTORY, PanelId.OUTLINE, PanelId.CITATIONS, PanelId.GALAXY, PanelId.WEB_SYNC }, PanelId.ENVIRONMENT)
+                new QuadrantConfig (QuadrantId.Q3_TOP_RIGHT, { PanelId.ENVIRONMENT, PanelId.GIT, PanelId.QUALITATIVE, PanelId.HISTORY, PanelId.OUTLINE, PanelId.CITATIONS, PanelId.GALAXY, PanelId.WEB_SYNC }, PanelId.ENVIRONMENT)
             );
             quadrants.set (
                 QuadrantId.Q4_BOTTOM_RIGHT,
@@ -529,11 +539,48 @@ namespace Imladris.Core.Layout {
             );
             quadrants.set (
                 QuadrantId.Q3_TOP_RIGHT,
-                new QuadrantConfig (QuadrantId.Q3_TOP_RIGHT, { PanelId.ENVIRONMENT, PanelId.QUALITATIVE, PanelId.HISTORY, PanelId.OUTLINE, PanelId.CITATIONS, PanelId.GALAXY, PanelId.WEB_SYNC }, PanelId.ENVIRONMENT)
+                new QuadrantConfig (QuadrantId.Q3_TOP_RIGHT, { PanelId.ENVIRONMENT, PanelId.GIT, PanelId.QUALITATIVE, PanelId.HISTORY, PanelId.OUTLINE, PanelId.CITATIONS, PanelId.GALAXY, PanelId.WEB_SYNC }, PanelId.ENVIRONMENT)
             );
             quadrants.set (
                 QuadrantId.Q4_BOTTOM_RIGHT,
                 new QuadrantConfig (QuadrantId.Q4_BOTTOM_RIGHT, { PanelId.FILES, PanelId.PACKAGES, PanelId.HELP }, PanelId.FILES)
+            );
+            save_to_disk ();
+            state_updated ();
+        }
+
+        /**
+         * Configures a familiar 3-column Coding View (VS Code / Codium / Zed style):
+         * Left Activity Sidebar (Files, Git, Outline, Environment) | Center Editor + Bottom Terminal/Console | Right AI & Preview.
+         */
+        public void apply_coding_ide_defaults () {
+            topology = LayoutTopology.CODING_IDE;
+            maximized_quadrant = null;
+            ratios.set_clamped_all (0.20, 0.70, 0.70, 0.72, 0.99);
+
+            quadrants.set (
+                QuadrantId.Q1_TOP_LEFT,
+                new QuadrantConfig (QuadrantId.Q1_TOP_LEFT, { PanelId.FILES, PanelId.GIT, PanelId.OUTLINE, PanelId.ENVIRONMENT, PanelId.CITATIONS }, PanelId.FILES)
+            );
+            quadrants.set (
+                QuadrantId.Q2_BOTTOM_LEFT,
+                new QuadrantConfig (QuadrantId.Q2_BOTTOM_LEFT, {}, null)
+            );
+            quadrants.set (
+                QuadrantId.Q5_TOP_CENTER,
+                new QuadrantConfig (QuadrantId.Q5_TOP_CENTER, { PanelId.SOURCE_EDITOR, PanelId.DATA_VIEWER }, PanelId.SOURCE_EDITOR)
+            );
+            quadrants.set (
+                QuadrantId.Q6_BOTTOM_CENTER,
+                new QuadrantConfig (QuadrantId.Q6_BOTTOM_CENTER, { PanelId.TERMINAL, PanelId.CONSOLE, PanelId.HELP }, PanelId.TERMINAL)
+            );
+            quadrants.set (
+                QuadrantId.Q3_TOP_RIGHT,
+                new QuadrantConfig (QuadrantId.Q3_TOP_RIGHT, { PanelId.ELROND_AI, PanelId.LIVE_PREVIEW, PanelId.PLOTS, PanelId.QUALITATIVE, PanelId.GALAXY, PanelId.WEB_SYNC }, PanelId.ELROND_AI)
+            );
+            quadrants.set (
+                QuadrantId.Q4_BOTTOM_RIGHT,
+                new QuadrantConfig (QuadrantId.Q4_BOTTOM_RIGHT, {}, null)
             );
             save_to_disk ();
             state_updated ();

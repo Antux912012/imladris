@@ -56,6 +56,24 @@
         "manifest": "community-plugins/plugins/quarto-callout-helper/manifest.json",
         "main": "community-plugins/plugins/quarto-callout-helper/main.js"
       }
+    },
+    {
+      "id": "pantone-colors-theme",
+      "name": "Pantone Colors Theme Studio",
+      "version": "1.0.0",
+      "author": "Imladris Community",
+      "description": "Curated Pantone color themes (Aqua Splash, Blue Navy, Classic Blue, Viva Magenta, Very Peri, Mocha Mousse, Peach Fuzz, Emerald) for the Imladris GTK4 workbench.",
+      "license": "Apache-2.0",
+      "icon": "preferences-desktop-theme-symbolic",
+      "category": "Themes",
+      "language": "JavaScript",
+      "tags": ["theme", "pantone", "aqua-splash", "blue-navy", "colors", "ui"],
+      "permissions": ["ui"],
+      "homepage": "https://github.com/Antux912012/imladris/tree/main/community-plugins/plugins/pantone-colors-theme",
+      "files": {
+        "manifest": "community-plugins/plugins/pantone-colors-theme/manifest.json",
+        "main": "community-plugins/plugins/pantone-colors-theme/main.js"
+      }
     }
   ]
 }

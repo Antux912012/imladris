@@ -781,7 +781,7 @@ namespace Imladris.UI {
             syncing_ratios = true;
             main_hpaned.position = (int) (dock_state.ratios.main_vertical * total_w);
 
-            if (dock_state.topology == LayoutTopology.QUAD_6_ULTRAWIDE) {
+            if (dock_state.topology == LayoutTopology.QUAD_6_ULTRAWIDE || dock_state.topology == LayoutTopology.CODING_IDE) {
                 int right_w = right_hpaned.get_width ();
                 if (right_w < 200) right_w = total_w - main_hpaned.position;
                 right_hpaned.position = (int) (dock_state.ratios.center_vertical * right_w);
@@ -856,6 +856,23 @@ namespace Imladris.UI {
                     if (qw != null) {
                         qw.visible = true;
                         qw.sync_from_state ();
+                    }
+                }
+            } else if (dock_state.topology == LayoutTopology.CODING_IDE) {
+                center_vpaned.visible = true;
+                center_crosshair.visible = false;
+                right_crosshair.visible = false;
+                foreach (var qid in QuadrantId.all ()) {
+                    var qw = quadrant_widgets.get (qid);
+                    if (qw != null) {
+                        bool show = (
+                            qid == QuadrantId.Q1_TOP_LEFT ||
+                            qid == QuadrantId.Q5_TOP_CENTER ||
+                            qid == QuadrantId.Q6_BOTTOM_CENTER ||
+                            qid == QuadrantId.Q3_TOP_RIGHT
+                        );
+                        qw.visible = show;
+                        if (show) qw.sync_from_state ();
                     }
                 }
             } else if (dock_state.topology == LayoutTopology.LEFT_TALL_3) {

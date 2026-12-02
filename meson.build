@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 project('imladris', 'vala', 'c',
-  version: '0.45.0',
+  version: '0.46.0',
   default_options: ['warning_level=1']
 )
 
@@ -26,6 +26,7 @@ deps = [
   dependency('libsecret-1', version: '>= 0.20'),
   dependency('gee-0.8'),
   dependency('gio-2.0', version: '>= 2.76'),
+  dependency('gio-unix-2.0', version: '>= 2.76'),
   dependency('glib-2.0', version: '>= 2.76'),
   dependency('cairo'),
   dependency('pangocairo'),
@@ -99,6 +100,15 @@ sources = files(
   'src/bridges/ArekyerBridge.vala',
   'src/bridges/yavanna/BioEntityPopover.vala',
   'src/bridges/taniquetil/AlphaFoldBridgePopover.vala',
+  'src/bridges/taniquetil/Structure3DWindow.vala',
+  'src/core/pty_native.c',
+  'src/services/GitService.vala',
+  'src/services/RemoteSshService.vala',
+  'src/lsp/LspClient.vala',
+  'src/lsp/LspCompletionProvider.vala',
+  'src/ui/TerminalPanel.vala',
+  'src/ui/GitPanel.vala',
+  'src/ui/RemoteSshDialog.vala',
   'src/bridges/elbereth/ClinicalBiostatsPopover.vala',
   'src/core/ProvenanceAttestationService.vala',
   'src/ui/galaxy_auth_dialog.vala',
@@ -668,6 +678,20 @@ qual_p6_test_exe = executable('test_qual_phase6',
   vala_args: ['--target-glib=2.76'],
 )
 test('qual_phase6_tests', qual_p6_test_exe, timeout: 30)
+
+bioinf_core_test_exe = executable('test_bioinf_core',
+  files(
+    'tests/test_bioinf_core.vala',
+    'src/core/pty_native.c',
+    'src/services/GitService.vala',
+    'src/services/RemoteSshService.vala',
+    'src/lsp/LspClient.vala',
+  ),
+  dependencies: deps,
+  include_directories: core_inc,
+  vala_args: ['--target-glib=2.76'],
+)
+test('bioinf_core_tests', bioinf_core_test_exe, timeout: 30)
 
 
 

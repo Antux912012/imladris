@@ -2,6 +2,17 @@
 
 All notable changes to **Imladris** are documented in this file.
 
+## [0.46.0] - 2026-12-02
+
+### Added
+- **Coding View (`LayoutTopology.CODING_IDE`, `Ctrl+Alt+3`):** Familiar 3-column IDE layout modeled after VS Code / Codium / Zed—Left Activity Sidebar (`Files`, `Source Control`, `Outline`, `Environment`, `Citations`), Center Editor + Bottom Drawer (`Terminal`, `Console`, `Help`), and Right Inspector (`Elrond AI`, `Preview`, `Plots`, `Qualitative`, `Arekyer`, `Imladris Web`).
+- **Embedded POSIX PTY Terminal (`pty_native.c`, `TerminalPanel`):** Zero-dependency `forkpty()`/`openpty()` interactive shell (`xterm-256color`, `COLORTERM=truecolor`) with non-blocking `GLib.UnixInputStream.read_async`, ANSI SGR color rendering, 4,000-line scrollback cap, `Ctrl+C` (`SIGINT`), `Ctrl+D`, `Ctrl+Shift+C/V`, CWD sync, and lazy shell spawn on `map`.
+- **Real Git Source Control Panel (`GitService`, `GitPanel`, `PanelId.GIT`):** Async `GLib.SubprocessLauncher` (`GIT_TERMINAL_PROMPT=0`) status (`porcelain=v2`), branch switcher popover with ahead/behind counts, stage/unstage/discard (with `Adw.AlertDialog` confirmation), `Ctrl+Enter` commit, pull/push, repository initialization, and `GtkSource.View` unified diff preview.
+- **Lazy LSP Client (`LspClient`, `LspCompletionProvider`):** On-demand JSON-RPC 2.0 stdio client auto-discovering `pyright-langserver`, `pylsp`, `ruff`, and `R` (`languageserver::run()`) with `publishDiagnostics` and completion proposals—zero startup or memory overhead when servers are absent.
+- **Remote-SSH / SSHFS & HPC Slurm Bridge (`RemoteSshService`, `RemoteSshDialog`, `Ctrl+Alt+H`):** Key-based SSH profile manager (`0600` JSON), `ControlMaster=auto` multiplexing, SSHFS remote workspace mounting (with clean `unmount_all_sync()` on app shutdown), and live Slurm `squeue` job queue monitor.
+- **Taniquetil 3D Protein Structure Viewer (`Structure3DWindow`):** Self-contained, offline-safe HTML5 Canvas 3D C-alpha backbone + AlphaFold pLDDT confidence ribbon viewer with mouse orbit, scroll zoom, and residue hover inspection.
+- **Pantone Colors Theme Studio Plugin (`community-plugins/plugins/pantone-colors-theme/`):** Community plugin + `SettingsManager.apply_custom_theme_override()` supporting Light/Dark Pantone swatches including **Aqua Splash**, **Blue Navy (Classic Blue)**, **Viva Magenta**, **Very Peri**, **Living Coral**, **Mocha Mousse**, **Peach Fuzz**, **Emerald**, **Greenery**, and **Ultra Violet**.
+
 ## [0.45.0] - 2026-11-28
 
 ### Added

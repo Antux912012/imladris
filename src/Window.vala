@@ -1227,6 +1227,16 @@ namespace Imladris {
                         } else if (action == "show_toast") {
                             string msg = obj.has_member ("message") ? obj.get_string_member ("message") : "";
                             show_toast (msg);
+                        } else if (action == "apply_theme") {
+                            string name = obj.has_member ("name") ? obj.get_string_member ("name") : "Custom";
+                            string accent = obj.has_member ("accent") ? obj.get_string_member ("accent") : "#3584e4";
+                            bool is_dark = obj.has_member ("isDark") ? obj.get_boolean_member ("isDark") : false;
+                            string wbg = obj.has_member ("windowBg") ? obj.get_string_member ("windowBg") : "#fafafa";
+                            string vbg = obj.has_member ("viewBg") ? obj.get_string_member ("viewBg") : "#ffffff";
+                            string hbg = obj.has_member ("headerBg") ? obj.get_string_member ("headerBg") : "#ebebeb";
+                            string fg = obj.has_member ("fg") ? obj.get_string_member ("fg") : "#2e3436";
+                            Core.SettingsManager.get_default ().apply_custom_theme_override (accent, is_dark, wbg, vbg, hbg, fg);
+                            show_toast (@"Applied Pantone $name" + (is_dark ? " (Dark)" : " (Light)"));
                         }
                     }
                 } catch (GLib.Error e) {
@@ -2657,6 +2667,37 @@ namespace Imladris {
                 open_help_hub ();
             });
             this.add_action (action_open_help_hub);
+
+            var action_coding_ide = new GLib.SimpleAction ("layout_coding_ide", null);
+            action_coding_ide.activate.connect (() => {
+                var d = get_active_document ();
+                if (d != null && d.rstudio_dock_grid != null) {
+                    d.set_workbench_mode (Services.LayoutMode.RSTUDIO);
+                    d.rstudio_dock_grid.dock_state.apply_coding_ide_defaults ();
+                    show_toast ("Switched to Coding View (VS Code / Zed layout)");
+                }
+            });
+            this.add_action (action_coding_ide);
+
+            var action_remote_ssh = new GLib.SimpleAction ("open_remote_ssh", null);
+            action_remote_ssh.activate.connect (() => {
+                var dlg = new UI.RemoteSshDialog ();
+                dlg.workspace_mounted.connect ((local_mount) => {
+                    var d = get_active_document ();
+                    if (d != null && d.panel_registry != null) {
+                        d.panel_registry.set_browser_directory (local_mount);
+                        if (d.panel_registry.terminal_panel != null) {
+                            d.panel_registry.terminal_panel.set_working_directory (local_mount);
+                        }
+                        if (d.panel_registry.git_panel != null) {
+                            d.panel_registry.git_panel.set_directory (local_mount);
+                        }
+                    }
+                    show_toast (@"Mounted remote HPC workspace: $local_mount");
+                });
+                dlg.present (this);
+            });
+            this.add_action (action_remote_ssh);
 
             var action_lookup_sym = new GLib.SimpleAction ("lookup_symbol_help", null);
             action_lookup_sym.activate.connect (() => {
