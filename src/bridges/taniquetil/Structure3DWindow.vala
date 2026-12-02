@@ -132,14 +132,15 @@ namespace Imladris.Bridges.Taniquetil {
         }
 
         private async void fetch_and_render () {
-            if (pdb_url.strip () == "") {
-                show_error ("No PDB URL was provided for this AlphaFold entry.");
+            string clean_url = pdb_url.strip ();
+            if (clean_url == "" || !clean_url.has_prefix ("https://")) {
+                show_error ("Only HTTPS AlphaFold/PDB URLs are permitted.");
                 return;
             }
 
             cancellable = new GLib.Cancellable ();
             try {
-                var msg = new Soup.Message ("GET", pdb_url);
+                var msg = new Soup.Message ("GET", clean_url);
                 var bytes = yield http_session.send_and_read_async (msg, GLib.Priority.DEFAULT, cancellable);
                 if (msg.status_code < 200 || msg.status_code >= 300 || bytes == null) {
                     show_error (@"HTTP $(msg.status_code) while downloading PDB coordinates.");

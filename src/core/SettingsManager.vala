@@ -1249,6 +1249,18 @@ namespace Imladris.Core {
             accent_color_changed (accent);
         }
 
+        private static bool is_valid_hex_color (string raw) {
+            string s = raw.strip ();
+            if (!s.has_prefix ("#") || (s.length != 7 && s.length != 4)) return false;
+            for (int i = 1; i < s.length; i++) {
+                char c = s[i];
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         public void apply_custom_theme_override (
             string accent_hex,
             bool is_dark,
@@ -1259,7 +1271,11 @@ namespace Imladris.Core {
         ) {
             if (!Gtk.is_initialized ()) return;
             string safe_accent = accent_hex.strip ();
-            if (!safe_accent.has_prefix ("#") || (safe_accent.length != 7 && safe_accent.length != 4)) return;
+            if (!is_valid_hex_color (safe_accent)) return;
+            string safe_wbg = is_valid_hex_color (window_bg) ? window_bg.strip () : (is_dark ? "#1e1e1e" : "#fafafa");
+            string safe_vbg = is_valid_hex_color (view_bg) ? view_bg.strip () : (is_dark ? "#242424" : "#ffffff");
+            string safe_hbg = is_valid_hex_color (header_bg) ? header_bg.strip () : (is_dark ? "#2a2a2a" : "#ebebeb");
+            string safe_fg = is_valid_hex_color (fg) ? fg.strip () : (is_dark ? "#eeeeee" : "#2e3436");
 
             if (accent_css_provider == null) {
                 accent_css_provider = new Gtk.CssProvider ();
@@ -1321,9 +1337,9 @@ namespace Imladris.Core {
                 @define-color card_bg_color %s;
                 @define-color popover_bg_color %s;
             """.printf (
-                window_bg, fg, view_bg, fg, header_bg, fg,
-                view_bg, fg, view_bg, fg, window_bg, fg, header_bg, fg,
-                window_bg, fg, view_bg, fg, header_bg, fg, view_bg, view_bg
+                safe_wbg, safe_fg, safe_vbg, safe_fg, safe_hbg, safe_fg,
+                safe_vbg, safe_fg, safe_vbg, safe_fg, safe_wbg, safe_fg, safe_hbg, safe_fg,
+                safe_wbg, safe_fg, safe_vbg, safe_fg, safe_hbg, safe_fg, safe_vbg, safe_vbg
             );
             palette_css_provider.load_from_string (css);
         }

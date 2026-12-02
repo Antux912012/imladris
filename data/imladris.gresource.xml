@@ -7,6 +7,8 @@
     <file>language-specs/rmd.lang</file>
     <file>language-specs/typescript.lang</file>
     <file>language-specs/latex.lang</file>
+    <file>language-specs/nextflow.lang</file>
+    <file>language-specs/snakemake.lang</file>
   </gresource>
   <gresource prefix="/org/imladris/icons/papirus">
     <file alias="index.theme">icons/papirus/index.theme</file>

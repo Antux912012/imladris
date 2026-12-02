@@ -31,7 +31,9 @@ namespace Imladris.Editor {
         R_CODE,
         PYTHON_CODE,
         BASH_CODE,
-        TYPESCRIPT_CODE
+        TYPESCRIPT_CODE,
+        NEXTFLOW_CODE,
+        SNAKEMAKE_CODE
     }
 
     public enum IntelliSenseSymbolKind {
@@ -109,6 +111,8 @@ namespace Imladris.Editor {
         private static ArrayList<IntelliSenseItem>? py_catalog = null;
         private static ArrayList<IntelliSenseItem>? py_df_methods = null;
         private static ArrayList<IntelliSenseItem>? ts_catalog = null;
+        private static ArrayList<IntelliSenseItem>? nextflow_catalog = null;
+        private static ArrayList<IntelliSenseItem>? snakemake_catalog = null;
         private static ArrayList<IntelliSenseItem>? bash_catalog = null;
         private static ArrayList<IntelliSenseItem>? md_catalog = null;
         private static ArrayList<IntelliSenseItem>? html_catalog = null;
@@ -134,6 +138,8 @@ namespace Imladris.Editor {
             py_catalog = new ArrayList<IntelliSenseItem> ();
             py_df_methods = new ArrayList<IntelliSenseItem> ();
             ts_catalog = new ArrayList<IntelliSenseItem> ();
+            nextflow_catalog = new ArrayList<IntelliSenseItem> ();
+            snakemake_catalog = new ArrayList<IntelliSenseItem> ();
             bash_catalog = new ArrayList<IntelliSenseItem> ();
             md_catalog = new ArrayList<IntelliSenseItem> ();
             html_catalog = new ArrayList<IntelliSenseItem> ();
@@ -749,6 +755,37 @@ namespace Imladris.Editor {
             add_ts ("Set", "new Set<>()", "Set<T>", "Unique value collection", IntelliSenseSymbolKind.FUNCTION, 3);
             add_ts ("Record", "Record<string, unknown>", "utility type", "Object key-value type", IntelliSenseSymbolKind.KEYWORD, 0);
             add_ts ("Partial", "Partial<>", "utility type", "Make all properties optional", IntelliSenseSymbolKind.KEYWORD, 1);
+
+            // Nextflow DSL2 completions
+            add_nf ("process", "process NAME {\n    input:\n    path reads\n\n    output:\n    path \"*.out\"\n\n    script:\n    \"\"\"\n    \n    \"\"\"\n}", "Nextflow process", "Define a Nextflow process block", IntelliSenseSymbolKind.SNIPPET, 0);
+            add_nf ("workflow", "workflow {\n    \n}", "Nextflow workflow", "Define a Nextflow workflow block", IntelliSenseSymbolKind.SNIPPET, 2);
+            add_nf ("Channel.fromPath", "Channel.fromPath(\"\")", "(pattern)", "Create channel from file glob pattern", IntelliSenseSymbolKind.FUNCTION, 2);
+            add_nf ("Channel.fromFilePairs", "Channel.fromFilePairs(\"\")", "(pattern)", "Create channel from paired-end FASTQ files", IntelliSenseSymbolKind.FUNCTION, 2);
+            add_nf ("params", "params.", "parameters", "Pipeline parameter namespace", IntelliSenseSymbolKind.VARIABLE, 0);
+            add_nf ("publishDir", "publishDir \"${params.outdir}\", mode: 'copy'", "directive", "Publish process outputs to directory", IntelliSenseSymbolKind.OPTION, 0);
+            add_nf ("container", "container ''", "directive", "Container image (Docker/Singularity)", IntelliSenseSymbolKind.OPTION, 1);
+            add_nf ("conda", "conda ''", "directive", "Conda environment specification", IntelliSenseSymbolKind.OPTION, 1);
+            add_nf ("input:", "input:\n    ", "section", "Process input channel declaration", IntelliSenseSymbolKind.KEYWORD, 0);
+            add_nf ("output:", "output:\n    ", "section", "Process output channel declaration", IntelliSenseSymbolKind.KEYWORD, 0);
+            add_nf ("script:", "script:\n    \"\"\"\n    \n    \"\"\"", "section", "Process execution script block", IntelliSenseSymbolKind.KEYWORD, 8);
+            add_nf ("cpus", "cpus 4", "directive", "Number of CPUs allocated to process", IntelliSenseSymbolKind.OPTION, 0);
+            add_nf ("memory", "memory '8.GB'", "directive", "Memory allocated to process", IntelliSenseSymbolKind.OPTION, 0);
+            add_nf ("include", "include {  } from ''", "DSL2", "Include process or workflow module", IntelliSenseSymbolKind.KEYWORD, 10);
+
+            // Snakemake DSL completions
+            add_smk ("rule", "rule name:\n    input:\n        \"\"\n    output:\n        \"\"\n    shell:\n        \"\"", "Snakemake rule", "Define a Snakemake rule", IntelliSenseSymbolKind.SNIPPET, 0);
+            add_smk ("checkpoint", "checkpoint name:\n    input:\n        \"\"\n    output:\n        \"\"\n    shell:\n        \"\"", "Snakemake checkpoint", "Define a dynamic Snakemake checkpoint", IntelliSenseSymbolKind.SNIPPET, 0);
+            add_smk ("input:", "input:\n        ", "section", "Rule input files", IntelliSenseSymbolKind.KEYWORD, 0);
+            add_smk ("output:", "output:\n        ", "section", "Rule output files", IntelliSenseSymbolKind.KEYWORD, 0);
+            add_smk ("params:", "params:\n        ", "section", "Rule non-file parameters", IntelliSenseSymbolKind.KEYWORD, 0);
+            add_smk ("threads:", "threads: 4", "section", "Number of threads for rule", IntelliSenseSymbolKind.OPTION, 0);
+            add_smk ("resources:", "resources:\n        mem_mb=4000", "section", "Cluster/compute resource constraints", IntelliSenseSymbolKind.OPTION, 0);
+            add_smk ("conda:", "conda:\n        \"envs/env.yaml\"", "section", "Conda environment YAML for rule", IntelliSenseSymbolKind.OPTION, 0);
+            add_smk ("container:", "container:\n        \"docker://\"", "section", "Singularity/Apptainer container URI", IntelliSenseSymbolKind.OPTION, 0);
+            add_smk ("shell:", "shell:\n        \"\"", "section", "Shell command template", IntelliSenseSymbolKind.KEYWORD, 1);
+            add_smk ("run:", "run:\n        ", "section", "Inline Python execution block", IntelliSenseSymbolKind.KEYWORD, 0);
+            add_smk ("expand", "expand(\"\", sample=SAMPLES)", "(pattern, **wildcards)", "Expand wildcard patterns into file list", IntelliSenseSymbolKind.FUNCTION, 18);
+            add_smk ("configfile", "configfile: \"config.yaml\"", "directive", "Load YAML configuration file", IntelliSenseSymbolKind.KEYWORD, 0);
         }
 
         private static void add_r (string label, string insert, string sig, string detail, IntelliSenseSymbolKind kind, int backtrack) {
@@ -765,6 +802,14 @@ namespace Imladris.Editor {
 
         private static void add_ts (string label, string insert, string sig, string detail, IntelliSenseSymbolKind kind, int backtrack) {
             ts_catalog.add (new IntelliSenseItem (label, insert, sig, detail, kind, backtrack));
+        }
+
+        private static void add_nf (string label, string insert, string sig, string detail, IntelliSenseSymbolKind kind, int backtrack) {
+            nextflow_catalog.add (new IntelliSenseItem (label, insert, sig, detail, kind, backtrack));
+        }
+
+        private static void add_smk (string label, string insert, string sig, string detail, IntelliSenseSymbolKind kind, int backtrack) {
+            snakemake_catalog.add (new IntelliSenseItem (label, insert, sig, detail, kind, backtrack));
         }
 
         private static void add_bash (string label, string insert, string sig, string detail, IntelliSenseSymbolKind kind, int backtrack) {
@@ -828,6 +873,12 @@ namespace Imladris.Editor {
             }
             if (lower_type == "typescript" || lower_type == "ts" || lower_type == "javascript") {
                 return IntelliSenseContext.TYPESCRIPT_CODE;
+            }
+            if (lower_type == "nextflow" || lower_type == "nf") {
+                return IntelliSenseContext.NEXTFLOW_CODE;
+            }
+            if (lower_type == "snakemake" || lower_type == "smk" || lower_type == "snakefile") {
+                return IntelliSenseContext.SNAKEMAKE_CODE;
             }
             if (lower_type == "tex" || lower_type == "latex") {
                 return IntelliSenseContext.LATEX_MATH_CHEM;
@@ -1831,8 +1882,10 @@ namespace Imladris.Editor {
                 return results;
             }
 
-            // 10. TypeScript / JavaScript Code Context
-            if (ctx == IntelliSenseContext.TYPESCRIPT_CODE) {
+            // 10. TypeScript / Nextflow / Snakemake Code Context
+            if (ctx == IntelliSenseContext.TYPESCRIPT_CODE ||
+                ctx == IntelliSenseContext.NEXTFLOW_CODE ||
+                ctx == IntelliSenseContext.SNAKEMAKE_CODE) {
                 if (token.length == 0 && !manual_trigger) {
                     return results;
                 }
@@ -1842,7 +1895,13 @@ namespace Imladris.Editor {
                         results.add (clone_with_score (sym, sc + 50));
                     }
                 }
-                foreach (var item in ts_catalog) {
+                ArrayList<IntelliSenseItem> target_catalog = ts_catalog;
+                if (ctx == IntelliSenseContext.NEXTFLOW_CODE) {
+                    target_catalog = nextflow_catalog;
+                } else if (ctx == IntelliSenseContext.SNAKEMAKE_CODE) {
+                    target_catalog = snakemake_catalog;
+                }
+                foreach (var item in target_catalog) {
                     int sc = compute_match_score (item.label, token);
                     if (sc > 0) {
                         results.add (clone_with_score (item, sc));

@@ -7,6 +7,18 @@ using Json;
 
 namespace Imladris.Lsp {
 
+    public class LspLocation : GLib.Object {
+        public string uri { get; set; default = ""; }
+        public int line { get; set; default = 0; }
+        public int character { get; set; default = 0; }
+
+        public LspLocation (string uri = "", int line = 0, int character = 0) {
+            this.uri = uri;
+            this.line = line;
+            this.character = character;
+        }
+    }
+
     public class LspDiagnostic : GLib.Object {
         public int line { get; set; default = 0; }
         public int col_start { get; set; default = 0; }
@@ -369,7 +381,7 @@ namespace Imladris.Lsp {
                         }
                     }
 
-                    if (content_length <= 0) {
+                    if (content_length <= 0 || content_length > 16 * 1024 * 1024) {
                         continue;
                     }
 
@@ -566,17 +578,7 @@ namespace Imladris.Lsp {
             send_notification ("textDocument/didChange", b.get_root ());
         }
 
-        public async Gee.ArrayList<LspCompletionItem> request_completion_async (
-            string uri,
-            int line,
-            int character,
-            GLib.Cancellable? cancellable = null
-        ) {
-            var items = new Gee.ArrayList<LspCompletionItem> ();
-            if (!is_running || !is_initialized) {
-                return items;
-            }
-
+        private Json.Node build_text_document_position_params (string uri, int line, int character) {
             var b = new Json.Builder ();
             b.begin_object ();
             b.set_member_name ("textDocument");
@@ -592,8 +594,143 @@ namespace Imladris.Lsp {
             b.add_int_value (character);
             b.end_object ();
             b.end_object ();
+            return b.get_root ();
+        }
 
-            var result = yield send_request_async ("textDocument/completion", b.get_root (), cancellable);
+        private static LspLocation? parse_location_object (Json.Object loc_obj) {
+            string target_uri = "";
+            Json.Object? range_obj = null;
+
+            if (loc_obj.has_member ("uri") && !loc_obj.get_null_member ("uri")) {
+                target_uri = loc_obj.get_string_member ("uri");
+                if (loc_obj.has_member ("range") && !loc_obj.get_null_member ("range")) {
+                    range_obj = loc_obj.get_object_member ("range");
+                }
+            } else if (loc_obj.has_member ("targetUri") && !loc_obj.get_null_member ("targetUri")) {
+                target_uri = loc_obj.get_string_member ("targetUri");
+                if (loc_obj.has_member ("targetSelectionRange") && !loc_obj.get_null_member ("targetSelectionRange")) {
+                    range_obj = loc_obj.get_object_member ("targetSelectionRange");
+                } else if (loc_obj.has_member ("targetRange") && !loc_obj.get_null_member ("targetRange")) {
+                    range_obj = loc_obj.get_object_member ("targetRange");
+                }
+            }
+
+            if (target_uri == "") {
+                return null;
+            }
+
+            int target_line = 0;
+            int target_char = 0;
+            if (range_obj != null && range_obj.has_member ("start") && !range_obj.get_null_member ("start")) {
+                var st = range_obj.get_object_member ("start");
+                if (st.has_member ("line") && !st.get_null_member ("line")) {
+                    target_line = (int) st.get_int_member ("line");
+                }
+                if (st.has_member ("character") && !st.get_null_member ("character")) {
+                    target_char = (int) st.get_int_member ("character");
+                }
+            }
+            return new LspLocation (target_uri, target_line, target_char);
+        }
+
+        public async LspLocation? request_definition_async (
+            string uri,
+            int line,
+            int character,
+            GLib.Cancellable? cancellable = null
+        ) {
+            if (!is_running || !is_initialized) {
+                return null;
+            }
+
+            var params_node = build_text_document_position_params (uri, line, character);
+            var result = yield send_request_async ("textDocument/definition", params_node, cancellable);
+            if (result == null || result.is_null ()) {
+                return null;
+            }
+
+            if (result.get_node_type () == Json.NodeType.OBJECT) {
+                return parse_location_object (result.get_object ());
+            }
+
+            if (result.get_node_type () == Json.NodeType.ARRAY) {
+                var arr = result.get_array ();
+                if (arr != null && arr.get_length () > 0) {
+                    var first = arr.get_element (0);
+                    if (first != null && first.get_node_type () == Json.NodeType.OBJECT) {
+                        return parse_location_object (first.get_object ());
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static string extract_hover_marked_string (Json.Node node) {
+            if (node.get_node_type () == Json.NodeType.VALUE) {
+                return node.get_string () ?? "";
+            }
+            if (node.get_node_type () == Json.NodeType.OBJECT) {
+                var obj = node.get_object ();
+                if (obj.has_member ("value") && !obj.get_null_member ("value")) {
+                    return obj.get_string_member ("value");
+                }
+            }
+            return "";
+        }
+
+        public async string? request_hover_async (
+            string uri,
+            int line,
+            int character,
+            GLib.Cancellable? cancellable = null
+        ) {
+            if (!is_running || !is_initialized) {
+                return null;
+            }
+
+            var params_node = build_text_document_position_params (uri, line, character);
+            var result = yield send_request_async ("textDocument/hover", params_node, cancellable);
+            if (result == null || result.is_null () || result.get_node_type () != Json.NodeType.OBJECT) {
+                return null;
+            }
+
+            var obj = result.get_object ();
+            if (!obj.has_member ("contents") || obj.get_null_member ("contents")) {
+                return null;
+            }
+
+            var contents = obj.get_member ("contents");
+            if (contents.get_node_type () == Json.NodeType.ARRAY) {
+                var arr = contents.get_array ();
+                var sb = new GLib.StringBuilder ();
+                for (uint i = 0; i < arr.get_length (); i++) {
+                    string part = extract_hover_marked_string (arr.get_element (i));
+                    if (part.strip () != "") {
+                        if (sb.len > 0) sb.append ("\n");
+                        sb.append (part);
+                    }
+                }
+                return sb.len > 0 ? sb.str : null;
+            }
+
+            string text = extract_hover_marked_string (contents);
+            return text.strip () != "" ? text : null;
+        }
+
+        public async Gee.ArrayList<LspCompletionItem> request_completion_async (
+            string uri,
+            int line,
+            int character,
+            GLib.Cancellable? cancellable = null
+        ) {
+            var items = new Gee.ArrayList<LspCompletionItem> ();
+            if (!is_running || !is_initialized) {
+                return items;
+            }
+
+            var params_node = build_text_document_position_params (uri, line, character);
+            var result = yield send_request_async ("textDocument/completion", params_node, cancellable);
             if (result == null) {
                 return items;
             }

@@ -63,6 +63,10 @@ namespace Imladris.UI {
         private bool ansi_bold = false;
         private string? ansi_fg_tag = null;
         private GLib.HashTable<string, Gtk.TextTag> ansi_tags;
+        private bool in_alt_screen = false;
+        private string saved_main_buffer = "";
+        private Gtk.TextMark cursor_mark;
+        private bool cursor_positioned = false;
 
         public TerminalPanel (string? initial_cwd = null) {
             Object (orientation: Gtk.Orientation.VERTICAL, spacing: 0);
@@ -164,6 +168,7 @@ namespace Imladris.UI {
             Gtk.TextIter end_iter;
             text_buffer.get_end_iter (out end_iter);
             end_mark = text_buffer.create_mark ("end_mark", end_iter, false);
+            cursor_mark = text_buffer.create_mark ("cursor_mark", end_iter, false);
 
             text_view = new Gtk.TextView.with_buffer (text_buffer) {
                 editable = false,
@@ -472,10 +477,41 @@ namespace Imladris.UI {
                         ansi_fg_tag = p;
                     }
                 }
+            } else if (final_ch == 'h' && params_str == "?1049") {
+                if (!in_alt_screen) {
+                    Gtk.TextIter start_iter, end_iter;
+                    text_buffer.get_bounds (out start_iter, out end_iter);
+                    saved_main_buffer = text_buffer.get_text (start_iter, end_iter, false);
+                    in_alt_screen = true;
+                    clear_buffer ();
+                }
+            } else if (final_ch == 'l' && params_str == "?1049") {
+                if (in_alt_screen) {
+                    in_alt_screen = false;
+                    cursor_positioned = false;
+                    text_buffer.set_text (saved_main_buffer, -1);
+                    saved_main_buffer = "";
+                    scroll_to_bottom ();
+                }
+            } else if (final_ch == 'H' || final_ch == 'f') {
+                int row = 1;
+                int col = 1;
+                if (params_str != "") {
+                    string[] parts = params_str.split (";");
+                    if (parts.length >= 1 && parts[0] != "") {
+                        row = int.max (1, int.parse (parts[0]));
+                    }
+                    if (parts.length >= 2 && parts[1] != "") {
+                        col = int.max (1, int.parse (parts[1]));
+                    }
+                }
+                move_cursor_to (row - 1, col - 1);
             } else if (final_ch == 'K') {
                 // Erase in line
-                if (params_str == "" || params_str == "0" || params_str == "2") {
+                if (params_str == "2") {
                     erase_current_line ();
+                } else if (params_str == "" || params_str == "0") {
+                    erase_to_end_of_line ();
                 }
             } else if (final_ch == 'J') {
                 if (params_str == "2" || params_str == "3") {
@@ -484,16 +520,83 @@ namespace Imladris.UI {
             }
         }
 
+        private void move_cursor_to (int target_row, int target_col) {
+            int line_count = text_buffer.get_line_count ();
+            while (line_count <= target_row) {
+                Gtk.TextIter end_iter;
+                text_buffer.get_end_iter (out end_iter);
+                text_buffer.insert (ref end_iter, "\n", 1);
+                line_count++;
+            }
+
+            Gtk.TextIter line_iter;
+            text_buffer.get_iter_at_line (out line_iter, target_row);
+            Gtk.TextIter line_end = line_iter;
+            if (!line_end.ends_line ()) {
+                line_end.forward_to_line_end ();
+            }
+            int current_cols = line_end.get_line_offset ();
+            if (current_cols < target_col) {
+                string pad = string.nfill (target_col - current_cols, ' ');
+                text_buffer.insert (ref line_end, pad, -1);
+                text_buffer.get_iter_at_line (out line_iter, target_row);
+            }
+            line_iter.set_line_offset (target_col);
+            text_buffer.move_mark (cursor_mark, line_iter);
+            cursor_positioned = true;
+        }
+
+        private void erase_to_end_of_line () {
+            if (!cursor_positioned) {
+                erase_current_line ();
+                return;
+            }
+            Gtk.TextIter cur_iter, line_end;
+            text_buffer.get_iter_at_mark (out cur_iter, cursor_mark);
+            line_end = cur_iter;
+            if (!line_end.ends_line ()) {
+                line_end.forward_to_line_end ();
+            }
+            if (!cur_iter.equal (line_end)) {
+                text_buffer.delete (ref cur_iter, ref line_end);
+            }
+        }
+
         private void insert_styled_text (string text) {
-            Gtk.TextIter end_iter;
-            text_buffer.get_end_iter (out end_iter);
-            int start_offset = end_iter.get_offset ();
-            text_buffer.insert (ref end_iter, text, -1);
+            Gtk.TextIter insert_iter;
+            if (cursor_positioned) {
+                text_buffer.get_iter_at_mark (out insert_iter, cursor_mark);
+                if (text.contains ("\n")) {
+                    cursor_positioned = false;
+                } else {
+                    Gtk.TextIter line_end = insert_iter;
+                    if (!line_end.ends_line ()) {
+                        line_end.forward_to_line_end ();
+                    }
+                    int avail = line_end.get_line_offset () - insert_iter.get_line_offset ();
+                    int n_chars = text.char_count ();
+                    int overwrite = int.min (avail, n_chars);
+                    if (overwrite > 0) {
+                        Gtk.TextIter del_end = insert_iter;
+                        del_end.forward_chars (overwrite);
+                        text_buffer.delete (ref insert_iter, ref del_end);
+                    }
+                }
+            } else {
+                text_buffer.get_end_iter (out insert_iter);
+            }
+
+            int start_offset = insert_iter.get_offset ();
+            text_buffer.insert (ref insert_iter, text, -1);
+
+            if (cursor_positioned) {
+                text_buffer.move_mark (cursor_mark, insert_iter);
+            }
 
             if (ansi_bold || ansi_fg_tag != null) {
                 Gtk.TextIter tag_start, tag_end;
                 text_buffer.get_iter_at_offset (out tag_start, start_offset);
-                text_buffer.get_end_iter (out tag_end);
+                text_buffer.get_iter_at_offset (out tag_end, start_offset + text.char_count ());
 
                 if (ansi_bold) {
                     var btag = ansi_tags.lookup ("bold");
@@ -551,6 +654,7 @@ namespace Imladris.UI {
         }
 
         private void clear_buffer () {
+            cursor_positioned = false;
             text_buffer.set_text ("", 0);
         }
 

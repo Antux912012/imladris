@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Antonio De Gaetano <antux912012@users.noreply.github.com>
+  SPDX-License-Identifier: Apache-2.0
+-->
+<language id="nextflow" name="Nextflow" version="2.0" _section="Source">
+  <metadata>
+    <property name="mimetypes">text/x-nextflow</property>
+    <property name="globs">*.nf;*.config</property>
+    <property name="line-comment-start">// </property>
+    <property name="block-comment-start">/* </property>
+    <property name="block-comment-end"> */</property>
+  </metadata>
+
+  <styles>
+    <style id="comment" name="Comment" map-to="def:comment"/>
+    <style id="string" name="String" map-to="def:string"/>
+    <style id="keyword" name="Keyword" map-to="def:keyword"/>
+    <style id="directive" name="Directive" map-to="def:preprocessor"/>
+    <style id="builtin" name="Built-in" map-to="def:builtin"/>
+    <style id="number" name="Number" map-to="def:number"/>
+    <style id="boolean" name="Boolean" map-to="def:boolean"/>
+  </styles>
+
+  <definitions>
+    <context id="line-comment" style-ref="comment" end-at-line-end="true">
+      <start>//</start>
+    </context>
+
+    <context id="block-comment" style-ref="comment">
+      <start>/\*</start>
+      <end>\*/</end>
+    </context>
+
+    <context id="triple-double-string" style-ref="string">
+      <start>"""</start>
+      <end>"""</end>
+    </context>
+
+    <context id="triple-single-string" style-ref="string">
+      <start>'''</start>
+      <end>'''</end>
+    </context>
+
+    <context id="double-string" style-ref="string" end-at-line-end="true">
+      <start>"</start>
+      <end>"</end>
+      <include>
+        <context match="\\." style-ref="def:special-char"/>
+      </include>
+    </context>
+
+    <context id="single-string" style-ref="string" end-at-line-end="true">
+      <start>'</start>
+      <end>'</end>
+      <include>
+        <context match="\\." style-ref="def:special-char"/>
+      </include>
+    </context>
+
+    <context id="nf-section-labels" style-ref="directive">
+      <match>\b(input|output|script|shell|exec|when|stub)\s*:</match>
+    </context>
+
+    <context id="nf-keywords" style-ref="keyword">
+      <keyword>process</keyword>
+      <keyword>workflow</keyword>
+      <keyword>channel</keyword>
+      <keyword>Channel</keyword>
+      <keyword>params</keyword>
+      <keyword>nextflow</keyword>
+      <keyword>include</keyword>
+      <keyword>from</keyword>
+      <keyword>take</keyword>
+      <keyword>main</keyword>
+      <keyword>emit</keyword>
+      <keyword>def</keyword>
+      <keyword>if</keyword>
+      <keyword>else</keyword>
+      <keyword>for</keyword>
+      <keyword>in</keyword>
+      <keyword>return</keyword>
+      <keyword>import</keyword>
+    </context>
+
+    <context id="nf-directives" style-ref="builtin">
+      <keyword>publishDir</keyword>
+      <keyword>container</keyword>
+      <keyword>conda</keyword>
+      <keyword>cpus</keyword>
+      <keyword>memory</keyword>
+      <keyword>time</keyword>
+      <keyword>queue</keyword>
+      <keyword>tag</keyword>
+      <keyword>label</keyword>
+      <keyword>errorStrategy</keyword>
+      <keyword>maxRetries</keyword>
+      <keyword>val</keyword>
+      <keyword>path</keyword>
+      <keyword>tuple</keyword>
+      <keyword>env</keyword>
+      <keyword>stdout</keyword>
+      <keyword>fromPath</keyword>
+      <keyword>fromFilePairs</keyword>
+      <keyword>of</keyword>
+    </context>
+
+    <context id="nf-booleans" style-ref="boolean">
+      <keyword>true</keyword>
+      <keyword>false</keyword>
+      <keyword>null</keyword>
+    </context>
+
+    <context id="nf-numbers" style-ref="number">
+      <match>\b[0-9]+(\.[0-9]+)?\b</match>
+    </context>
+
+    <context id="nextflow">
+      <include>
+        <context ref="line-comment"/>
+        <context ref="block-comment"/>
+        <context ref="triple-double-string"/>
+        <context ref="triple-single-string"/>
+        <context ref="double-string"/>
+        <context ref="single-string"/>
+        <context ref="nf-section-labels"/>
+        <context ref="nf-keywords"/>
+        <context ref="nf-directives"/>
+        <context ref="nf-booleans"/>
+        <context ref="nf-numbers"/>
+      </include>
+    </context>
+  </definitions>
+</language>

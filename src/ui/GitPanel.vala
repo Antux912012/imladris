@@ -528,11 +528,31 @@ namespace Imladris.UI {
                 };
                 hbox.append (path_lbl);
 
+                string file_path = item.path;
+                if (item.is_conflicted) {
+                    var btn_ours = new Gtk.Button.with_label ("Ours") {
+                        css_classes = { "flat", "caption" },
+                        tooltip_text = "Resolve conflict using our version (--ours)"
+                    };
+                    btn_ours.clicked.connect (() => {
+                        resolve_conflict_file_async.begin (file_path, "ours");
+                    });
+                    hbox.append (btn_ours);
+
+                    var btn_theirs = new Gtk.Button.with_label ("Theirs") {
+                        css_classes = { "flat", "caption" },
+                        tooltip_text = "Resolve conflict using their version (--theirs)"
+                    };
+                    btn_theirs.clicked.connect (() => {
+                        resolve_conflict_file_async.begin (file_path, "theirs");
+                    });
+                    hbox.append (btn_theirs);
+                }
+
                 var btn_diff = new Gtk.Button.from_icon_name ("document-properties-symbolic") {
                     css_classes = { "flat" },
                     tooltip_text = "Preview Diff"
                 };
-                string file_path = item.path;
                 btn_diff.clicked.connect (() => {
                     load_diff_async.begin (file_path, is_staged);
                 });
@@ -633,6 +653,19 @@ namespace Imladris.UI {
             var cancellable = reset_cancellable ();
             try {
                 yield GitService.get_default ().discard_file_async (current_dir, path, cancellable);
+                yield refresh_async ();
+            } catch (GLib.Error e) {
+                if (!(e is GLib.IOError.CANCELLED)) show_feedback (e.message, true);
+            }
+        }
+
+        private async void resolve_conflict_file_async (string path, string strategy) {
+            var cancellable = reset_cancellable ();
+            try {
+                bool ok = yield GitService.get_default ().resolve_conflict_async (current_dir, path, strategy, cancellable);
+                if (!ok && !disposed_flag && !cancellable.is_cancelled ()) {
+                    show_feedback (@"Failed to resolve conflict for '$path' ($strategy)", true);
+                }
                 yield refresh_async ();
             } catch (GLib.Error e) {
                 if (!(e is GLib.IOError.CANCELLED)) show_feedback (e.message, true);

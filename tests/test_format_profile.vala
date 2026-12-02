@@ -28,12 +28,19 @@ namespace Imladris.Tests {
         assert (DocumentFormat.from_filename ("table.csv") == DocumentFormat.CSV);
         assert (DocumentFormat.from_filename ("table.tsv") == DocumentFormat.TSV);
         assert (DocumentFormat.from_filename ("project.Rproj") == DocumentFormat.RPROJ);
+        assert (DocumentFormat.from_filename ("main.nf") == DocumentFormat.NEXTFLOW);
+        assert (DocumentFormat.from_filename ("nextflow.config") == DocumentFormat.NEXTFLOW);
+        assert (DocumentFormat.from_filename ("Snakefile") == DocumentFormat.SNAKEMAKE);
+        assert (DocumentFormat.from_filename ("align.smk") == DocumentFormat.SNAKEMAKE);
+        assert (DocumentFormat.from_filename ("qc.rules") == DocumentFormat.SNAKEMAKE);
 
         assert (DocumentFormat.TEX.to_syntax_lang () == "latex");
         assert (DocumentFormat.TS.to_syntax_lang () == "typescript");
         assert (DocumentFormat.IPYNB.to_syntax_lang () == "quarto");
         assert (DocumentFormat.QMD.to_syntax_lang () == "quarto");
         assert (DocumentFormat.RMD.to_syntax_lang () == "rmd");
+        assert (DocumentFormat.NEXTFLOW.to_syntax_lang () == "nextflow");
+        assert (DocumentFormat.SNAKEMAKE.to_syntax_lang () == "snakemake");
     }
 
     private static void test_format_profile_capabilities () {
@@ -69,6 +76,16 @@ namespace Imladris.Tests {
 
         assert (FormatProfile.for_filename ("notes.txt").ribbon_run_mode == RibbonRunMode.HIDDEN);
         assert (FormatProfile.for_filename ("project.Rproj").line_comment_prefix == "");
+
+        var nf = FormatProfile.for_filename ("pipeline.nf");
+        assert (nf.format == DocumentFormat.NEXTFLOW);
+        assert (nf.line_comment_prefix == "// ");
+        assert (nf.ribbon_run_mode == RibbonRunMode.SCRIPT_RUNNER);
+
+        var smk = FormatProfile.for_filename ("Snakefile");
+        assert (smk.format == DocumentFormat.SNAKEMAKE);
+        assert (smk.line_comment_prefix == "# ");
+        assert (smk.ribbon_run_mode == RibbonRunMode.SCRIPT_RUNNER);
     }
 
     private static void test_workspace_per_doc_isolation () {

@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Antonio De Gaetano <antux912012@users.noreply.github.com>
+  SPDX-License-Identifier: Apache-2.0
+-->
+<language id="snakemake" name="Snakemake" version="2.0" _section="Source">
+  <metadata>
+    <property name="mimetypes">text/x-snakemake</property>
+    <property name="globs">Snakefile;Snakefile.*;*.smk;*.rules</property>
+    <property name="line-comment-start"># </property>
+  </metadata>
+
+  <styles>
+    <style id="comment" name="Comment" map-to="def:comment"/>
+    <style id="string" name="String" map-to="def:string"/>
+    <style id="keyword" name="Keyword" map-to="def:keyword"/>
+    <style id="directive" name="Directive" map-to="def:preprocessor"/>
+    <style id="builtin" name="Built-in" map-to="def:builtin"/>
+    <style id="number" name="Number" map-to="def:number"/>
+    <style id="boolean" name="Boolean" map-to="def:boolean"/>
+  </styles>
+
+  <definitions>
+    <context id="line-comment" style-ref="comment" end-at-line-end="true">
+      <start>#</start>
+    </context>
+
+    <context id="triple-double-string" style-ref="string">
+      <start>"""</start>
+      <end>"""</end>
+    </context>
+
+    <context id="triple-single-string" style-ref="string">
+      <start>'''</start>
+      <end>'''</end>
+    </context>
+
+    <context id="double-string" style-ref="string" end-at-line-end="true">
+      <start>"</start>
+      <end>"</end>
+      <include>
+        <context match="\\." style-ref="def:special-char"/>
+      </include>
+    </context>
+
+    <context id="single-string" style-ref="string" end-at-line-end="true">
+      <start>'</start>
+      <end>'</end>
+      <include>
+        <context match="\\." style-ref="def:special-char"/>
+      </include>
+    </context>
+
+    <context id="smk-section-labels" style-ref="directive">
+      <match>\b(input|output|params|threads|resources|conda|container|singularity|shell|run|script|notebook|log|benchmark|message|wildcard_constraints|priority|retries)\s*:</match>
+    </context>
+
+    <context id="smk-keywords" style-ref="keyword">
+      <keyword>rule</keyword>
+      <keyword>checkpoint</keyword>
+      <keyword>use</keyword>
+      <keyword>module</keyword>
+      <keyword>include</keyword>
+      <keyword>configfile</keyword>
+      <keyword>pepfile</keyword>
+      <keyword>wildcard_constraints</keyword>
+      <keyword>localrules</keyword>
+      <keyword>ruleorder</keyword>
+      <keyword>onsuccess</keyword>
+      <keyword>onerror</keyword>
+      <keyword>onstart</keyword>
+      <keyword>def</keyword>
+      <keyword>if</keyword>
+      <keyword>elif</keyword>
+      <keyword>else</keyword>
+      <keyword>for</keyword>
+      <keyword>in</keyword>
+      <keyword>import</keyword>
+      <keyword>from</keyword>
+      <keyword>return</keyword>
+      <keyword>with</keyword>
+      <keyword>as</keyword>
+    </context>
+
+    <context id="smk-builtins" style-ref="builtin">
+      <keyword>expand</keyword>
+      <keyword>temp</keyword>
+      <keyword>protected</keyword>
+      <keyword>directory</keyword>
+      <keyword>touch</keyword>
+      <keyword>ancient</keyword>
+      <keyword>pipe</keyword>
+      <keyword>multiext</keyword>
+      <keyword>glob_wildcards</keyword>
+      <keyword>checkpoints</keyword>
+      <keyword>config</keyword>
+      <keyword>wildcards</keyword>
+    </context>
+
+    <context id="smk-booleans" style-ref="boolean">
+      <keyword>True</keyword>
+      <keyword>False</keyword>
+      <keyword>None</keyword>
+    </context>
+
+    <context id="smk-numbers" style-ref="number">
+      <match>\b[0-9]+(\.[0-9]+)?\b</match>
+    </context>
+
+    <context id="snakemake">
+      <include>
+        <context ref="line-comment"/>
+        <context ref="triple-double-string"/>
+        <context ref="triple-single-string"/>
+        <context ref="double-string"/>
+        <context ref="single-string"/>
+        <context ref="smk-section-labels"/>
+        <context ref="smk-keywords"/>
+        <context ref="smk-builtins"/>
+        <context ref="smk-booleans"/>
+        <context ref="smk-numbers"/>
+      </include>
+    </context>
+  </definitions>
+</language>

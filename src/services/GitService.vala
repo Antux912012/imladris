@@ -398,6 +398,46 @@ namespace Imladris.Services {
             );
         }
 
+        public async bool resolve_conflict_async (
+            string repo_root,
+            string rel_path,
+            string strategy,
+            GLib.Cancellable? cancellable = null
+        ) {
+            if (repo_root == "" || rel_path == "") {
+                return false;
+            }
+            string flag;
+            if (strategy == "ours") {
+                flag = "--ours";
+            } else if (strategy == "theirs") {
+                flag = "--theirs";
+            } else {
+                return false;
+            }
+
+            string out_str;
+            string err_str;
+            bool ok = yield run_git_async (
+                repo_root,
+                { "checkout", flag, "--", rel_path },
+                cancellable,
+                out out_str,
+                out err_str
+            );
+            if (!ok) {
+                return false;
+            }
+
+            return yield run_git_async (
+                repo_root,
+                { "add", "--", rel_path },
+                cancellable,
+                out out_str,
+                out err_str
+            );
+        }
+
         public async bool commit_async (
             string repo_root,
             string message,

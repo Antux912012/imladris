@@ -63,7 +63,9 @@ namespace Imladris {
         CSV,
         TSV,
         RPROJ,
-        BIBLIOGRAPHY;
+        BIBLIOGRAPHY,
+        NEXTFLOW,
+        SNAKEMAKE;
 
         public string get_extension () {
             switch (this) {
@@ -84,6 +86,8 @@ namespace Imladris {
                 case TSV:      return ".tsv";
                 case RPROJ:    return ".Rproj";
                 case BIBLIOGRAPHY: return ".bibliography";
+                case NEXTFLOW: return ".nf";
+                case SNAKEMAKE: return ".smk";
                 default:       return ".qmd";
             }
         }
@@ -107,6 +111,8 @@ namespace Imladris {
                 case TSV:      return "Tab-Separated Values (.tsv)";
                 case RPROJ:    return "RStudio Project File (.Rproj)";
                 case BIBLIOGRAPHY: return "Bibliography (.bibliography)";
+                case NEXTFLOW: return "Nextflow Pipeline (.nf)";
+                case SNAKEMAKE: return "Snakemake Workflow (.smk)";
                 default:       return "Quarto Document (.qmd)";
             }
         }
@@ -133,6 +139,8 @@ namespace Imladris {
                 case TXT:      return "";
                 case RPROJ:    return "ini";
                 case BIBLIOGRAPHY: return "bibtex";
+                case NEXTFLOW: return "nextflow";
+                case SNAKEMAKE: return "snakemake";
                 case MD:
                 default:       return "markdown";
             }
@@ -157,6 +165,8 @@ namespace Imladris {
                 case TSV:      return "Tsv";
                 case RPROJ:    return "Rproj";
                 case BIBLIOGRAPHY: return "Bibliography";
+                case NEXTFLOW: return "Nextflow";
+                case SNAKEMAKE: return "Snakemake";
                 default:       return "Qmd";
             }
         }
@@ -180,11 +190,17 @@ namespace Imladris {
             if (c == "tsv") return TSV;
             if (c == "rproj") return RPROJ;
             if (c == "bibliography") return BIBLIOGRAPHY;
+            if (c == "nf" || c == "nextflow") return NEXTFLOW;
+            if (c == "smk" || c == "snakefile" || c == "snakemake") return SNAKEMAKE;
             return QMD;
         }
 
         public static DocumentFormat from_filename (string filename) {
             string lower = filename.down ();
+            string base_lower = GLib.Path.get_basename (lower);
+            if (base_lower == "snakefile" || base_lower.has_prefix ("snakefile.") ||
+                lower.has_suffix (".smk") || lower.has_suffix (".rules")) return SNAKEMAKE;
+            if (lower.has_suffix (".nf") || lower.has_suffix (".config")) return NEXTFLOW;
             if (lower.has_suffix (".ipynb")) return IPYNB;
             if (lower.has_suffix (".qmd")) return QMD;
             if (lower.has_suffix (".rmd")) return RMD;

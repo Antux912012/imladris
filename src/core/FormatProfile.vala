@@ -367,6 +367,36 @@ namespace Imladris.Core {
                         "RPROJ",
                         new string[] {}
                     );
+                case DocumentFormat.NEXTFLOW:
+                    return new FormatProfile (
+                        DocumentFormat.NEXTFLOW,
+                        false, false, false, false, false, false, false, false, false, false, false, true,
+                        "nextflow", "// ", "/* ", " */",
+                        CitationStyle.NONE,
+                        RibbonRunMode.SCRIPT_RUNNER,
+                        RibbonHomeMode.CODE_EDITING,
+                        HeaderActionKind.SCRIPT_RUN,
+                        "Run Nextflow",
+                        "Execute Nextflow Pipeline",
+                        "media-playback-start-symbolic",
+                        "NF",
+                        new string[] {}
+                    );
+                case DocumentFormat.SNAKEMAKE:
+                    return new FormatProfile (
+                        DocumentFormat.SNAKEMAKE,
+                        false, false, false, false, false, false, false, false, false, false, false, true,
+                        "python", "# ", "", "",
+                        CitationStyle.NONE,
+                        RibbonRunMode.SCRIPT_RUNNER,
+                        RibbonHomeMode.CODE_EDITING,
+                        HeaderActionKind.SCRIPT_RUN,
+                        "Run Snakemake",
+                        "Execute Snakemake Workflow",
+                        "media-playback-start-symbolic",
+                        "SMK",
+                        new string[] {}
+                    );
                 default:
                     return new FormatProfile (
                         DocumentFormat.BIB,

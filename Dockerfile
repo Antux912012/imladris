@@ -5,7 +5,7 @@
 # Build:   podman build -t imladris-builder .   (or docker build -t imladris-builder .)
 # Extract: podman run --rm -v ./dist:/dist imladris-builder cp /out/imladris /dist/
 
-FROM fedora:41 AS builder
+FROM fedora:latest AS builder
 
 RUN dnf -y update && \
     dnf -y install \

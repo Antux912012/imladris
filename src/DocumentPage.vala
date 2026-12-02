@@ -126,7 +126,7 @@ namespace Imladris {
             );
             try {
                 GLib.DirUtils.create_with_parents (cache_specs_dir, 0755);
-                string[] specs = { "quarto.lang", "rmd.lang", "typescript.lang", "latex.lang" };
+                string[] specs = { "quarto.lang", "rmd.lang", "typescript.lang", "latex.lang", "nextflow.lang", "snakemake.lang" };
                 foreach (string spec in specs) {
                     string res_path = @"/org/imladris/app/language-specs/$spec";
                     if (GLib.resources_get_info (res_path, GLib.ResourceLookupFlags.NONE, null, null)) {
@@ -856,6 +856,9 @@ namespace Imladris {
                     }
                 } else if (keyval == Gdk.Key.F1 && (state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK)) == 0) {
                     lookup_symbol_at_cursor_in_help ();
+                    return true;
+                } else if (keyval == Gdk.Key.F12 && (state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.SHIFT_MASK)) == 0) {
+                    go_to_definition_at_cursor_async.begin ();
                     return true;
                 } else if ((state & Gdk.ModifierType.ALT_MASK) != 0 &&
                            (state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)) == 0 &&
@@ -2041,13 +2044,65 @@ Start writing formatted text here.\par
         }
 
         public void jump_to_line_1based (int line_1based) {
+            jump_to_line_and_col (line_1based - 1, 0);
+        }
+
+        public void jump_to_line_and_col (int line_0based, int col_0based) {
             int max_line = int.max (0, source_buffer.get_line_count () - 1);
-            int target_line = (line_1based - 1).clamp (0, max_line);
+            int target_line = line_0based.clamp (0, max_line);
             Gtk.TextIter iter;
             source_buffer.get_iter_at_line (out iter, target_line);
+            if (col_0based > 0) {
+                int line_chars = iter.get_chars_in_line ();
+                int target_col = col_0based.clamp (0, int.max (0, line_chars - 1));
+                iter.set_line_offset (target_col);
+            }
             source_buffer.place_cursor (iter);
             source_view.scroll_to_iter (iter, 0.18, true, 0.0, 0.35);
             source_view.grab_focus ();
+        }
+
+        private async void go_to_definition_at_cursor_async () {
+            if (file_location == null) {
+                return;
+            }
+            string uri = file_location.get_uri ();
+            if (uri == "") {
+                return;
+            }
+            string lang = get_document_format ().to_syntax_lang ();
+            if (lang == "") {
+                lang = doc_type;
+            }
+            var client = Lsp.LspClient.get_for_language (lang);
+            if (!client.is_running || !client.is_initialized) {
+                return;
+            }
+
+            Gtk.TextIter iter;
+            source_buffer.get_iter_at_mark (out iter, source_buffer.get_insert ());
+            var loc = yield client.request_definition_async (
+                uri,
+                iter.get_line (),
+                iter.get_line_offset ()
+            );
+            if (loc == null || loc.uri == "") {
+                return;
+            }
+
+            if (loc.uri == uri) {
+                jump_to_line_and_col (loc.line, loc.character);
+            } else if (parent_window != null) {
+                var target_file = GLib.File.new_for_uri (loc.uri);
+                string? target_path = target_file.get_path ();
+                if (target_path != null && target_path != "") {
+                    yield parent_window.open_file_from_path (target_path);
+                    var active_doc = parent_window.get_active_document ();
+                    if (active_doc != null) {
+                        active_doc.jump_to_line_and_col (loc.line, loc.character);
+                    }
+                }
+            }
         }
 
         public void sync_qual_spans_if_present (string? preloaded_text = null) {
