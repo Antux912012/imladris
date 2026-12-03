@@ -18,10 +18,47 @@
   <link rel="canonical" href="https://antux912012.github.io/imladris/">
 
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Imladris">
+  <meta property="og:locale" content="en_US">
   <meta property="og:url" content="https://antux912012.github.io/imladris/">
   <meta property="og:title" content="Imladris — Native Linux Scientific Workbench">
   <meta property="og:description" content="Compiled Vala, C &amp; GTK4 workbench for Quarto, R, Python, Jupyter, and LaTeX. Under 120 MB idle RAM.">
   <meta property="og:image" content="https://antux912012.github.io/imladris/assets/screenshots/imladris-screenshot.png">
+  <meta property="og:image:alt" content="Imladris scientific workbench showing source editor, console, environment, and live preview">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Imladris — Native Linux Scientific Workbench">
+  <meta name="twitter:description" content="Compiled Vala, C &amp; GTK4 workbench for Quarto, R, Python, Jupyter, and LaTeX. Under 120 MB idle RAM.">
+  <meta name="twitter:image" content="https://antux912012.github.io/imladris/assets/screenshots/imladris-screenshot.png">
+  <meta name="twitter:image:alt" content="Imladris scientific workbench showing source editor, console, environment, and live preview">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Imladris",
+    "applicationCategory": "DeveloperApplication",
+    "applicationSubCategory": "Scientific Workbench",
+    "operatingSystem": "Linux",
+    "softwareVersion": "0.46.1",
+    "url": "https://antux912012.github.io/imladris/",
+    "downloadUrl": "https://github.com/Antux912012/imladris/releases/tag/v0.46.1",
+    "codeRepository": "https://github.com/Antux912012/imladris",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "screenshot": "https://antux912012.github.io/imladris/assets/screenshots/imladris-screenshot.png",
+    "description": "Compiled Vala, C, and GTK4 scientific workbench for Quarto, R, Python, Jupyter, and LaTeX—with multi-screen panel popout, 6-quadrant ultrawide layouts, ALCOA+ qualitative coding, Cytoscape CyREST exchange, and offline-first Imladris on Web sync.",
+    "author": {
+      "@type": "Person",
+      "name": "Antonio De Gaetano"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "programmingLanguage": ["Vala", "C", "R", "Python"]
+  }
+  </script>
 
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="alternate icon" type="image/png" href="assets/logo.png">
@@ -71,13 +108,34 @@
 
     a:focus-visible,
     button:focus-visible,
+    textarea:focus-visible,
+    main:focus-visible,
     section:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
 
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 100;
+      padding: 10px 16px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+      font-size: 13.5px;
+      text-decoration: none;
+    }
+    .skip-link:focus-visible {
+      position: fixed;
+      left: 12px;
+      top: 12px;
+    }
+
     @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
+      html { scroll-behavior: auto !important; }
       *, *::before, *::after {
         transition-duration: 0.01ms !important;
         animation-duration: 0.01ms !important;
@@ -115,7 +173,7 @@
       color: var(--ink);
       font-weight: 700;
       letter-spacing: -0.015em;
-      shrink: 0;
+      flex-shrink: 0;
     }
 
     .brand img { width: 26px; height: 26px; }
@@ -625,7 +683,10 @@
       line-height: 1.55;
       background: var(--bg-panel);
       color: var(--ink);
-      outline: none;
+    }
+    .web-mock-editor:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
     }
     .web-mock-preview {
       flex: 1;
@@ -695,13 +756,21 @@
       nav.nav-links { order: 3; width: 100%; padding-bottom: 4px; }
       .spec-strip { grid-template-columns: 1fr; }
     }
+
+    @media (max-width: 608px) {
+      .web-mock-pane:first-child {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+    }
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="topbar">
     <div class="wrap topbar-inner">
       <a class="brand" href="#">
-        <img src="assets/logo.svg" alt="Imladris" width="26" height="26" decoding="async">
+        <img src="assets/logo.svg" alt="Imladris logo" width="26" height="26" decoding="async">
         <span>Imladris</span>
         <span class="ver">v0.46.1</span>
       </a>
@@ -732,12 +801,12 @@
     </div>
   </header>
 
-  <main>
-    <section class="hero" style="border-top:none;">
+  <main id="main-content" tabindex="-1">
+    <section class="hero" aria-labelledby="hero-title" style="border-top:none;">
       <div class="wrap hero-grid">
         <div>
           <p class="hero-subtitle">Native GTK4 &amp; Vala Scientific Workbench</p>
-          <h1>Reproducible science without browser overhead.</h1>
+          <h1 id="hero-title">Reproducible science without browser overhead.</h1>
           <p class="lead">
             Compiled <strong>Vala, C, and GTK4</strong> for Quarto, R, Python, Jupyter, and LaTeX.
             Release <strong>v0.46.1</strong> adds ALCOA+ qualitative coding, Cytoscape CyREST exchange, 11-domain F1 help, an adaptive Haswell Intel 4th-Gen to modern GPU <code>GSK_RENDERER</code> guard, and offline-first sync with Imladris on Web.
@@ -783,12 +852,12 @@
           <p>Screenshots of the compiled GTK4 and Libadwaita application—supporting 4-quadrant, 6-quadrant ultrawide (21:9 / 34:9), and independent multi-screen windows.</p>
         </div>
 
-        <div class="gallery-tabs" role="tablist">
-          <button class="tab-pill active" data-shot="assets/screenshots/imladris-screenshot.png">Workbench</button>
-          <button class="tab-pill" data-shot="assets/screenshots/imladris-welcome.png">Welcome &amp; Templates</button>
-          <button class="tab-pill" data-shot="assets/screenshots/imladris-ai-copilot.png"><img src="assets/ai-elrond.png" alt="" width="16" height="16" style="vertical-align:middle;margin-right:6px;">Elrond AI Copilot</button>
-          <button class="tab-pill" data-shot="assets/screenshots/imladris-preferences-workspace.png">Workspace &amp; Physics</button>
-          <button class="tab-pill" data-shot="assets/screenshots/imladris-preferences-theming.png">Theming</button>
+        <div class="gallery-tabs" role="tablist" aria-label="Workbench screenshots">
+          <button type="button" role="tab" aria-selected="true" class="tab-pill active" data-shot="assets/screenshots/imladris-screenshot.png" data-alt="Imladris workbench preview showing source editor, console, environment, and live preview">Workbench</button>
+          <button type="button" role="tab" aria-selected="false" class="tab-pill" data-shot="assets/screenshots/imladris-welcome.png" data-alt="Imladris welcome screen with quick start templates for Quarto, R, and Jupyter">Welcome &amp; Templates</button>
+          <button type="button" role="tab" aria-selected="false" class="tab-pill" data-shot="assets/screenshots/imladris-ai-copilot.png" data-alt="Imladris Elrond AI Copilot panel integrated alongside the scientific editor"><img src="assets/ai-elrond.png" alt="Elrond AI Copilot emblem" width="16" height="16" loading="lazy" decoding="async" style="vertical-align:middle;margin-right:6px;">Elrond AI Copilot</button>
+          <button type="button" role="tab" aria-selected="false" class="tab-pill" data-shot="assets/screenshots/imladris-preferences-workspace.png" data-alt="Imladris workspace, layout, and hardware rendering preferences">Workspace &amp; Physics</button>
+          <button type="button" role="tab" aria-selected="false" class="tab-pill" data-shot="assets/screenshots/imladris-preferences-theming.png" data-alt="Imladris appearance, theme, and accent color preferences">Theming</button>
         </div>
 
         <div class="shot-frame">
@@ -888,7 +957,7 @@
             </div>
             <div class="web-mock-pane">
               <div class="web-mock-pane-head">Live Preview</div>
-              <div id="web-mock-preview" class="web-mock-preview"></div>
+              <div id="web-mock-preview" class="web-mock-preview" role="region" aria-label="Live preview"></div>
             </div>
           </div>
         </div>
@@ -987,11 +1056,11 @@ kubectl apply -k deploy/k8s</pre>
         </div>
 
         <div class="install-shell">
-          <div class="install-tabs" role="tablist">
-            <button class="install-tab example-tab active" data-ex="quarto">Quarto Survival (.qmd)</button>
-            <button class="install-tab example-tab" data-ex="galaxy">Galaxy Provenance (R)</button>
-            <button class="install-tab example-tab" data-ex="biostats">ICH E9 Power (Elbereth)</button>
-            <button class="install-tab example-tab" data-ex="mathchem">Math &amp; Chemistry</button>
+          <div class="install-tabs" role="tablist" aria-label="Scientific workflow examples">
+            <button type="button" role="tab" aria-selected="true" class="install-tab example-tab active" data-ex="quarto">Quarto Survival (.qmd)</button>
+            <button type="button" role="tab" aria-selected="false" class="install-tab example-tab" data-ex="galaxy">Galaxy Provenance (R)</button>
+            <button type="button" role="tab" aria-selected="false" class="install-tab example-tab" data-ex="biostats">ICH E9 Power (Elbereth)</button>
+            <button type="button" role="tab" aria-selected="false" class="install-tab example-tab" data-ex="mathchem">Math &amp; Chemistry</button>
           </div>
           <div class="install-body">
             <div class="code-box"><code id="example-code">---
@@ -1093,17 +1162,17 @@ As shown in @fig-km-cohort and @smith2024, median survival improved under treatm
         </div>
 
         <div class="install-shell">
-          <div class="install-tabs" role="tablist">
-            <button class="install-tab active" data-pkg="flatpak">Flatpak (FlatPark)</button>
-            <button class="install-tab" data-pkg="debian">Debian / Ubuntu</button>
-            <button class="install-tab" data-pkg="fedora">Fedora / RHEL</button>
-            <button class="install-tab" data-pkg="arch">Arch Linux</button>
-            <button class="install-tab" data-pkg="nix">NixOS</button>
+          <div class="install-tabs" role="tablist" aria-label="Linux package installation methods">
+            <button type="button" role="tab" aria-selected="true" class="install-tab active" data-pkg="flatpak">Flatpak (FlatPark)</button>
+            <button type="button" role="tab" aria-selected="false" class="install-tab" data-pkg="debian">Debian / Ubuntu</button>
+            <button type="button" role="tab" aria-selected="false" class="install-tab" data-pkg="fedora">Fedora / RHEL</button>
+            <button type="button" role="tab" aria-selected="false" class="install-tab" data-pkg="arch">Arch Linux</button>
+            <button type="button" role="tab" aria-selected="false" class="install-tab" data-pkg="nix">NixOS</button>
           </div>
 
           <div class="install-body">
             <div class="code-box"><code id="install-cmd">flatpak remote-add --if-not-exists flatpark https://dl.flatpark.org/flatpark.flatpakrepo
-flatpak install flatpark io.github.Antux912012.Imladris</code><button id="copy-btn" class="btn copy-btn" type="button">Copy</button></div>
+flatpak install flatpark io.github.Antux912012.Imladris</code><button id="copy-btn" class="btn copy-btn" type="button" aria-label="Copy install command">Copy</button></div>
             <p id="install-note" class="install-note">Installs the v0.46.1 release from FlatPark with v0.43.2+ strict in-sandbox toolchain isolation (<code>micromamba</code>, <code>uv</code>, <code>quarto</code>, and <code>pandoc</code> in <code>/app/toolchain/bin</code>).</p>
           </div>
         </div>
@@ -1201,7 +1270,7 @@ flatpak install flatpark io.github.Antux912012.Imladris</code><button id="copy-b
   <footer>
     <div class="wrap footer-inner">
       <span>Imladris &middot; Apache-2.0 Open-Core &middot; Antonio De Gaetano</span>
-      <div class="footer-links">
+      <nav class="footer-links" aria-label="Footer">
         <a href="https://github.com/Antux912012/imladris-on-web">Imladris on Web</a>
         <a href="https://github.com/Antux912012/imladris/releases/tag/v0.46.1">Releases (v0.46.1)</a>
         <a href="https://github.com/Antux912012/imladris/wiki">Wiki</a>
@@ -1219,7 +1288,7 @@ flatpak install flatpark io.github.Antux912012.Imladris</code><button id="copy-b
         <a href="legal/ACCESSIBILITY_STATEMENT.md">Accessibility</a>
         <a href="legal/LICENSES_AND_DPA_REGISTER.md">Licenses &amp; DPA</a>
         <a href="legal/DATA_MAP_AND_COMPLIANCE_AUDIT.md">Data Map</a>
-      </div>
+      </nav>
     </div>
   </footer>
 
@@ -1287,11 +1356,19 @@ flatpak install flatpark io.github.Antux912012.Imladris</code><button id="copy-b
       }
 
       var gImg = document.getElementById('gallery-img');
-      document.querySelectorAll('.tab-pill').forEach(function (btn) {
+      var galleryTabs = document.querySelectorAll('.gallery-tabs .tab-pill');
+      galleryTabs.forEach(function (btn) {
         btn.addEventListener('click', function () {
-          document.querySelectorAll('.tab-pill').forEach(function (b) { b.classList.remove('active'); });
+          galleryTabs.forEach(function (b) {
+            b.classList.remove('active');
+            b.setAttribute('aria-selected', 'false');
+          });
           btn.classList.add('active');
-          gImg.src = btn.getAttribute('data-shot');
+          btn.setAttribute('aria-selected', 'true');
+          var shot = btn.getAttribute('data-shot');
+          var alt = btn.getAttribute('data-alt');
+          if (shot) gImg.src = shot;
+          if (alt) gImg.alt = alt;
         });
       });
 
@@ -1320,10 +1397,15 @@ flatpak install flatpark io.github.Antux912012.Imladris</code><button id="copy-b
 
       var cmdEl = document.getElementById('install-cmd');
       var noteEl = document.getElementById('install-note');
-      document.querySelectorAll('.install-tab').forEach(function (tab) {
+      var installTabs = document.querySelectorAll('.install-tab[data-pkg]');
+      installTabs.forEach(function (tab) {
         tab.addEventListener('click', function () {
-          document.querySelectorAll('.install-tab').forEach(function (t) { t.classList.remove('active'); });
+          installTabs.forEach(function (t) {
+            t.classList.remove('active');
+            t.setAttribute('aria-selected', 'false');
+          });
           tab.classList.add('active');
+          tab.setAttribute('aria-selected', 'true');
           var item = SNIPPETS[tab.getAttribute('data-pkg')];
           if (item) {
             cmdEl.textContent = item.cmd;
@@ -1361,10 +1443,15 @@ flatpak install flatpark io.github.Antux912012.Imladris</code><button id="copy-b
 
       var exCode = document.getElementById('example-code');
       var exNote = document.getElementById('example-note');
-      document.querySelectorAll('.example-tab').forEach(function (tab) {
+      var exampleTabs = document.querySelectorAll('.example-tab');
+      exampleTabs.forEach(function (tab) {
         tab.addEventListener('click', function () {
-          document.querySelectorAll('.example-tab').forEach(function (t) { t.classList.remove('active'); });
+          exampleTabs.forEach(function (t) {
+            t.classList.remove('active');
+            t.setAttribute('aria-selected', 'false');
+          });
           tab.classList.add('active');
+          tab.setAttribute('aria-selected', 'true');
           var ex = EXAMPLES[tab.getAttribute('data-ex')];
           if (ex) {
             exCode.textContent = ex.code;
