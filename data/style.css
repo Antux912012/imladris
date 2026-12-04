@@ -8,7 +8,7 @@
     background-color: @headerbar_bg_color;
     color: @headerbar_fg_color;
     border-bottom: 1px solid @borders;
-    min-height: 40px;
+    min-height: 36px;
     padding: 2px 8px;
 }
 
@@ -62,8 +62,8 @@
 .ribbon-deck {
     background-color: @window_bg_color;
     border-bottom: 1px solid @borders;
-    padding: 4px 10px;
-    min-height: 52px;
+    padding: 2px 8px;
+    min-height: 42px;
 }
 
 /* Ribbon Tool Button */
@@ -102,7 +102,7 @@
 .imladris-subbar {
     background-color: @headerbar_bg_color;
     border-bottom: 1px solid @borders;
-    min-height: 34px;
+    min-height: 30px;
     padding: 0 4px;
 }
 

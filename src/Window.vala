@@ -30,6 +30,11 @@ namespace Imladris {
         private Gtk.Button? btn_render_quarto = null;
         private Adw.ButtonContent? render_content = null;
         private Gtk.MenuButton? sci_tools_btn = null;
+        private Gtk.MenuButton? plugins_btn = null;
+        private Gtk.ListBox? plugins_popover_list = null;
+        private bool updating_plugins_popover = false;
+        private bool compact_header_mode = false;
+        private string current_render_label = "Render";
         private UI.PackagesRibbonBar? packages_ribbon_bar = null;
         private Gtk.Label elrond_telemetry_label;
 
@@ -96,6 +101,7 @@ namespace Imladris {
         private ulong pm_btn_added_hid = 0;
         private ulong pm_btn_removed_hid = 0;
         private ulong pm_toast_hid = 0;
+        private ulong pm_popover_changed_hid = 0;
         private ulong web_sync_link_hid = 0;
         private ulong web_sync_toast_hid = 0;
         private ulong web_sync_conn_hid = 0;
@@ -108,8 +114,8 @@ namespace Imladris {
             Object (
                 application: app,
                 title: "Imladris — Polyglot Scientific & Web Studio",
-                default_width: 1200,
-                default_height: 760
+                default_width: 1100,
+                default_height: 680
             );
         }
 
@@ -202,6 +208,10 @@ namespace Imladris {
                     pm_cleanup.disconnect (pm_toast_hid);
                     pm_toast_hid = 0;
                 }
+                if (pm_popover_changed_hid != 0) {
+                    pm_cleanup.disconnect (pm_popover_changed_hid);
+                    pm_popover_changed_hid = 0;
+                }
                 var ws_svc_cleanup = Services.WebSyncService.get_default ();
                 if (web_sync_link_hid != 0) {
                     ws_svc_cleanup.disconnect (web_sync_link_hid);
@@ -250,22 +260,11 @@ namespace Imladris {
             var brand_menu = new GLib.Menu ();
             var new_submenu = new GLib.Menu ();
             new_submenu.append ("New Project or Document...", "app.new_project_modal");
-            new_submenu.append ("New RStudio Project (.Rproj)...", "app.new_rproj");
             new_submenu.append ("Quarto Document (.qmd)", "app.new_qmd");
-            new_submenu.append ("R Markdown (.Rmd)", "app.new_rmd");
-            new_submenu.append ("Jupyter Notebook (.ipynb)", "app.new_ipynb");
             new_submenu.append ("Simple Markdown (.md)", "app.new_md");
-            new_submenu.append ("Rich Text Document (.rtf)", "app.new_rtf");
             new_submenu.append ("LaTeX Document (.tex)", "app.new_tex");
-            new_submenu.append ("LaTeX Publisher Template...", "app.new_tex_template");
-            new_submenu.append ("Deck or Poster Template...", "app.new_presentation");
-            new_submenu.append ("TypeScript File (.ts)", "app.new_ts");
-            new_submenu.append ("HTML5 + CSS + LaTeX (.html)", "app.new_html");
             new_submenu.append ("R Script (.R)", "app.new_r");
-            new_submenu.append ("Shiny Web App (.R)", "app.new_shiny");
             new_submenu.append ("Python Script (.py)", "app.new_py");
-            new_submenu.append ("CSS Stylesheet (.css)", "app.new_css");
-            new_submenu.append ("BibTeX Bibliography (.bib)", "app.new_bib");
 
             var export_submenu = new GLib.Menu ();
             export_submenu.append ("Render to HTML", "app.export_html");
@@ -294,6 +293,7 @@ namespace Imladris {
             var app_sec = new GLib.Menu ();
             app_sec.append ("Preferences", "app.preferences");
             app_sec.append ("Keyboard Shortcuts", "app.shortcuts");
+            app_sec.append ("Help & Manuals Hub (F1)", "win.open_help_hub");
             app_sec.append ("Feature Tour...", "app.show_tour");
             app_sec.append ("About Imladris", "app.about");
             app_sec.append ("Quit", "app.quit");
@@ -403,11 +403,11 @@ namespace Imladris {
                         btn_shiny_app.remove_css_class ("suggested-action");
                         btn_shiny_app.add_css_class ("destructive-action");
                         shiny_app_content.icon_name = "process-stop-symbolic";
-                        shiny_app_content.label = "Stop";
+                        shiny_app_content.label = compact_header_mode ? "" : "Stop";
                     } else {
                         btn_shiny_app.remove_css_class ("destructive-action");
                         shiny_app_content.icon_name = "media-playback-start-symbolic";
-                        shiny_app_content.label = "Run App";
+                        shiny_app_content.label = compact_header_mode ? "" : "Run App";
                     }
                 }
             });
@@ -518,11 +518,20 @@ namespace Imladris {
                 margin_top = 8,
                 margin_bottom = 8,
                 margin_start = 8,
-                margin_end = 8,
-                width_request = 270
+                margin_end = 8
             };
+            var cite_hdr = new Gtk.Label ("Citations") {
+                xalign = 0.0f,
+                css_classes = { "heading", "caption" }
+            };
+            sci_box.append (cite_hdr);
             sci_box.append (sci_list);
             sci_box.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+            var bio_hdr = new Gtk.Label ("Bio & Stats") {
+                xalign = 0.0f,
+                css_classes = { "heading", "caption" }
+            };
+            sci_box.append (bio_hdr);
             sci_box.append (btn_yavanna_inline);
             sci_box.append (btn_taniquetil_inline);
             sci_box.append (btn_elbereth_inline);
@@ -541,20 +550,11 @@ namespace Imladris {
             });
             sci_box.append (btn_qual_inline);
 
-            var btn_help_hub_inline = new Gtk.Button () {
-                child = new Adw.ButtonContent () {
-                    icon_name = "help-browser-symbolic",
-                    label = "Help & Manuals Hub (F1)"
-                },
-                hexpand = true
-            };
-            btn_help_hub_inline.add_css_class ("flat");
-            btn_help_hub_inline.clicked.connect (() => {
-                sci_popover.popdown ();
-                open_help_hub ();
+            sci_popover.set_child (new Adw.Clamp () {
+                maximum_size = 300,
+                tightening_threshold = 240,
+                child = sci_box
             });
-            sci_box.append (btn_help_hub_inline);
-            sci_popover.set_child (sci_box);
 
             sci_tools_btn = new Gtk.MenuButton () {
                 icon_name = "applications-science-symbolic",
@@ -563,6 +563,63 @@ namespace Imladris {
                 popover = sci_popover
             };
             sci_tools_btn.add_css_class ("flat");
+
+            // Top-bar Plugins Toggle Popover
+            var plugins_popover = new Gtk.Popover ();
+            var plugins_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8) {
+                margin_top = 8,
+                margin_bottom = 8,
+                margin_start = 8,
+                margin_end = 8
+            };
+            var plugins_hdr = new Gtk.Label ("Installed Plugins") {
+                xalign = 0.0f,
+                css_classes = { "heading" }
+            };
+            plugins_box.append (plugins_hdr);
+
+            plugins_popover_list = new Gtk.ListBox () {
+                selection_mode = Gtk.SelectionMode.NONE
+            };
+            plugins_popover_list.add_css_class ("boxed-list");
+            plugins_box.append (plugins_popover_list);
+
+            var btn_manage_plugins = new Gtk.Button.with_label ("Manage Plugins…") {
+                hexpand = true
+            };
+            btn_manage_plugins.add_css_class ("flat");
+            btn_manage_plugins.clicked.connect (() => {
+                plugins_popover.popdown ();
+                var prefs = new UI.PreferencesDialog ();
+                prefs.open_extensions_page ();
+                prefs.present (this);
+            });
+            plugins_box.append (btn_manage_plugins);
+
+            plugins_popover.set_child (new Adw.Clamp () {
+                maximum_size = 300,
+                tightening_threshold = 240,
+                child = plugins_box
+            });
+
+            rebuild_plugins_popover_list ();
+            var pm_topbar = Imladris.Plugins.PluginManager.get_default ();
+            pm_popover_changed_hid = pm_topbar.plugins_changed.connect (() => {
+                GLib.Idle.add (() => {
+                    if (plugins_popover_list != null) {
+                        rebuild_plugins_popover_list ();
+                    }
+                    return false;
+                });
+            });
+
+            plugins_btn = new Gtk.MenuButton () {
+                icon_name = "application-x-addon-symbolic",
+                tooltip_text = "Plugins",
+                valign = Gtk.Align.CENTER,
+                popover = plugins_popover
+            };
+            plugins_btn.add_css_class ("flat");
 
             btn_collapse_ribbon = new Gtk.ToggleButton () {
                 icon_name = "ribbon-toggle-symbolic",
@@ -580,6 +637,7 @@ namespace Imladris {
             });
 
             header_bar.pack_end (btn_collapse_ribbon);
+            header_bar.pack_end (plugins_btn);
             header_bar.pack_end (sci_tools_btn);
             header_bar.pack_end (btn_shiny_app);
             header_bar.pack_end (btn_render_quarto);
@@ -624,16 +682,26 @@ namespace Imladris {
             tier3_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
             tier3_box.add_css_class ("imladris-subbar");
 
-            var ai_quick_btn = RibbonFactory.create_compact_button ("system-run-symbolic", "Elrond AI");
-            ((Gtk.Button) ai_quick_btn).tooltip_text = "Write with Elrond Assistance (AI) — Ctrl+Shift+E";
-            ((Gtk.Button) ai_quick_btn).clicked.connect (() => {
+            var ai_quick_btn = new Gtk.Button () {
+                icon_name = "system-run-symbolic",
+                tooltip_text = "Write with Elrond Assistance (AI) — Ctrl+Shift+E",
+                valign = Gtk.Align.CENTER
+            };
+            ai_quick_btn.add_css_class ("flat");
+            ai_quick_btn.add_css_class ("ribbon-compact-btn");
+            ai_quick_btn.clicked.connect (() => {
                 trigger_elrond_assistance ();
             });
             tier3_box.append (ai_quick_btn);
 
-            var rstudio_toggle_btn = RibbonFactory.create_compact_button ("view-grid-symbolic", "4-Pane / Focus");
-            ((Gtk.Button) rstudio_toggle_btn).tooltip_text = "Switch between 4-Pane Studio and distraction-free Focus Mode";
-            ((Gtk.Button) rstudio_toggle_btn).clicked.connect (() => {
+            var rstudio_toggle_btn = new Gtk.Button () {
+                icon_name = "view-grid-symbolic",
+                tooltip_text = "Switch between 4-Pane Studio and distraction-free Focus Mode",
+                valign = Gtk.Align.CENTER
+            };
+            rstudio_toggle_btn.add_css_class ("flat");
+            rstudio_toggle_btn.add_css_class ("ribbon-compact-btn");
+            rstudio_toggle_btn.clicked.connect (() => {
                 var mgr = Services.WorkspaceStateManager.get_default ();
                 var next_mode = mgr.active_layout == Services.LayoutMode.RSTUDIO
                     ? Services.LayoutMode.APOSTROPHE
@@ -738,7 +806,8 @@ namespace Imladris {
             });
 
             status_kernel_lbl = new Gtk.Label ("Kernels: R • Python 3") {
-                css_classes = { "caption" }
+                css_classes = { "caption" },
+                ellipsize = Pango.EllipsizeMode.END
             };
             status_bar.append (status_kernel_lbl);
 
@@ -754,8 +823,26 @@ namespace Imladris {
             status_bar.append (elrond_sep);
 
             elrond_telemetry_label = new Gtk.Label ("Elrond AI: Off") {
-                valign = Gtk.Align.CENTER
+                valign = Gtk.Align.CENTER,
+                ellipsize = Pango.EllipsizeMode.END
             };
+
+            // Responsive Breakpoints for 13"-16" Compact Screens
+            var bp_1050 = new Adw.Breakpoint (Adw.BreakpointCondition.parse ("max-width: 1050sp"));
+            bp_1050.apply.connect (() => {
+                compact_header_mode = true;
+                apply_header_compact_mode ();
+            });
+            bp_1050.unapply.connect (() => {
+                compact_header_mode = false;
+                apply_header_compact_mode ();
+            });
+            this.add_breakpoint (bp_1050);
+
+            var bp_960 = new Adw.Breakpoint (Adw.BreakpointCondition.parse ("max-width: 960sp"));
+            bp_960.add_setter (status_env_badge_lbl, "visible", false);
+            bp_960.add_setter (status_kernel_lbl, "visible", false);
+            this.add_breakpoint (bp_960);
             elrond_telemetry_label.add_css_class ("caption");
             elrond_telemetry_label.add_css_class ("dim-label");
             status_bar.append (elrond_telemetry_label);
@@ -3340,7 +3427,8 @@ namespace Imladris {
                 bool show_primary = has_pages && (profile.header_action_kind != Core.HeaderActionKind.NONE);
                 btn_render_quarto.visible = show_primary;
                 if (show_primary) {
-                    render_content.label = profile.primary_action_label;
+                    current_render_label = profile.primary_action_label;
+                    render_content.label = compact_header_mode ? "" : current_render_label;
                     render_content.icon_name = profile.primary_action_icon;
                     btn_render_quarto.tooltip_text = profile.primary_action_tooltip;
                 }
@@ -4553,6 +4641,57 @@ namespace Imladris {
                 update_web_sync_status_badge ();
             } finally {
                 syncing_ui_toggles = false;
+            }
+        }
+
+        private void apply_header_compact_mode () {
+            if (render_content != null) {
+                render_content.label = compact_header_mode ? "" : current_render_label;
+            }
+            if (shiny_app_content != null) {
+                var st = Services.ShinyService.get_default ().status;
+                if (st == Services.ShinyAppStatus.RUNNING || st == Services.ShinyAppStatus.STARTING) {
+                    shiny_app_content.label = compact_header_mode ? "" : "Stop";
+                } else {
+                    shiny_app_content.label = compact_header_mode ? "" : "Run App";
+                }
+            }
+        }
+
+        private void rebuild_plugins_popover_list () {
+            if (plugins_popover_list == null) return;
+            updating_plugins_popover = true;
+            try {
+                while (plugins_popover_list.get_first_child () != null) {
+                    plugins_popover_list.remove (plugins_popover_list.get_first_child ());
+                }
+                var pm = Imladris.Plugins.PluginManager.get_default ();
+                if (pm.plugins.size == 0) {
+                    plugins_popover_list.append (new Adw.ActionRow () {
+                        title = "No Plugins Installed",
+                        subtitle = "Install extensions in Preferences"
+                    });
+                    return;
+                }
+                foreach (var inst in pm.plugins.values) {
+                    var plugin_id = inst.manifest.id;
+                    var row = new Adw.SwitchRow () {
+                        title = inst.manifest.name,
+                        subtitle = inst.manifest.description,
+                        active = inst.is_enabled
+                    };
+                    row.notify["active"].connect (() => {
+                        if (updating_plugins_popover) return;
+                        if (row.active) {
+                            pm.enable_plugin (plugin_id);
+                        } else {
+                            pm.disable_plugin (plugin_id);
+                        }
+                    });
+                    plugins_popover_list.append (row);
+                }
+            } finally {
+                updating_plugins_popover = false;
             }
         }
     }

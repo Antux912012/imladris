@@ -174,65 +174,6 @@ namespace Imladris.UI {
             });
             workspace_group.add (zoom_row);
 
-            gen_page.add (workspace_group);
-
-            var hw_group = new Adw.PreferencesGroup () {
-                title = "Hardware &amp; Rendering",
-                description = "Configure GPU acceleration for previews and plots"
-            };
-
-            var hw_row = new Adw.SwitchRow () {
-                title = "OpenGL and Vulkan Hardware Acceleration",
-                subtitle = "Accelerate the GTK4 scene graph, GtkSourceView 5 editor canvas, and WebKitGTK 6.0 previews on the GPU",
-                active = Core.SettingsManager.get_default ().hardware_acceleration_enabled
-            };
-
-            var gpu_backends = new Gtk.StringList ({
-                "Auto (OpenGL NGL / Vulkan)",
-                "OpenGL (GSK NGL Shader Pipeline)",
-                "Vulkan (GSK SPIR-V Pipeline)",
-                "Software Fallback (Cairo CPU)"
-            });
-            var gpu_backend_row = new Adw.ComboRow () {
-                title = "GPU Renderer Backend",
-                subtitle = "Selects the GSK hardware pipeline for the window compositor and code editor",
-                model = gpu_backends,
-                selected = (uint) Core.SettingsManager.get_default ().gpu_backend,
-                sensitive = Core.SettingsManager.get_default ().hardware_acceleration_enabled
-            };
-            gpu_backend_row.notify["selected"].connect (() => {
-                Core.SettingsManager.get_default ().gpu_backend = (Core.GpuRendererBackend) gpu_backend_row.selected;
-            });
-
-            hw_row.notify["active"].connect (() => {
-                Core.SettingsManager.get_default ().hardware_acceleration_enabled = hw_row.active;
-                gpu_backend_row.sensitive = hw_row.active;
-            });
-
-            var physics_modes = new Gtk.StringList ({
-                "Alacritty Crisp (65ms Zero-Lag Micro-Transitions)",
-                "PuTTY Instant (0ms Zero-Latency Terminal Snap)",
-                "Libadwaita Smooth (180ms Standard GNOME Easing)"
-            });
-            var physics_row = new Adw.ComboRow () {
-                title = "Animation and Terminal Physics",
-                subtitle = "Coherent frame pacing and panel transition latency across editor, ribbon, and console",
-                model = physics_modes,
-                selected = (uint) Core.SettingsManager.get_default ().animation_physics
-            };
-            physics_row.notify["selected"].connect (() => {
-                Core.SettingsManager.get_default ().animation_physics = (Core.AnimationPhysicsMode) physics_row.selected;
-            });
-
-            var steady_cursor_row = new Adw.SwitchRow () {
-                title = "Steady Terminal and Editor Cursor",
-                subtitle = "Keep a non-blinking solid cursor in the editor and REPL console like Alacritty and PuTTY",
-                active = Core.SettingsManager.get_default ().steady_cursor
-            };
-            steady_cursor_row.notify["active"].connect (() => {
-                Core.SettingsManager.get_default ().steady_cursor = steady_cursor_row.active;
-            });
-
             var preview_backends = new Gtk.StringList ({
                 "WebKitGTK 6.0 (HTML5, CSS & JavaScript)",
                 "Native GTK4 / Pango (Zero WebKit, Fast Prose & Code)",
@@ -247,45 +188,47 @@ namespace Imladris.UI {
             preview_backend_row.notify["selected"].connect (() => {
                 Core.SettingsManager.get_default ().preview_backend = (Core.PreviewBackend) preview_backend_row.selected;
             });
+            workspace_group.add (preview_backend_row);
 
-            hw_group.add (preview_backend_row);
-            hw_group.add (hw_row);
-            hw_group.add (gpu_backend_row);
-            hw_group.add (physics_row);
-            hw_group.add (steady_cursor_row);
-            gen_page.add (hw_group);
-
-            var about_group = new Adw.PreferencesGroup () {
-                title = "About Imladris",
-                description = "Scientific writing, notebooks and data work • Proudly developed with Gemini Assistance"
+            var panel_pos_row = new Adw.ActionRow () {
+                title = "AI Chat and Side Panel Position",
+                subtitle = "Keep the LLM chat and preview panel docked on the left or right side of the editor"
             };
-
-            var about_row = new Adw.ActionRow () {
-                title = @"Imladris v$(Application.APP_VERSION)",
-                subtitle = "Documentation, credits, and project inspiration"
-            };
-            about_row.add_prefix (new Gtk.Image.from_icon_name ("help-browser-symbolic") { pixel_size = 22 });
-
-            var btn_open_about = new Gtk.Button.with_label ("About...") {
+            var pos_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0) {
                 valign = Gtk.Align.CENTER
             };
-            btn_open_about.clicked.connect (() => {
-                var app = GLib.Application.get_default () as Application;
-                if (app != null) {
-                    var win = app.active_window as Window;
-                    if (win != null) win.show_about_dialog ();
+            pos_box.add_css_class ("linked");
+            var sm_panel = Core.SettingsManager.get_default ();
+            var btn_pos_left = new Gtk.ToggleButton.with_label ("◀ Left") {
+                active = (sm_panel.chat_panel_position == Core.SidePanelPosition.LEFT)
+            };
+            var btn_pos_right = new Gtk.ToggleButton.with_label ("Right ▶") {
+                active = (sm_panel.chat_panel_position == Core.SidePanelPosition.RIGHT),
+                group = btn_pos_left
+            };
+            btn_pos_left.toggled.connect (() => {
+                if (btn_pos_left.active) {
+                    sm_panel.chat_panel_position = Core.SidePanelPosition.LEFT;
                 }
             });
-            about_row.add_suffix (btn_open_about);
-            about_group.add (about_row);
-            gen_page.add (about_group);
+            btn_pos_right.toggled.connect (() => {
+                if (btn_pos_right.active) {
+                    sm_panel.chat_panel_position = Core.SidePanelPosition.RIGHT;
+                }
+            });
+            pos_box.append (btn_pos_left);
+            pos_box.append (btn_pos_right);
+            panel_pos_row.add_suffix (pos_box);
+            workspace_group.add (panel_pos_row);
+
+            gen_page.add (workspace_group);
 
             this.add (gen_page);
 
-            // Page 2: Citations & Zotero Engine
-            var cite_page = new Adw.PreferencesPage () {
-                title = "Citations",
-                icon_name = "accessories-dictionary-symbolic"
+            // Page 2: Integrations (Zotero Citations + Galaxy Project)
+            var integrations_page = new Adw.PreferencesPage () {
+                title = "Integrations",
+                icon_name = "applications-internet-symbolic"
             };
 
             var zotero_group = new Adw.PreferencesGroup () {
@@ -353,14 +296,7 @@ namespace Imladris.UI {
             cayw_row.add_suffix (btn_try_cayw);
             zotero_group.add (cayw_row);
 
-            cite_page.add (zotero_group);
-            this.add (cite_page);
-
-            // Page: Galaxy Project Integration
-            var galaxy_page = new Adw.PreferencesPage () {
-                title = "Galaxy Project",
-                icon_name = "applications-internet-symbolic"
-            };
+            integrations_page.add (zotero_group);
 
             var galaxy_group = new Adw.PreferencesGroup () {
                 title = "Cloud Bioinformatics Bridge",
@@ -414,8 +350,128 @@ namespace Imladris.UI {
             g_test_row.add_suffix (g_test_btn);
             galaxy_group.add (g_test_row);
 
-            galaxy_page.add (galaxy_group);
-            this.add (galaxy_page);
+            integrations_page.add (galaxy_group);
+            this.add (integrations_page);
+
+            // Page 3: System & Privacy (Hardware Rendering + Security Policy)
+            var system_page = new Adw.PreferencesPage () {
+                title = "System & Privacy",
+                icon_name = "security-high-symbolic"
+            };
+
+            var hw_group = new Adw.PreferencesGroup () {
+                title = "Hardware &amp; Rendering",
+                description = "Configure GPU acceleration for previews and plots"
+            };
+
+            var hw_row = new Adw.SwitchRow () {
+                title = "OpenGL and Vulkan Hardware Acceleration",
+                subtitle = "Accelerate the GTK4 scene graph, GtkSourceView 5 editor canvas, and WebKitGTK 6.0 previews on the GPU",
+                active = Core.SettingsManager.get_default ().hardware_acceleration_enabled
+            };
+
+            var gpu_backends = new Gtk.StringList ({
+                "Auto",
+                "OpenGL",
+                "Vulkan",
+                "Software (CPU)"
+            });
+            var gpu_backend_row = new Adw.ComboRow () {
+                title = "GPU Renderer Backend",
+                subtitle = "Selects the GSK hardware pipeline for the window compositor and code editor",
+                model = gpu_backends,
+                selected = (uint) Core.SettingsManager.get_default ().gpu_backend,
+                sensitive = Core.SettingsManager.get_default ().hardware_acceleration_enabled
+            };
+            gpu_backend_row.notify["selected"].connect (() => {
+                Core.SettingsManager.get_default ().gpu_backend = (Core.GpuRendererBackend) gpu_backend_row.selected;
+            });
+
+            hw_row.notify["active"].connect (() => {
+                Core.SettingsManager.get_default ().hardware_acceleration_enabled = hw_row.active;
+                gpu_backend_row.sensitive = hw_row.active;
+            });
+
+            var physics_modes = new Gtk.StringList ({
+                "Crisp (65ms)",
+                "Instant (0ms)",
+                "Smooth (180ms)"
+            });
+            var physics_row = new Adw.ComboRow () {
+                title = "Animation and Terminal Physics",
+                subtitle = "Coherent frame pacing and panel transition latency across editor, ribbon, and console",
+                model = physics_modes,
+                selected = (uint) Core.SettingsManager.get_default ().animation_physics
+            };
+            physics_row.notify["selected"].connect (() => {
+                Core.SettingsManager.get_default ().animation_physics = (Core.AnimationPhysicsMode) physics_row.selected;
+            });
+
+            var steady_cursor_row = new Adw.SwitchRow () {
+                title = "Steady Terminal and Editor Cursor",
+                subtitle = "Keep a non-blinking solid cursor in the editor and REPL console like Alacritty and PuTTY",
+                active = Core.SettingsManager.get_default ().steady_cursor
+            };
+            steady_cursor_row.notify["active"].connect (() => {
+                Core.SettingsManager.get_default ().steady_cursor = steady_cursor_row.active;
+            });
+
+            hw_group.add (hw_row);
+            hw_group.add (gpu_backend_row);
+            hw_group.add (physics_row);
+            hw_group.add (steady_cursor_row);
+            system_page.add (hw_group);
+
+            var sm_sec = Core.SettingsManager.get_default ();
+            var security_group = new Adw.PreferencesGroup () {
+                title = "Security, Air-Gapped Policy & Offline Readiness",
+                description = "Enterprise compliance guardrails and offline toolchain verification"
+            };
+
+            var airgap_row = new Adw.SwitchRow () {
+                title = "Air-Gapped Mode",
+                subtitle = sm_sec.airgapped_policy_locked
+                    ? "Locked by administrator policy (/etc/imladris/policy.json)"
+                    : "Block all cloud AI providers and remote downloads; allow localhost only",
+                active = sm_sec.airgapped_mode,
+                sensitive = !sm_sec.airgapped_policy_locked
+            };
+            airgap_row.notify["active"].connect (() => {
+                sm_sec.airgapped_mode = airgap_row.active;
+            });
+            security_group.add (airgap_row);
+
+            var phi_row = new Adw.SwitchRow () {
+                title = "PHI / PII Data Lock",
+                subtitle = sm_sec.phi_policy_locked
+                    ? "Locked by administrator policy (/etc/imladris/policy.json)"
+                    : "Block non-local AI providers and redact SSN/MRN/email identifiers before inference",
+                active = sm_sec.phi_data_lock,
+                sensitive = !sm_sec.phi_policy_locked
+            };
+            phi_row.notify["active"].connect (() => {
+                sm_sec.phi_data_lock = phi_row.active;
+            });
+            security_group.add (phi_row);
+
+            var offline_check_row = new Adw.ActionRow () {
+                title = "Verify Offline Readiness",
+                subtitle = "Check Python, R, Quarto (deno_dom.so), Typst, and pre-warmed Tectonic cache"
+            };
+            var btn_verify_offline = new Gtk.Button.with_label ("Verify...") {
+                valign = Gtk.Align.CENTER
+            };
+            btn_verify_offline.clicked.connect (() => {
+                string report = Core.ToolchainManager.get_default ().verify_offline_readiness ();
+                var dlg = new Adw.AlertDialog ("Offline Toolchain Readiness", report);
+                dlg.add_response ("ok", "Close");
+                dlg.present (this);
+            });
+            offline_check_row.add_suffix (btn_verify_offline);
+            security_group.add (offline_check_row);
+
+            system_page.add (security_group);
+            this.add (system_page);
 
             // Page 2: AI Engine Configuration
             var ai_config_mgr = AiConfigManager.get_default ();
@@ -606,40 +662,6 @@ namespace Imladris.UI {
             });
             elrond_group.add (inline_autocomplete_row);
 
-            var panel_pos_row = new Adw.ActionRow () {
-                title = "AI Chat and Side Panel Position",
-                subtitle = "Keep the LLM chat and preview panel docked on the left or right side of the editor"
-            };
-
-            var pos_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0) {
-                valign = Gtk.Align.CENTER
-            };
-            pos_box.add_css_class ("linked");
-
-            var btn_pos_left = new Gtk.ToggleButton.with_label ("◀ Left") {
-                active = (settings.chat_panel_position == Core.SidePanelPosition.LEFT)
-            };
-            var btn_pos_right = new Gtk.ToggleButton.with_label ("Right ▶") {
-                active = (settings.chat_panel_position == Core.SidePanelPosition.RIGHT),
-                group = btn_pos_left
-            };
-
-            btn_pos_left.toggled.connect (() => {
-                if (btn_pos_left.active) {
-                    settings.chat_panel_position = Core.SidePanelPosition.LEFT;
-                }
-            });
-            btn_pos_right.toggled.connect (() => {
-                if (btn_pos_right.active) {
-                    settings.chat_panel_position = Core.SidePanelPosition.RIGHT;
-                }
-            });
-
-            pos_box.append (btn_pos_left);
-            pos_box.append (btn_pos_right);
-            panel_pos_row.add_suffix (pos_box);
-            elrond_group.add (panel_pos_row);
-
             // Local AI Server Mode Selector (Auto-detect, Ollama, LM Studio, Cherry Studio, Antigravity, Custom)
             var mode_strings = new Gtk.StringList (null);
             mode_strings.append ("⚡ Auto-Detect Local AI (Recommended)");
@@ -815,59 +837,15 @@ namespace Imladris.UI {
 
             ai_page.add (ai_general_group);
 
-            var security_group = new Adw.PreferencesGroup () {
-                title = "Security, Air-Gapped Policy & Offline Readiness",
-                description = "Enterprise compliance guardrails and offline toolchain verification"
-            };
-
-            var airgap_row = new Adw.SwitchRow () {
-                title = "Air-Gapped Mode",
-                subtitle = settings.airgapped_policy_locked
-                    ? "Locked by administrator policy (/etc/imladris/policy.json)"
-                    : "Block all cloud AI providers and remote downloads; allow localhost only",
-                active = settings.airgapped_mode,
-                sensitive = !settings.airgapped_policy_locked
-            };
-            airgap_row.notify["active"].connect (() => {
-                settings.airgapped_mode = airgap_row.active;
-            });
-            security_group.add (airgap_row);
-
-            var phi_row = new Adw.SwitchRow () {
-                title = "PHI / PII Data Lock",
-                subtitle = settings.phi_policy_locked
-                    ? "Locked by administrator policy (/etc/imladris/policy.json)"
-                    : "Block non-local AI providers and redact SSN/MRN/email identifiers before inference",
-                active = settings.phi_data_lock,
-                sensitive = !settings.phi_policy_locked
-            };
-            phi_row.notify["active"].connect (() => {
-                settings.phi_data_lock = phi_row.active;
-            });
-            security_group.add (phi_row);
-
-            var offline_check_row = new Adw.ActionRow () {
-                title = "Verify Offline Readiness",
-                subtitle = "Check Python, R, Quarto (deno_dom.so), Typst, and pre-warmed Tectonic cache"
-            };
-            var btn_verify_offline = new Gtk.Button.with_label ("Verify...") {
-                valign = Gtk.Align.CENTER
-            };
-            btn_verify_offline.clicked.connect (() => {
-                string report = Core.ToolchainManager.get_default ().verify_offline_readiness ();
-                var dlg = new Adw.AlertDialog ("Offline Toolchain Readiness", report);
-                dlg.add_response ("ok", "Close");
-                dlg.present (this);
-            });
-            offline_check_row.add_suffix (btn_verify_offline);
-            security_group.add (offline_check_row);
-
-            ai_page.add (security_group);
-
             // Cloud API Keys Quick Links Group
             var keys_group = new Adw.PreferencesGroup () {
                 title = "API Credentials and Portals",
                 description = "Quick access to generate and manage developer API keys"
+            };
+
+            var portals_expander = new Adw.ExpanderRow () {
+                title = "API Key Portals",
+                subtitle = "Quick links to generate and manage cloud developer API keys"
             };
 
             // Gemini Quick Row
@@ -880,7 +858,7 @@ namespace Imladris.UI {
                 AiConfigManager.open_url ("https://aistudio.google.com/app/apikey");
             });
             gemini_key_row.add_suffix (btn_gemini_link);
-            keys_group.add (gemini_key_row);
+            portals_expander.add_row (gemini_key_row);
 
             // Claude Quick Row
             var claude_key_row = new Adw.ActionRow () {
@@ -892,7 +870,7 @@ namespace Imladris.UI {
                 AiConfigManager.open_url ("https://console.anthropic.com/settings/keys");
             });
             claude_key_row.add_suffix (btn_claude_link);
-            keys_group.add (claude_key_row);
+            portals_expander.add_row (claude_key_row);
 
             // OpenAI Quick Row
             var openai_key_row = new Adw.ActionRow () {
@@ -904,7 +882,7 @@ namespace Imladris.UI {
                 AiConfigManager.open_url ("https://platform.openai.com/api-keys");
             });
             openai_key_row.add_suffix (btn_openai_link);
-            keys_group.add (openai_key_row);
+            portals_expander.add_row (openai_key_row);
 
             // DeepSeek Quick Row
             var deepseek_key_row = new Adw.ActionRow () {
@@ -916,7 +894,7 @@ namespace Imladris.UI {
                 AiConfigManager.open_url ("https://platform.deepseek.com/api_keys");
             });
             deepseek_key_row.add_suffix (btn_ds_link);
-            keys_group.add (deepseek_key_row);
+            portals_expander.add_row (deepseek_key_row);
 
             // Kimi Quick Row
             var kimi_key_row = new Adw.ActionRow () {
@@ -928,7 +906,7 @@ namespace Imladris.UI {
                 AiConfigManager.open_url ("https://platform.moonshot.cn/console/api-keys");
             });
             kimi_key_row.add_suffix (btn_kimi_link);
-            keys_group.add (kimi_key_row);
+            portals_expander.add_row (kimi_key_row);
 
             // Qwen Quick Row
             var qwen_key_row = new Adw.ActionRow () {
@@ -940,7 +918,7 @@ namespace Imladris.UI {
                 AiConfigManager.open_url ("https://dashscope.console.aliyun.com/apiKey");
             });
             qwen_key_row.add_suffix (btn_qwen_link);
-            keys_group.add (qwen_key_row);
+            portals_expander.add_row (qwen_key_row);
 
             // Cursor Quick Row
             var cursor_key_row = new Adw.ActionRow () {
@@ -952,7 +930,7 @@ namespace Imladris.UI {
                 AiConfigManager.open_url ("https://cursor.com");
             });
             cursor_key_row.add_suffix (btn_cursor_link);
-            keys_group.add (cursor_key_row);
+            portals_expander.add_row (cursor_key_row);
 
             // NVIDIA NIM Quick Row
             var nvidia_key_row = new Adw.ActionRow () {
@@ -964,8 +942,9 @@ namespace Imladris.UI {
                 AiConfigManager.open_url ("https://build.nvidia.com");
             });
             nvidia_key_row.add_suffix (btn_nvidia_link);
-            keys_group.add (nvidia_key_row);
+            portals_expander.add_row (nvidia_key_row);
 
+            keys_group.add (portals_expander);
             ai_page.add (keys_group);
             this.add (ai_page);
 

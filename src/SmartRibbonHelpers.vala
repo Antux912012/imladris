@@ -7,6 +7,14 @@ namespace Imladris {
 
     public class SmartRibbonHelpers : Object {
 
+        private static Adw.Clamp clamp_popover_content (Gtk.Widget child) {
+            return new Adw.Clamp () {
+                maximum_size = 300,
+                tightening_threshold = 240,
+                child = child
+            };
+        }
+
         /**
          * 1. Table Builder Helper with M x N grid and GFM alignment options
          */
@@ -50,7 +58,7 @@ namespace Imladris {
                 }
             }
             vbox.append (grid);
-            popover.set_child (vbox);
+            popover.set_child (clamp_popover_content (vbox));
             return popover;
         }
 
@@ -63,8 +71,7 @@ namespace Imladris {
                 margin_top = 8,
                 margin_bottom = 8,
                 margin_start = 8,
-                margin_end = 8,
-                width_request = 280
+                margin_end = 8
             };
 
             vbox.append (new Gtk.Label ("Insert Citation (@key)") {
@@ -113,7 +120,7 @@ namespace Imladris {
             });
             vbox.append (bib_btn);
 
-            popover.set_child (vbox);
+            popover.set_child (clamp_popover_content (vbox));
             return popover;
         }
 
@@ -126,8 +133,7 @@ namespace Imladris {
                 margin_top = 8,
                 margin_bottom = 8,
                 margin_start = 8,
-                margin_end = 8,
-                width_request = 300
+                margin_end = 8
             };
 
             vbox.append (new Gtk.Label ("Special Symbols & Operators") {
@@ -159,7 +165,7 @@ namespace Imladris {
             }
 
             vbox.append (grid);
-            popover.set_child (vbox);
+            popover.set_child (clamp_popover_content (vbox));
             return popover;
         }
 
@@ -172,8 +178,7 @@ namespace Imladris {
                 margin_top = 8,
                 margin_bottom = 8,
                 margin_start = 8,
-                margin_end = 8,
-                width_request = 320
+                margin_end = 8
             };
 
             vbox.append (new Gtk.Label ("Emoji & Shortcodes") {
@@ -204,7 +209,7 @@ namespace Imladris {
             }
 
             vbox.append (grid);
-            popover.set_child (vbox);
+            popover.set_child (clamp_popover_content (vbox));
             return popover;
         }
     }
