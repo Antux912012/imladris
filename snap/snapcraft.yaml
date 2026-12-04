@@ -1,0 +1,59 @@
+name: imladris
+base: core26
+adopt-info: imladris
+grade: stable
+confinement: strict
+contact: https://github.com/Antux912012/imladris/issues
+issues: https://github.com/Antux912012/imladris/issues
+source-code: https://github.com/Antux912012/imladris
+
+platforms:
+  amd64:
+
+apps:
+  imladris:
+    command: usr/bin/imladris
+    common-id: io.github.Antux912012.Imladris
+    extensions: [gnome]
+    plugs:
+      - home
+      - network
+      - password-manager-service
+      - removable-media
+
+parts:
+  imladris:
+    plugin: meson
+    source: .
+    meson-parameters:
+      - --prefix=/usr
+      - --buildtype=release
+    parse-info:
+      - usr/share/metainfo/io.github.Antux912012.Imladris.metainfo.xml
+    build-packages:
+      - desktop-file-utils
+      - gettext
+      - libadwaita-1-dev
+      - libcairo2-dev
+      - libgee-0.8-dev
+      - libglib2.0-dev
+      - libgtk-4-dev
+      - libgtksourceview-5-dev
+      - libjavascriptcoregtk-6.0-dev
+      - libjson-glib-dev
+      - libpango1.0-dev
+      - libsecret-1-dev
+      - libsoup-3.0-dev
+      - libsqlite3-dev
+      - libwebkitgtk-6.0-dev
+      - meson
+      - ninja-build
+      - pkg-config
+      - valac
+      - zlib1g-dev
+    stage-packages:
+      - libgee-0.8-2
+      - libgtksourceview-5-0
+      - libsecret-1-0
+      - libsqlite3-0
+      - libwebkitgtk-6.0-4

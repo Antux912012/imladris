@@ -265,6 +265,20 @@ docker compose run --rm imladris-rpm     # Build .rpm and .src.rpm packages
 docker compose run --rm imladris-dev     # Interactive Fedora build shell
 ```
 
+### Snap (Snapcraft / Snap Store, `strict` confinement on `core26`)
+```bash
+# Install locally built snap:
+sudo snap install --dangerous imladris_*.snap
+
+# Build reproducibly in an ubuntu:latest Podman container:
+podman run --rm --network=host -v "$PWD:/workspace" -w /workspace \
+  localhost/ubuntu-snap-builder:latest snapcraft pack --destructive-mode
+```
+
+> **Snapcraft & Snap Store Publishing Policy**:
+> - **Confinement & Base**: Packaged on `core26` with `confinement: strict`, `grade: stable`, and `extensions: [gnome]` (no `classic` confinement), using `adopt-info: imladris` + AppStream `io.github.Antux912012.Imladris.metainfo.xml` for Snap Store metadata linter compliance.
+> - **Minimal Interfaces (`plugs`)**: `home` & `removable-media` (project workspaces and datasets), `network` (optional opt-in AI providers, Shiny preview, and package installs; zero telemetry), and `password-manager-service` (`libsecret` credential storage). Wayland/X11, GPU acceleration, and desktop portals are handled by the `gnome` extension.
+
 ---
 
 ## CLI &amp; Keyboard Shortcuts
