@@ -3,6 +3,7 @@ base: core26
 adopt-info: imladris
 grade: stable
 confinement: strict
+icon: data/icons/hicolor/512x512/apps/io.github.Antux912012.Imladris.png
 contact: https://github.com/Antux912012/imladris/issues
 issues: https://github.com/Antux912012/imladris/issues
 source-code: https://github.com/Antux912012/imladris
