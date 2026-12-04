@@ -57,6 +57,8 @@ namespace Imladris.UI {
             all_items.add (new CommandPaletteItem ("Render to PDF", "Compile document to PDF via typst or wkhtmltopdf", "document-send-symbolic", "app.export_pdf", "Publish"));
             all_items.add (new CommandPaletteItem ("Export to OpenDocument Text (.odt)", "Export formatted manuscript for LibreOffice Writer", "x-office-document-symbolic", "app.export_odt", "Publish"));
             all_items.add (new CommandPaletteItem ("Export to OpenDocument Presentation (.odp)", "Export slides for LibreOffice Impress", "x-office-presentation-symbolic", "app.export_odp", "Publish"));
+            all_items.add (new CommandPaletteItem ("Export to PowerPoint (.pptx)", "Export slides to Microsoft PowerPoint OOXML", "x-office-presentation-symbolic", "app.export_pptx", "Publish"));
+            all_items.add (new CommandPaletteItem ("Export to PowerPoint 97-2003 (.ppt)", "Export slides to legacy PowerPoint binary format", "x-office-presentation-symbolic", "app.export_ppt", "Publish"));
             all_items.add (new CommandPaletteItem ("Export to Rich Text Format (.rtf)", "Export cross-platform formatted document (.rtf)", "document-save-as-symbolic", "app.export_rtf", "Publish"));
             all_items.add (new CommandPaletteItem ("Export .mallorn Reproducible Bundle", "Package project with lockfile and data into single archive", "package-x-generic-symbolic", "app.export_mallorn", "Publish"));
             all_items.add (new CommandPaletteItem ("Export for RStudio", "Generate .Rproj and renv lockfile manifest", "utilities-terminal-symbolic", "app.export_rstudio", "Publish"));

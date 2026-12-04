@@ -39,6 +39,8 @@ namespace Imladris {
             { "export_html", on_export_html },
             { "export_odt", on_export_odt },
             { "export_odp", on_export_odp },
+            { "export_pptx", on_export_pptx },
+            { "export_ppt", on_export_ppt },
             { "export_rtf", on_export_rtf },
             { "render_scientific", on_render_scientific },
             { "export_mallorn", on_export_mallorn },
@@ -452,6 +454,16 @@ namespace Imladris {
         private void on_export_odp () {
             var win = this.active_window as Window;
             if (win != null) win.export_document_dialog_async.begin ("odp");
+        }
+
+        private void on_export_pptx () {
+            var win = this.active_window as Window;
+            if (win != null) win.export_document_dialog_async.begin ("pptx");
+        }
+
+        private void on_export_ppt () {
+            var win = this.active_window as Window;
+            if (win != null) win.export_document_dialog_async.begin ("ppt");
         }
 
         private void on_export_rtf () {

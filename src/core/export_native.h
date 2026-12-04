@@ -15,6 +15,12 @@ gboolean imladris_export_write_oasis_zip (const char  *output_path,
                                           const char  *manifest_xml,
                                           GError     **error);
 
+gboolean imladris_export_write_zip_entries (const char  *output_path,
+                                            const char **entry_names,
+                                            const char **entry_contents,
+                                            int          entry_count,
+                                            GError     **error);
+
 gboolean imladris_export_render_pdf (const char  *output_path,
                                      const char  *title,
                                      const char  *author,

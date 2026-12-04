@@ -12,6 +12,14 @@ namespace Imladris.Services {
         string manifest_xml
     ) throws GLib.Error;
 
+    [CCode (cname = "imladris_export_write_zip_entries", cheader_filename = "export_native.h")]
+    internal extern bool imladris_export_write_zip_entries (
+        string output_path,
+        [CCode (array_length = false)] string[] entry_names,
+        [CCode (array_length = false)] string[] entry_contents,
+        int entry_count
+    ) throws GLib.Error;
+
     [CCode (cname = "imladris_export_render_pdf", cheader_filename = "export_native.h")]
     internal extern bool imladris_export_render_pdf (
         string output_path,
@@ -337,6 +345,107 @@ namespace Imladris.Services {
             if (!bridge_succeeded || !GLib.FileUtils.test (output_path, GLib.FileTest.EXISTS)) {
                 string source_text = read_source_or_fallback (input_path, raw_buffer_fallback);
                 build_oasis_odp_container (source_text, output_path, fmt);
+            }
+        }
+
+        /**
+         * Exports a source document (.md, .Rmd, .Qmd, .ipynb) to PowerPoint (.pptx).
+         * Primary: Quarto or Pandoc if available; fallback: built-in pure-Vala OOXML .pptx ZIP generator.
+         */
+        public static void export_to_pptx (string input_path, string output_path, string? raw_buffer_fallback = null) throws GLib.Error {
+            var fmt = DocumentFormat.from_filename (input_path);
+            bool cli_succeeded = false;
+
+            ensure_parent_dir (output_path);
+
+            string? temp_src = null;
+            string actual_input = materialize_input (input_path, raw_buffer_fallback, out temp_src);
+            string src_dir = GLib.Path.get_dirname (actual_input);
+            string pandoc_from = resolve_pandoc_from (fmt);
+
+            try {
+                if ((fmt == DocumentFormat.QMD || fmt == DocumentFormat.IPYNB) &&
+                    Core.PlatformUtils.is_program_available ("quarto", src_dir)) {
+                    string out_name = GLib.Path.get_basename (output_path);
+                    cli_succeeded = run_tool_process ("quarto", { "render", actual_input, "--to", "pptx", "--output", out_name }, src_dir)
+                                    && move_quarto_output_if_needed (src_dir, out_name, output_path);
+                }
+
+                if (!cli_succeeded && Core.PlatformUtils.is_program_available ("pandoc", src_dir)) {
+                    cli_succeeded = run_tool_process ("pandoc", { actual_input, "-f", pandoc_from, "-t", "pptx", "-o", output_path, "--standalone" }, src_dir)
+                                    && GLib.FileUtils.test (output_path, GLib.FileTest.EXISTS);
+                }
+            } finally {
+                cleanup_temp_source (temp_src, output_path);
+            }
+
+            if (!cli_succeeded || !GLib.FileUtils.test (output_path, GLib.FileTest.EXISTS)) {
+                string source_text = read_source_or_fallback (input_path, raw_buffer_fallback);
+                build_ooxml_pptx_container (source_text, output_path, fmt);
+            }
+        }
+
+        /**
+         * Exports a source document (.md, .Rmd, .Qmd, .ipynb) to legacy PowerPoint 97-2003 (.ppt).
+         * Primary: intermediate .pptx -> LibreOffice headless (--convert-to ppt);
+         * Fallback: built-in pure-Vala OLE2 Compound Binary File writer.
+         */
+        public static void export_to_ppt (string input_path, string output_path, string? raw_buffer_fallback = null) throws GLib.Error {
+            var fmt = DocumentFormat.from_filename (input_path);
+            bool bridge_succeeded = false;
+
+            string out_dir = GLib.Path.get_dirname (output_path);
+            ensure_parent_dir (output_path);
+
+            string? temp_src = null;
+            string actual_input = materialize_input (input_path, raw_buffer_fallback, out temp_src);
+            string src_dir = GLib.Path.get_dirname (actual_input);
+
+            try {
+                string? soffice_bin = Core.PlatformUtils.find_program ("soffice", src_dir)
+                    ?? Core.PlatformUtils.find_program ("libreoffice", src_dir);
+
+                if (soffice_bin != null) {
+                    string tmp_pptx = GLib.Path.build_filename (
+                        Core.PlatformUtils.get_shared_cache_dir ("tmp"),
+                        @"imladris_slides_$(GLib.Random.next_int ()).pptx"
+                    );
+                    try {
+                        export_to_pptx (actual_input, tmp_pptx, raw_buffer_fallback);
+                        if (GLib.FileUtils.test (tmp_pptx, GLib.FileTest.EXISTS)) {
+                            bridge_succeeded = convert_with_libreoffice (soffice_bin, tmp_pptx, "ppt", out_dir, output_path);
+                        }
+                    } finally {
+                        if (GLib.FileUtils.test (tmp_pptx, GLib.FileTest.EXISTS)) {
+                            GLib.FileUtils.remove (tmp_pptx);
+                        }
+                    }
+                }
+            } finally {
+                cleanup_temp_source (temp_src, output_path);
+            }
+
+            if (!bridge_succeeded || !GLib.FileUtils.test (output_path, GLib.FileTest.EXISTS)) {
+                string source_text = read_source_or_fallback (input_path, raw_buffer_fallback);
+                build_ole2_ppt_container (source_text, output_path, fmt);
+            }
+        }
+
+        private static void cleanup_temp_source (string? temp_src, string output_path) {
+            if (temp_src == null) return;
+            if (GLib.FileUtils.test (temp_src, GLib.FileTest.EXISTS)) {
+                GLib.FileUtils.remove (temp_src);
+            }
+            if (temp_src.has_suffix (".tex")) {
+                string t_dir = GLib.Path.get_dirname (temp_src);
+                string t_base = GLib.Path.get_basename (temp_src);
+                string t_stem = t_base.substring (0, t_base.length - 4);
+                foreach (string aux_ext in new string[] { ".pdf", ".aux", ".log", ".bbl", ".blg", ".out", ".toc", ".bcf", ".run.xml" }) {
+                    string aux_p = GLib.Path.build_filename (t_dir, t_stem + aux_ext);
+                    if (aux_p != output_path && GLib.FileUtils.test (aux_p, GLib.FileTest.EXISTS)) {
+                        GLib.FileUtils.remove (aux_p);
+                    }
+                }
             }
         }
 
@@ -793,6 +902,10 @@ namespace Imladris.Services {
                     string target = format_target.down ();
                     if (target == "odp") {
                         export_to_odp (src_path, output_path, raw_text);
+                    } else if (target == "pptx") {
+                        export_to_pptx (src_path, output_path, raw_text);
+                    } else if (target == "ppt") {
+                        export_to_ppt (src_path, output_path, raw_text);
                     } else if (target == "html" || target == "htm") {
                         export_to_html (src_path, output_path, raw_text);
                     } else if (target == "pdf") {
@@ -1307,6 +1420,483 @@ namespace Imladris.Services {
                 }
             }
             return sb.str;
+        }
+
+        private class SlideEntry {
+            public string title;
+            public Gee.ArrayList<string> lines = new Gee.ArrayList<string> ();
+            public SlideEntry (string title) {
+                this.title = title;
+            }
+        }
+
+        private static Gee.ArrayList<SlideEntry> parse_presentation_slides (
+            string source_text,
+            DocumentFormat fmt,
+            out string? deck_title,
+            out string? deck_author
+        ) {
+            string markdown_source = normalize_source_for_native_export (source_text, fmt);
+            Core.FrontmatterData? meta;
+            string body;
+            Core.FrontmatterParser.split_frontmatter (markdown_source, out meta, out body);
+
+            deck_title = (meta != null && meta.title != null && meta.title.strip () != "")
+                ? meta.title.strip ()
+                : "Imladris Presentation";
+            deck_author = (meta != null && meta.author != null && meta.author.strip () != "")
+                ? meta.author.strip ()
+                : "Imladris";
+
+            var slides = new Gee.ArrayList<SlideEntry> ();
+            var current = new SlideEntry (deck_title);
+            bool in_code = false;
+
+            foreach (string raw_line in body.split ("\n")) {
+                string trimmed = raw_line.strip ();
+                if (trimmed.has_prefix ("```")) {
+                    in_code = !in_code;
+                    continue;
+                }
+                if (!in_code && (trimmed == "---" || trimmed.has_prefix ("# ") || trimmed.has_prefix ("## "))) {
+                    if (slides.size > 0 || current.lines.size > 0) {
+                        slides.add (current);
+                    }
+                    string next_title = (trimmed.has_prefix ("## "))
+                        ? trimmed.substring (3).strip ()
+                        : (trimmed.has_prefix ("# ")
+                            ? trimmed.substring (2).strip ()
+                            : @"Slide $(slides.size + 1)");
+                    current = new SlideEntry (next_title);
+                    continue;
+                }
+                if (trimmed != "") {
+                    string clean_item = (trimmed.has_prefix ("- ") || trimmed.has_prefix ("* "))
+                        ? trimmed.substring (2).strip ()
+                        : trimmed;
+                    current.lines.add (clean_item);
+                }
+            }
+            if (slides.size == 0 || current.lines.size > 0 || current.title != deck_title) {
+                slides.add (current);
+            }
+            return slides;
+        }
+
+        /**
+         * Standards-compliant OOXML PowerPoint (.pptx) ZIP container generator.
+         */
+        private static void build_ooxml_pptx_container (string source_text, string output_path, DocumentFormat fmt = DocumentFormat.MD) throws GLib.Error {
+            string? deck_title;
+            string? deck_author;
+            var slides = parse_presentation_slides (source_text, fmt, out deck_title, out deck_author);
+
+            var names = new Gee.ArrayList<string> ();
+            var contents = new Gee.ArrayList<string> ();
+
+            var ct = new GLib.StringBuilder ();
+            ct.append ("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n");
+            ct.append ("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\n");
+            ct.append ("  <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\n");
+            ct.append ("  <Default Extension=\"xml\" ContentType=\"application/xml\"/>\n");
+            ct.append ("  <Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/>\n");
+            ct.append ("  <Override PartName=\"/ppt/slideMasters/slideMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/>\n");
+            ct.append ("  <Override PartName=\"/ppt/slideLayouts/slideLayout1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/>\n");
+            ct.append ("  <Override PartName=\"/ppt/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/>\n");
+            for (int i = 0; i < slides.size; i++) {
+                ct.append_printf ("  <Override PartName=\"/ppt/slides/slide%d.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>\n", i + 1);
+            }
+            ct.append ("</Types>\n");
+            names.add ("[Content_Types].xml");
+            contents.add (ct.str);
+
+            names.add ("_rels/.rels");
+            contents.add ("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
+</Relationships>
+""");
+
+            var pres = new GLib.StringBuilder ();
+            pres.append ("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n");
+            pres.append ("<p:presentation xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">\n");
+            pres.append ("  <p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"rId1\"/></p:sldMasterIdLst>\n");
+            pres.append ("  <p:sldIdLst>\n");
+            for (int i = 0; i < slides.size; i++) {
+                pres.append_printf ("    <p:sldId id=\"%d\" r:id=\"rId%d\"/>\n", 256 + i, 2 + i);
+            }
+            pres.append ("  </p:sldIdLst>\n");
+            pres.append ("  <p:sldSz cx=\"12192000\" cy=\"6858000\"/>\n");
+            pres.append ("  <p:notesSz cx=\"6858000\" cy=\"9144000\"/>\n");
+            pres.append ("</p:presentation>\n");
+            names.add ("ppt/presentation.xml");
+            contents.add (pres.str);
+
+            var pres_rels = new GLib.StringBuilder ();
+            pres_rels.append ("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n");
+            pres_rels.append ("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n");
+            pres_rels.append ("  <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster\" Target=\"slideMasters/slideMaster1.xml\"/>\n");
+            for (int i = 0; i < slides.size; i++) {
+                pres_rels.append_printf ("  <Relationship Id=\"rId%d\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slides/slide%d.xml\"/>\n", 2 + i, i + 1);
+            }
+            pres_rels.append_printf ("  <Relationship Id=\"rId%d\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme\" Target=\"theme/theme1.xml\"/>\n", 2 + slides.size);
+            pres_rels.append ("</Relationships>\n");
+            names.add ("ppt/_rels/presentation.xml.rels");
+            contents.add (pres_rels.str);
+
+            names.add ("ppt/slideMasters/slideMaster1.xml");
+            contents.add ("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+  <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
+  <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>
+</p:sldMaster>
+""");
+
+            names.add ("ppt/slideMasters/_rels/slideMaster1.xml.rels");
+            contents.add ("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>
+</Relationships>
+""");
+
+            names.add ("ppt/slideLayouts/slideLayout1.xml");
+            contents.add ("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="obj">
+  <p:cSld name="Title and Content"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+</p:sldLayout>
+""");
+
+            names.add ("ppt/slideLayouts/_rels/slideLayout1.xml.rels");
+            contents.add ("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>
+</Relationships>
+""");
+
+            names.add ("ppt/theme/theme1.xml");
+            contents.add ("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Imladris Theme">
+  <a:themeElements>
+    <a:clrScheme name="Imladris">
+      <a:dk1><a:srgbClr val="0F172A"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+      <a:dk2><a:srgbClr val="334155"/></a:dk2><a:lt2><a:srgbClr val="F8FAFC"/></a:lt2>
+      <a:accent1><a:srgbClr val="2563EB"/></a:accent1><a:accent2><a:srgbClr val="0EA5E9"/></a:accent2>
+      <a:accent3><a:srgbClr val="10B981"/></a:accent3><a:accent4><a:srgbClr val="F59E0B"/></a:accent4>
+      <a:accent5><a:srgbClr val="8B5CF6"/></a:accent5><a:accent6><a:srgbClr val="EF4444"/></a:accent6>
+      <a:hlink><a:srgbClr val="2563EB"/></a:hlink><a:folHlink><a:srgbClr val="7C3AED"/></a:folHlink>
+    </a:clrScheme>
+    <a:fontScheme name="Imladris"><a:majorFont><a:latin typeface="Liberation Sans"/></a:majorFont><a:minorFont><a:latin typeface="Liberation Sans"/></a:minorFont></a:fontScheme>
+    <a:fmtScheme name="Imladris"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme>
+  </a:themeElements>
+</a:theme>
+""");
+
+            string slide_rels_xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+</Relationships>
+""";
+
+            for (int i = 0; i < slides.size; i++) {
+                var slide = slides[i];
+                var body_ps = new GLib.StringBuilder ();
+                if (slide.lines.size == 0) {
+                    body_ps.append ("          <a:p><a:r><a:rPr lang=\"en-US\" sz=\"2000\"/><a:t/></a:r></a:p>\n");
+                } else {
+                    foreach (string line in slide.lines) {
+                        body_ps.append_printf (
+                            "          <a:p><a:r><a:rPr lang=\"en-US\" sz=\"2000\"/><a:t>%s</a:t></a:r></a:p>\n",
+                            GLib.Markup.escape_text (line)
+                        );
+                    }
+                }
+                string slide_xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld>
+    <p:spTree>
+      <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+      <p:grpSpPr/>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="2" name="Title 1"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="685800" y="457200"/><a:ext cx="10820400" cy="1143000"/></a:xfrm></p:spPr>
+        <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="3200" b="1"/><a:t>%s</a:t></a:r></a:p></p:txBody>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="3" name="Content Placeholder 2"/><p:cNvSpPr/><p:nvPr><p:ph idx="1"/></p:nvPr></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="685800" y="1828800"/><a:ext cx="10820400" cy="4343400"/></a:xfrm></p:spPr>
+        <p:txBody><a:bodyPr/><a:lstStyle/>
+%s        </p:txBody>
+      </p:sp>
+    </p:spTree>
+  </p:cSld>
+</p:sld>
+""".printf (GLib.Markup.escape_text (slide.title), body_ps.str);
+
+                names.add (@"ppt/slides/slide$(i + 1).xml");
+                contents.add (slide_xml);
+                names.add (@"ppt/slides/_rels/slide$(i + 1).xml.rels");
+                contents.add (slide_rels_xml);
+            }
+
+            imladris_export_write_zip_entries (output_path, names.to_array (), contents.to_array (), names.size);
+        }
+
+        private static void ole2_append_u16 (GLib.ByteArray buf, uint16 v) {
+            uint8 b0 = (uint8) (v & 0xFF);
+            uint8 b1 = (uint8) ((v >> 8) & 0xFF);
+            buf.append ({ b0, b1 });
+        }
+
+        private static void ole2_append_u32 (GLib.ByteArray buf, uint32 v) {
+            uint8 b0 = (uint8) (v & 0xFF);
+            uint8 b1 = (uint8) ((v >> 8) & 0xFF);
+            uint8 b2 = (uint8) ((v >> 16) & 0xFF);
+            uint8 b3 = (uint8) ((v >> 24) & 0xFF);
+            buf.append ({ b0, b1, b2, b3 });
+        }
+
+        private static void ole2_append_zeros (GLib.ByteArray buf, uint count) {
+            for (uint i = 0; i < count; i++) {
+                buf.append ({ 0 });
+            }
+        }
+
+        private static void ole2_append_utf16le (GLib.ByteArray buf, string text) {
+            int idx = 0;
+            unichar c;
+            while (text.get_next_char (ref idx, out c)) {
+                ole2_append_u16 (buf, (uint16) (c <= 0xFFFF ? c : 0xFFFD));
+            }
+        }
+
+        private static void ole2_append_ppt_record_header (GLib.ByteArray buf, uint8 ver, uint16 instance, uint16 rec_type, uint32 rec_len) {
+            uint16 ver_inst = (uint16) ((ver & 0x0F) | ((instance & 0x0FFF) << 4));
+            ole2_append_u16 (buf, ver_inst);
+            ole2_append_u16 (buf, rec_type);
+            ole2_append_u32 (buf, rec_len);
+        }
+
+        private static void ole2_append_dir_entry (
+            GLib.ByteArray buf,
+            string name,
+            uint8 obj_type,
+            uint8 color_flag,
+            uint32 left_sib,
+            uint32 right_sib,
+            uint32 child_id,
+            uint32 start_sector,
+            uint32 stream_size
+        ) {
+            uint start_len = buf.len;
+            ole2_append_utf16le (buf, name);
+            ole2_append_u16 (buf, 0);
+            uint16 name_bytes = (uint16) (buf.len - start_len);
+            if (64 > name_bytes) {
+                ole2_append_zeros (buf, 64 - name_bytes);
+            }
+            ole2_append_u16 (buf, name_bytes);
+            buf.append ({ obj_type, color_flag });
+            ole2_append_u32 (buf, left_sib);
+            ole2_append_u32 (buf, right_sib);
+            ole2_append_u32 (buf, child_id);
+            ole2_append_zeros (buf, 36); // CLSID + StateBits + Creation/Modified timestamps
+            ole2_append_u32 (buf, start_sector);
+            ole2_append_u32 (buf, stream_size);
+            ole2_append_u32 (buf, 0); // High 32 bits of 64-bit size
+        }
+
+        private static GLib.ByteArray build_ole2_current_user_stream () {
+            var s = new GLib.ByteArray ();
+            string user = "Imladris";
+            uint32 rec_len = 24 + (uint32) user.length;
+            ole2_append_ppt_record_header (s, 0x0, 0x000, 0x0FF6, rec_len);
+            ole2_append_u32 (s, 20);
+            ole2_append_u32 (s, 0xE391C05FU);
+            ole2_append_u32 (s, 0);
+            ole2_append_u16 (s, (uint16) user.length);
+            ole2_append_u16 (s, 0x03F4);
+            ole2_append_u8_pair (s, 3, 0);
+            ole2_append_u16 (s, 0);
+            foreach (uint8 b in user.data) s.append ({ b });
+            ole2_append_utf16le (s, user);
+            return s;
+        }
+
+        private static void ole2_append_u8_pair (GLib.ByteArray buf, uint8 a, uint8 b) {
+            buf.append ({ a, b });
+        }
+
+        private static GLib.ByteArray build_ole2_ppt_doc_stream (Gee.ArrayList<SlideEntry> slides) {
+            var doc_children = new GLib.ByteArray ();
+            for (int i = 0; i < slides.size; i++) {
+                var slide = slides[i];
+                // Title TextHeaderAtom (type=0 title) + TextCharsAtom
+                ole2_append_ppt_record_header (doc_children, 0x0, 0, 0x0F9F, 4);
+                ole2_append_u32 (doc_children, 0);
+                var title_bytes = new GLib.ByteArray ();
+                ole2_append_utf16le (title_bytes, slide.title);
+                ole2_append_ppt_record_header (doc_children, 0x0, 0, 0x0FA0, title_bytes.len);
+                doc_children.append (title_bytes.data);
+
+                // Body TextHeaderAtom (type=1 body) + TextCharsAtom
+                string body_text = string.joinv ("\r", slide.lines.to_array ());
+                ole2_append_ppt_record_header (doc_children, 0x0, 0, 0x0F9F, 4);
+                ole2_append_u32 (doc_children, 1);
+                var body_bytes = new GLib.ByteArray ();
+                ole2_append_utf16le (body_bytes, body_text);
+                ole2_append_ppt_record_header (doc_children, 0x0, 0, 0x0FA0, body_bytes.len);
+                doc_children.append (body_bytes.data);
+            }
+
+            var s = new GLib.ByteArray ();
+            ole2_append_ppt_record_header (s, 0xF, 0, 0x03E8, doc_children.len);
+            s.append (doc_children.data);
+            return s;
+        }
+
+        private static GLib.ByteArray build_ole2_summary_info_stream (string title, string author) {
+            var s = new GLib.ByteArray ();
+            // PropertySetStream header (28 bytes) + 1 FormatID/Offset (20 bytes) = 48 bytes
+            ole2_append_u16 (s, 0xFFFE);
+            ole2_append_u16 (s, 0);
+            ole2_append_u32 (s, 0x00020005U);
+            ole2_append_zeros (s, 16); // CLSID
+            ole2_append_u32 (s, 1); // NumPropertySets
+            // FMTID_SummaryInformation: F29F85E0-4FF9-1068-AB91-08002B27B3D9
+            uint8[] fmtid = { 0xE0, 0x85, 0x9F, 0xF2, 0xF9, 0x4F, 0x68, 0x10, 0xAB, 0x91, 0x08, 0x00, 0x2B, 0x27, 0xB3, 0xD9 };
+            s.append (fmtid);
+            ole2_append_u32 (s, 48); // Offset to section 0
+
+            // Minimal PropertySet section: Size + NumProperties (2: Title=2, Author=4)
+            var props = new GLib.ByteArray ();
+            string t_str = title + "\0";
+            string a_str = author + "\0";
+            uint32 p0_off = 8 + 16; // header(8) + 2*(id+off)(16)
+            uint32 t_padded = ((uint32) t_str.length + 3U) & ~3U;
+            uint32 p1_off = p0_off + 8 + t_padded;
+            uint32 a_padded = ((uint32) a_str.length + 3U) & ~3U;
+            uint32 sec_size = p1_off + 8 + a_padded;
+
+            ole2_append_u32 (props, sec_size);
+            ole2_append_u32 (props, 2);
+            ole2_append_u32 (props, 2); // PIDSI_TITLE
+            ole2_append_u32 (props, p0_off);
+            ole2_append_u32 (props, 4); // PIDSI_AUTHOR
+            ole2_append_u32 (props, p1_off);
+
+            ole2_append_u32 (props, 30); // VT_LPSTR
+            ole2_append_u32 (props, (uint32) t_str.length);
+            foreach (uint8 b in t_str.data) props.append ({ b });
+            ole2_append_zeros (props, t_padded - (uint32) t_str.length);
+
+            ole2_append_u32 (props, 30); // VT_LPSTR
+            ole2_append_u32 (props, (uint32) a_str.length);
+            foreach (uint8 b in a_str.data) props.append ({ b });
+            ole2_append_zeros (props, a_padded - (uint32) a_str.length);
+
+            s.append (props.data);
+            return s;
+        }
+
+        /**
+         * Pure-Vala OLE2 Compound Binary File (.ppt) writer (CFB v3, 512-byte sectors).
+         */
+        private static void build_ole2_ppt_container (string source_text, string output_path, DocumentFormat fmt = DocumentFormat.MD) throws GLib.Error {
+            string? deck_title;
+            string? deck_author;
+            var slides = parse_presentation_slides (source_text, fmt, out deck_title, out deck_author);
+
+            var cu_stream = build_ole2_current_user_stream ();
+            var ppt_stream = build_ole2_ppt_doc_stream (slides);
+            var sum_stream = build_ole2_summary_info_stream (deck_title ?? "Imladris Presentation", deck_author ?? "Imladris");
+
+            const uint32 SEC_SIZE = 512;
+            const uint32 MIN_REGULAR_BYTES = 4096; // >= miniStreamCutoffSize so no MiniFAT is needed
+            const uint32 ENDOFCHAIN = 0xFFFFFFFEU;
+            const uint32 FREESECT = 0xFFFFFFFFU;
+            const uint32 FATSECT = 0xFFFFFFFDU;
+            const uint32 NOSTREAM = 0xFFFFFFFFU;
+
+            uint32 cu_secs = uint32.max (MIN_REGULAR_BYTES / SEC_SIZE, (cu_stream.len + SEC_SIZE - 1) / SEC_SIZE);
+            uint32 ppt_secs = uint32.max (MIN_REGULAR_BYTES / SEC_SIZE, (ppt_stream.len + SEC_SIZE - 1) / SEC_SIZE);
+            uint32 sum_secs = uint32.max (MIN_REGULAR_BYTES / SEC_SIZE, (sum_stream.len + SEC_SIZE - 1) / SEC_SIZE);
+            uint32 dir_secs = 1; // 4 entries * 128 bytes = 512 bytes
+
+            uint32 data_and_dir_secs = dir_secs + cu_secs + ppt_secs + sum_secs;
+            uint32 fat_secs = (data_and_dir_secs + 127) / 128;
+            // Ensure fat_secs also covers itself
+            while ((data_and_dir_secs + fat_secs) > fat_secs * 128) {
+                fat_secs++;
+            }
+
+            // Sector layout: [0..fat_secs-1] = FAT, [fat_secs] = Directory, then streams
+            uint32 dir_start = fat_secs;
+            uint32 cu_start = dir_start + dir_secs;
+            uint32 ppt_start = cu_start + cu_secs;
+            uint32 sum_start = ppt_start + ppt_secs;
+
+            var out_buf = new GLib.ByteArray ();
+
+            // 1. OLE2 Header (512 bytes)
+            uint8[] magic = { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1 };
+            out_buf.append (magic);
+            ole2_append_zeros (out_buf, 16); // CLSID
+            ole2_append_u16 (out_buf, 0x003E); // Minor version
+            ole2_append_u16 (out_buf, 0x0003); // Major version 3
+            ole2_append_u16 (out_buf, 0xFFFE); // Little-endian
+            ole2_append_u16 (out_buf, 0x0009); // 512-byte sectors
+            ole2_append_u16 (out_buf, 0x0006); // 64-byte mini sectors
+            ole2_append_zeros (out_buf, 6);
+            ole2_append_u32 (out_buf, 0); // Num directory sectors (0 for v3)
+            ole2_append_u32 (out_buf, fat_secs);
+            ole2_append_u32 (out_buf, dir_start);
+            ole2_append_u32 (out_buf, 0); // Transaction signature
+            ole2_append_u32 (out_buf, MIN_REGULAR_BYTES);
+            ole2_append_u32 (out_buf, ENDOFCHAIN); // First mini FAT sector
+            ole2_append_u32 (out_buf, 0); // Num mini FAT sectors
+            ole2_append_u32 (out_buf, ENDOFCHAIN); // First DIFAT sector
+            ole2_append_u32 (out_buf, 0); // Num DIFAT sectors
+            for (uint32 i = 0; i < 109; i++) {
+                ole2_append_u32 (out_buf, i < fat_secs ? i : FREESECT);
+            }
+
+            // 2. FAT Sectors
+            uint32 total_fat_slots = fat_secs * 128;
+            for (uint32 s = 0; s < total_fat_slots; s++) {
+                if (s < fat_secs) {
+                    ole2_append_u32 (out_buf, FATSECT);
+                } else if (s == dir_start) {
+                    ole2_append_u32 (out_buf, ENDOFCHAIN);
+                } else if (s >= cu_start && s < cu_start + cu_secs) {
+                    ole2_append_u32 (out_buf, (s + 1 < cu_start + cu_secs) ? s + 1 : ENDOFCHAIN);
+                } else if (s >= ppt_start && s < ppt_start + ppt_secs) {
+                    ole2_append_u32 (out_buf, (s + 1 < ppt_start + ppt_secs) ? s + 1 : ENDOFCHAIN);
+                } else if (s >= sum_start && s < sum_start + sum_secs) {
+                    ole2_append_u32 (out_buf, (s + 1 < sum_start + sum_secs) ? s + 1 : ENDOFCHAIN);
+                } else {
+                    ole2_append_u32 (out_buf, FREESECT);
+                }
+            }
+
+            // 3. Directory Sector (4 * 128 bytes = 512 bytes)
+            ole2_append_dir_entry (out_buf, "Root Entry", 5, 1, NOSTREAM, NOSTREAM, 1, ENDOFCHAIN, 0);
+            ole2_append_dir_entry (out_buf, "Current User", 2, 1, NOSTREAM, 2, NOSTREAM, cu_start, cu_stream.len);
+            ole2_append_dir_entry (out_buf, "PowerPoint Document", 2, 0, NOSTREAM, 3, NOSTREAM, ppt_start, ppt_stream.len);
+            ole2_append_dir_entry (out_buf, "\x05SummaryInformation", 2, 1, NOSTREAM, NOSTREAM, NOSTREAM, sum_start, sum_stream.len);
+
+            // 4. Stream Sectors (each padded to allocated sector count)
+            out_buf.append (cu_stream.data);
+            ole2_append_zeros (out_buf, cu_secs * SEC_SIZE - cu_stream.len);
+
+            out_buf.append (ppt_stream.data);
+            ole2_append_zeros (out_buf, ppt_secs * SEC_SIZE - ppt_stream.len);
+
+            out_buf.append (sum_stream.data);
+            ole2_append_zeros (out_buf, sum_secs * SEC_SIZE - sum_stream.len);
+
+            GLib.FileUtils.set_data (output_path, out_buf.data);
         }
     }
 }

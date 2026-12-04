@@ -267,6 +267,73 @@ price = "$x + y$"
         assert (!rendered_md.contains ("&amp;amp;"));
     }
 
+    private static bool bytes_contain_ascii (uint8[] haystack, string needle) {
+        uint8[] n = needle.data;
+        if (n.length == 0 || haystack.length < n.length) return false;
+        for (int i = 0; i <= haystack.length - n.length; i++) {
+            bool match = true;
+            for (int j = 0; j < n.length; j++) {
+                if (haystack[i + j] != n[j]) {
+                    match = false;
+                    break;
+                }
+            }
+            if (match) return true;
+        }
+        return false;
+    }
+
+    private static void test_native_pptx_and_ppt_export () {
+        string sample_md = """---
+title: "Zero-Dep Deck"
+author: "Test Author"
+---
+
+# Slide One
+
+- First bullet point
+- Second bullet point
+
+---
+
+## Slide Two
+
+- Third bullet point
+""";
+        try {
+            string tmp_dir = GLib.DirUtils.make_tmp ("imladris_ppt_test_XXXXXX");
+            string in_md = GLib.Path.build_filename (tmp_dir, "deck.md");
+            string out_pptx = GLib.Path.build_filename (tmp_dir, "deck.pptx");
+            string out_ppt = GLib.Path.build_filename (tmp_dir, "deck.ppt");
+            GLib.FileUtils.set_contents (in_md, sample_md);
+
+            Imladris.Services.ExportService.export_to_pptx (in_md, out_pptx, sample_md);
+            assert (GLib.FileUtils.test (out_pptx, GLib.FileTest.EXISTS));
+            uint8[] pptx_bytes;
+            GLib.FileUtils.get_data (out_pptx, out pptx_bytes);
+            assert (pptx_bytes.length > 100);
+            assert (pptx_bytes[0] == 'P' && pptx_bytes[1] == 'K');
+            assert (bytes_contain_ascii (pptx_bytes, "ppt/presentation.xml"));
+
+            Imladris.Services.ExportService.export_to_ppt (in_md, out_ppt, sample_md);
+            assert (GLib.FileUtils.test (out_ppt, GLib.FileTest.EXISTS));
+            uint8[] ppt_bytes;
+            GLib.FileUtils.get_data (out_ppt, out ppt_bytes);
+            assert (ppt_bytes.length >= 4096);
+            uint8[] ole2_magic = { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1 };
+            for (int i = 0; i < ole2_magic.length; i++) {
+                assert (ppt_bytes[i] == ole2_magic[i]);
+            }
+
+            GLib.FileUtils.remove (in_md);
+            GLib.FileUtils.remove (out_pptx);
+            GLib.FileUtils.remove (out_ppt);
+            GLib.DirUtils.remove (tmp_dir);
+        } catch (GLib.Error e) {
+            assert_not_reached ();
+        }
+    }
+
     public static int main (string[] args) {
         Test.init (ref args);
         Test.add_func ("/native_rendering/chunk_parser", test_chunk_parser_native);
@@ -279,6 +346,7 @@ price = "$x + y$"
         Test.add_func ("/native_rendering/latex_diagnostics", test_native_latex_diagnostics);
         Test.add_func ("/native_rendering/latex_templates_and_citations", test_latex_templates_and_citations);
         Test.add_func ("/native_rendering/rtf_codec_and_format", test_rtf_codec_and_format);
+        Test.add_func ("/native_rendering/pptx_and_ppt_export", test_native_pptx_and_ppt_export);
         return Test.run ();
     }
 }

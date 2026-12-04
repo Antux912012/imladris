@@ -236,6 +236,98 @@ imladris_export_write_oasis_zip (const char  *output_path,
     return ok;
 }
 
+gboolean
+imladris_export_write_zip_entries (const char  *output_path,
+                                   const char **entry_names,
+                                   const char **entry_contents,
+                                   int          entry_count,
+                                   GError     **error)
+{
+    if (output_path == NULL || entry_names == NULL || entry_contents == NULL || entry_count <= 0) {
+        g_set_error (error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
+                     "Invalid argument passed to ZIP entries writer");
+        return FALSE;
+    }
+
+    FILE *fp = fopen (output_path, "wb");
+    if (fp == NULL) {
+        g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED,
+                     "Could not open %s for writing", output_path);
+        return FALSE;
+    }
+
+    ZipEntryMeta *entries = g_new0 (ZipEntryMeta, (gsize) entry_count);
+    gboolean ok = TRUE;
+
+    for (int i = 0; i < entry_count && ok; i++) {
+        if (entry_names[i] == NULL || entry_contents[i] == NULL) {
+            ok = FALSE;
+            break;
+        }
+        ok = write_zip_entry (fp, entry_names[i], entry_contents[i], TRUE, &entries[i]);
+    }
+
+    long cd_offset = ftell (fp);
+    if (cd_offset < 0) {
+        ok = FALSE;
+    }
+
+    for (int i = 0; i < entry_count && ok; i++) {
+        gsize name_len = strlen (entries[i].name);
+        guint8 cd[46];
+        memset (cd, 0, sizeof (cd));
+        write_le32 (cd + 0, 0x02014B50U);
+        write_le16 (cd + 4, 20);
+        write_le16 (cd + 6, 20);
+        write_le16 (cd + 8, 0x0800);
+        write_le16 (cd + 10, entries[i].method);
+        write_le32 (cd + 16, entries[i].crc);
+        write_le32 (cd + 20, entries[i].comp_size);
+        write_le32 (cd + 24, entries[i].uncomp_size);
+        write_le16 (cd + 28, (guint16) name_len);
+        write_le32 (cd + 42, entries[i].local_offset);
+
+        if (fwrite (cd, 1, sizeof (cd), fp) != sizeof (cd) ||
+            fwrite (entries[i].name, 1, name_len, fp) != name_len) {
+            ok = FALSE;
+        }
+    }
+
+    long cd_end = ftell (fp);
+    if (ok && cd_end >= cd_offset &&
+        (guint64) cd_offset <= G_MAXUINT32 &&
+        (guint64) (cd_end - cd_offset) <= G_MAXUINT32) {
+        guint8 eocd[22];
+        memset (eocd, 0, sizeof (eocd));
+        write_le32 (eocd + 0, 0x06054B50U);
+        write_le16 (eocd + 8, (guint16) entry_count);
+        write_le16 (eocd + 10, (guint16) entry_count);
+        write_le32 (eocd + 12, (guint32) (cd_end - cd_offset));
+        write_le32 (eocd + 16, (guint32) cd_offset);
+        if (fwrite (eocd, 1, sizeof (eocd), fp) != sizeof (eocd)) {
+            ok = FALSE;
+        }
+    } else {
+        ok = FALSE;
+    }
+
+    for (int i = 0; i < entry_count; i++) {
+        g_free (entries[i].name);
+    }
+    g_free (entries);
+
+    if (fclose (fp) != 0) {
+        ok = FALSE;
+    }
+
+    if (!ok) {
+        g_unlink (output_path);
+        g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED,
+                     "Failed to write ZIP container to %s", output_path);
+    }
+    return ok;
+}
+
 /* =========================================================================
  * 2. Native Cairo + Pango Report PDF Renderer (A4 Vector Typography)
  * ========================================================================= */

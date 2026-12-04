@@ -271,6 +271,8 @@ namespace Imladris {
             export_submenu.append ("Render to PDF", "app.export_pdf");
             export_submenu.append ("OpenDocument Text (.odt)", "app.export_odt");
             export_submenu.append ("OpenDocument Presentation (.odp)", "app.export_odp");
+            export_submenu.append ("PowerPoint (.pptx)", "app.export_pptx");
+            export_submenu.append ("PowerPoint 97-2003 (.ppt)", "app.export_ppt");
             export_submenu.append ("Rich Text Format (.rtf)", "app.export_rtf");
             export_submenu.append ("Portable .mallorn Archive", "app.export_mallorn");
             export_submenu.append ("Export for RStudio", "app.export_rstudio");
@@ -2393,6 +2395,12 @@ namespace Imladris {
                 target_ext = "docx";
             } else if (low.contains ("odt")) {
                 target_ext = "odt";
+            } else if (low.contains ("pptx")) {
+                target_ext = "pptx";
+            } else if (low.contains ("ppt")) {
+                target_ext = "ppt";
+            } else if (low.contains ("odp")) {
+                target_ext = "odp";
             } else if (low.contains ("rtf")) {
                 target_ext = "rtf";
             }
@@ -2501,7 +2509,7 @@ namespace Imladris {
             string fallback_ext = (format == Core.ScientificOutputFormat.HTML_MANUSCRIPT ||
                                    format == Core.ScientificOutputFormat.REVEALJS_SLIDES)
                 ? "html"
-                : "pdf";
+                : (format == Core.ScientificOutputFormat.DOCX_DOCUMENT ? "docx" : "pdf");
             yield render_via_export_service_async (doc, s_path, clean_source, fallback_ext);
         }
 
@@ -3705,6 +3713,13 @@ namespace Imladris {
             dialog.add_link ("Flatpak Package (FlatPark)", "https://flatpark.org/apps/io.github.Antux912012.Imladris/");
             dialog.add_link ("Author GitHub Profile (@Antux912012)", "https://github.com/Antux912012");
             dialog.add_link ("Imladris Repository on GitHub", "https://github.com/Antux912012/imladris");
+            dialog.add_link ("Belfalas Presentation Studio (Middle-Earth Suite)", "https://github.com/Antux912012/Belfalas");
+            dialog.add_link ("Imladris on Web (Middle-Earth Suite)", "https://github.com/Antux912012/imladris-on-web");
+
+            dialog.add_credit_section ("Middle-Earth Suite (Sister Projects)", {
+                "Belfalas — Dedicated GTK4 Visual, Markdown & Beamer Presentation Studio",
+                "Imladris on Web — Collaborative Browser Workbench"
+            });
 
             dialog.add_credit_section ("AI Pair Programming", {
                 "Google Gemini (AI pair programming and source/documentation auditing)",

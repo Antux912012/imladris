@@ -55,7 +55,7 @@ namespace Imladris.UI {
             // 1. LaTeX Beamer (.tex)
             var latex_group = new Adw.PreferencesGroup () {
                 title = "LaTeX Beamer Presentations (.tex)",
-                description = "Compile directly to vector PDF slides with pdflatex, xelatex, or lualatex."
+                description = "Compile directly to vector PDF slides with pdflatex, xelatex, or lualatex, or use the built-in native PDF fallback when TeX engines are absent."
             };
             var latex_list = create_boxed_list ();
             add_template_row (
@@ -580,17 +580,75 @@ export function buildRevealHtml(deckTitle: string, items: SlideSpec[]): string {
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(deckTitle)}</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reveal.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/theme/white.css" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #0f172a; color: #1e293b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .deck-viewport {
+      position: relative; width: min(96vw, calc(96vh * 16 / 9)); aspect-ratio: 16 / 9;
+      background: #ffffff; border-radius: 10px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .slides { position: relative; flex: 1; width: 100%; height: 100%; }
+    .slides > section {
+      display: none; position: absolute; inset: 0; padding: 6% 8%;
+      flex-direction: column; justify-content: center;
+    }
+    .slides > section.active { display: flex; }
+    h2 { font-size: clamp(1.6rem, 3.2vw, 2.8rem); margin: 0 0 0.5em; color: #0f172a; line-height: 1.2; }
+    h3 { font-size: clamp(1.1rem, 1.8vw, 1.5rem); margin: -0.3em 0 1em; color: #475569; font-weight: 500; }
+    p, li { font-size: clamp(1rem, 1.6vw, 1.35rem); line-height: 1.55; color: #334155; }
+    ul { margin: 0.4em 0; padding-left: 1.4em; }
+    li { margin-bottom: 0.45em; }
+    pre {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+      padding: 1em 1.2em; overflow-x: auto; margin: 0.8em 0;
+    }
+    code { font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: clamp(0.85rem, 1.25vw, 1.05rem); color: #0f172a; }
+    .deck-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #e2e8f0; }
+    .deck-progress-bar { height: 100%; width: 0%; background: #2563eb; transition: width 0.2s ease; }
+    .deck-counter {
+      position: absolute; right: 18px; bottom: 14px; font-size: 0.85rem;
+      color: #64748b; font-variant-numeric: tabular-nums; user-select: none;
+    }
+  </style>
 </head>
 <body>
-  <div class="reveal"><div class="slides">
+  <div class="deck-viewport">
+    <div class="slides">
 ${sections}
-  </div></div>
-  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reveal.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/math/math.js"></script>
-  <script>Reveal.initialize({ hash: true, plugins: [ RevealMath.KaTeX ] });</script>
+    </div>
+    <div class="deck-counter" id="deck-counter">1 / 1</div>
+    <div class="deck-progress"><div class="deck-progress-bar" id="deck-progress-bar"></div></div>
+  </div>
+  <script>
+    (function () {
+      var slides = Array.prototype.slice.call(document.querySelectorAll(".slides > section"));
+      var counter = document.getElementById("deck-counter");
+      var bar = document.getElementById("deck-progress-bar");
+      var idx = 0;
+      function show(next) {
+        if (!slides.length) return;
+        idx = Math.max(0, Math.min(slides.length - 1, next));
+        slides.forEach(function (s, i) { s.classList.toggle("active", i === idx); });
+        if (counter) counter.textContent = (idx + 1) + " / " + slides.length;
+        if (bar) bar.style.width = (((idx + 1) / slides.length) * 100) + "%";
+      }
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "ArrowRight" || ev.key === " ") { ev.preventDefault(); show(idx + 1); }
+        else if (ev.key === "ArrowLeft") { ev.preventDefault(); show(idx - 1); }
+        else if (ev.key === "Home") { ev.preventDefault(); show(0); }
+        else if (ev.key === "End") { ev.preventDefault(); show(slides.length - 1); }
+      });
+      show(0);
+    })();
+  </script>
 </body>
 </html>`;
 }

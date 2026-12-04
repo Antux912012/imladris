@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 project('imladris', 'vala', 'c',
-  version: '0.46.2',
+  version: '0.46.3',
   default_options: ['warning_level=1']
 )
 
@@ -519,6 +519,8 @@ native_rendering_test_exe = executable('test_native_rendering',
     'src/core/LatexTemplates.vala',
     'src/core/RtfCodec.vala',
     'src/adapters/DocumentAdapter.vala',
+    'src/services/ExportService.vala',
+    'src/core/export_native.c',
   ),
   dependencies: deps,
   include_directories: core_inc,
