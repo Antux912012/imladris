@@ -816,6 +816,7 @@
             <a class="btn primary" href="#install">Install Imladris</a>
             <a class="btn" href="https://antux912012.github.io/imladris-on-web/">Open Web Studio</a>
             <a class="btn" href="https://flatpark.org/apps/io.github.Antux912012.Imladris/">FlatPark</a>
+            <a class="btn" href="https://snapcraft.io/imladris">Snapcraft</a>
             <a class="btn" href="https://github.com/Antux912012/imladris">Source on GitHub</a>
           </div>
 
@@ -1158,12 +1159,13 @@ As shown in @fig-km-cohort and @smith2024, median survival improved under treatm
       <div class="wrap">
         <div class="sec-head">
           <h2>Install Imladris</h2>
-          <p>Available via FlatPark, native <code>.deb</code> and <code>.rpm</code> packages, AUR, and NixOS Flakes.</p>
+          <p>Available via FlatPark, Snapcraft, native <code>.deb</code> and <code>.rpm</code> packages, AUR, and NixOS Flakes.</p>
         </div>
 
         <div class="install-shell">
           <div class="install-tabs" role="tablist" aria-label="Linux package installation methods">
             <button type="button" role="tab" aria-selected="true" class="install-tab active" data-pkg="flatpak">Flatpak (FlatPark)</button>
+            <button type="button" role="tab" aria-selected="false" class="install-tab" data-pkg="snap">Snap (Snapcraft)</button>
             <button type="button" role="tab" aria-selected="false" class="install-tab" data-pkg="debian">Debian / Ubuntu</button>
             <button type="button" role="tab" aria-selected="false" class="install-tab" data-pkg="fedora">Fedora / RHEL</button>
             <button type="button" role="tab" aria-selected="false" class="install-tab" data-pkg="arch">Arch Linux</button>
@@ -1271,11 +1273,13 @@ flatpak install flatpark io.github.Antux912012.Imladris</code><button id="copy-b
     <div class="wrap footer-inner">
       <span>Imladris &middot; Apache-2.0 Open-Core &middot; Antonio De Gaetano</span>
       <nav class="footer-links" aria-label="Footer">
+        <a href="https://antux912012.github.io/Belfalas/">Belfalas</a>
         <a href="https://github.com/Antux912012/imladris-on-web">Imladris on Web</a>
         <a href="https://github.com/Antux912012/imladris/releases/tag/v0.46.3">Releases (v0.46.3)</a>
         <a href="https://github.com/Antux912012/imladris/wiki">Wiki</a>
         <a href="https://github.com/Antux912012/imladris/blob/main/docs/paper/imladris-scientific-paper.qmd">Paper</a>
         <a href="https://flatpark.org/apps/io.github.Antux912012.Imladris/">FlatPark</a>
+        <a href="https://snapcraft.io/imladris">Snapcraft</a>
         <a href="https://github.com/Antux912012/imladris">GitHub</a>
         <a href="https://github.com/Antux912012/imladris/blob/main/LICENSE">License</a>
         <a href="https://github.com/Antux912012/imladris/blob/main/NOTICE">Notice</a>
@@ -1376,6 +1380,10 @@ flatpak install flatpark io.github.Antux912012.Imladris</code><button id="copy-b
         flatpak: {
           cmd: "flatpak remote-add --if-not-exists flatpark https://dl.flatpark.org/flatpark.flatpakrepo\nflatpak install flatpark io.github.Antux912012.Imladris",
           note: "Installs the v0.46.3 release from FlatPark with v0.43.2+ strict in-sandbox toolchain isolation (micromamba, uv, quarto, pandoc in /app/toolchain/bin)."
+        },
+        snap: {
+          cmd: "sudo snap install imladris",
+          note: "Installs Imladris from the Snap Store (https://snapcraft.io/imladris) with core26 strict confinement."
         },
         debian: {
           cmd: "wget https://github.com/Antux912012/imladris/releases/download/v0.46.3/imladris_0.46.3_amd64.deb\nsudo apt install ./imladris_0.46.3_amd64.deb",

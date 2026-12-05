@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.19">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Antonio De Gaetano">
+<meta name="dcterms.date" content="2026-11-19">
+
+<title>Imladris: A Native GTK4 Scientific Authoring Studio Bridging RStudio Workflows, Quarto Publishing, Jupyter Notebooks, and Bioinformatics</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="imladris-scientific-paper_files/libs/clipboard/clipboard.min.js"></script>
+<script src="imladris-scientific-paper_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="imladris-scientific-paper_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="imladris-scientific-paper_files/libs/quarto-html/popper.min.js"></script>
+<script src="imladris-scientific-paper_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="imladris-scientific-paper_files/libs/quarto-html/anchor.min.js"></script>
+<link href="imladris-scientific-paper_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="imladris-scientific-paper_files/libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="imladris-scientific-paper_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="imladris-scientific-paper_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="imladris-scientific-paper_files/libs/bootstrap/bootstrap-8194c47cb5d8d40bd4df457efc66f9e2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+<div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+  <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#abstract" id="toc-abstract" class="nav-link active" data-scroll-target="#abstract"><span class="header-section-number">1</span> Abstract</a></li>
+  <li><a href="#sec-intro" id="toc-sec-intro" class="nav-link" data-scroll-target="#sec-intro"><span class="header-section-number">2</span> 1. Introduction and Motivation</a></li>
+  <li><a href="#sec-architecture" id="toc-sec-architecture" class="nav-link" data-scroll-target="#sec-architecture"><span class="header-section-number">3</span> 2. System Architecture and Native UI</a>
+  <ul class="collapse">
+  <li><a href="#capability-driven-document-lifecycle-formatprofile" id="toc-capability-driven-document-lifecycle-formatprofile" class="nav-link" data-scroll-target="#capability-driven-document-lifecycle-formatprofile"><span class="header-section-number">3.1</span> 2.1 Capability-Driven Document Lifecycle (<code>FormatProfile</code>)</a></li>
+  <li><a href="#dual-workbench-architecture-4-quadrant-rstudio-dock-vs.-apostrophe-focus-mode" id="toc-dual-workbench-architecture-4-quadrant-rstudio-dock-vs.-apostrophe-focus-mode" class="nav-link" data-scroll-target="#dual-workbench-architecture-4-quadrant-rstudio-dock-vs.-apostrophe-focus-mode"><span class="header-section-number">3.2</span> 2.2 Dual Workbench Architecture: 4-Quadrant RStudio Dock vs.&nbsp;Apostrophe Focus Mode</a></li>
+  <li><a href="#native-rich-text-citation-resolution-and-multi-format-export" id="toc-native-rich-text-citation-resolution-and-multi-format-export" class="nav-link" data-scroll-target="#native-rich-text-citation-resolution-and-multi-format-export"><span class="header-section-number">3.3</span> 2.3 Native Rich Text, Citation Resolution, and Multi-Format Export</a></li>
+  </ul></li>
+  <li><a href="#sec-rstudio-comparison" id="toc-sec-rstudio-comparison" class="nav-link" data-scroll-target="#sec-rstudio-comparison"><span class="header-section-number">4</span> 3. RStudio and Quarto Workflow Comparison</a></li>
+  <li><a href="#sec-notebooks-execution" id="toc-sec-notebooks-execution" class="nav-link" data-scroll-target="#sec-notebooks-execution"><span class="header-section-number">5</span> 4. Polyglot Notebooks, Execution Engine &amp; Comparison with JupyterLab/VS Code</a>
+  <ul class="collapse">
+  <li><a href="#lossless-jupyter-.ipynb-round-trip-serialization" id="toc-lossless-jupyter-.ipynb-round-trip-serialization" class="nav-link" data-scroll-target="#lossless-jupyter-.ipynb-round-trip-serialization"><span class="header-section-number">5.1</span> 4.1 Lossless Jupyter <code>.ipynb</code> Round-Trip Serialization</a></li>
+  <li><a href="#persistent-r-and-python-repl-sessions-inline-chunk-capture" id="toc-persistent-r-and-python-repl-sessions-inline-chunk-capture" class="nav-link" data-scroll-target="#persistent-r-and-python-repl-sessions-inline-chunk-capture"><span class="header-section-number">5.2</span> 4.2 Persistent R and Python REPL Sessions &amp; Inline Chunk Capture</a></li>
+  <li><a href="#deterministic-intellisense-command-palette-local-first-ai-mcp" id="toc-deterministic-intellisense-command-palette-local-first-ai-mcp" class="nav-link" data-scroll-target="#deterministic-intellisense-command-palette-local-first-ai-mcp"><span class="header-section-number">5.3</span> 4.3 Deterministic IntelliSense, Command Palette, Local-First AI &amp; MCP</a></li>
+  <li><a href="#architectural-comparison-with-jupyterlab-and-vs-code" id="toc-architectural-comparison-with-jupyterlab-and-vs-code" class="nav-link" data-scroll-target="#architectural-comparison-with-jupyterlab-and-vs-code"><span class="header-section-number">5.4</span> 4.4 Architectural Comparison with JupyterLab and VS Code</a></li>
+  </ul></li>
+  <li><a href="#sec-case-study" id="toc-sec-case-study" class="nav-link" data-scroll-target="#sec-case-study"><span class="header-section-number">6</span> 5. Bioinformatics &amp; Clinical Biostatistics Case Study</a>
+  <ul class="collapse">
+  <li><a href="#cloud-genomics-ingestion-and-tabular-inspection-arekyer-datagridviewer" id="toc-cloud-genomics-ingestion-and-tabular-inspection-arekyer-datagridviewer" class="nav-link" data-scroll-target="#cloud-genomics-ingestion-and-tabular-inspection-arekyer-datagridviewer"><span class="header-section-number">6.1</span> 5.1 Cloud Genomics Ingestion and Tabular Inspection (Arekyer &amp; DataGridViewer)</a></li>
+  <li><a href="#gene-protein-and-structural-biology-annotation-yavanna-taniquetil" id="toc-gene-protein-and-structural-biology-annotation-yavanna-taniquetil" class="nav-link" data-scroll-target="#gene-protein-and-structural-biology-annotation-yavanna-taniquetil"><span class="header-section-number">6.2</span> 5.2 Gene, Protein, and Structural Biology Annotation (Yavanna &amp; Taniquetil)</a></li>
+  <li><a href="#clinical-biostatistics-and-ich-e9-power-justification-elbereth" id="toc-clinical-biostatistics-and-ich-e9-power-justification-elbereth" class="nav-link" data-scroll-target="#clinical-biostatistics-and-ich-e9-power-justification-elbereth"><span class="header-section-number">6.3</span> 5.3 Clinical Biostatistics and ICH E9 Power Justification (Elbereth)</a></li>
+  <li><a href="#reproducible-packaging-and-provenance-attestation-mallorn-provenanceattestationservice" id="toc-reproducible-packaging-and-provenance-attestation-mallorn-provenanceattestationservice" class="nav-link" data-scroll-target="#reproducible-packaging-and-provenance-attestation-mallorn-provenanceattestationservice"><span class="header-section-number">6.4</span> 5.4 Reproducible Packaging and Provenance Attestation (Mallorn &amp; ProvenanceAttestationService)</a></li>
+  </ul></li>
+  <li><a href="#sec-security-packaging" id="toc-sec-security-packaging" class="nav-link" data-scroll-target="#sec-security-packaging"><span class="header-section-number">7</span> 6. Security, Privacy &amp; Reproducible Packaging</a>
+  <ul class="collapse">
+  <li><a href="#capability-based-plugin-isolation-crash-recovery-hardening" id="toc-capability-based-plugin-isolation-crash-recovery-hardening" class="nav-link" data-scroll-target="#capability-based-plugin-isolation-crash-recovery-hardening"><span class="header-section-number">7.1</span> 6.1 Capability-Based Plugin Isolation &amp; Crash Recovery Hardening</a></li>
+  <li><a href="#process-archive-credential-and-mcp-hardening" id="toc-process-archive-credential-and-mcp-hardening" class="nav-link" data-scroll-target="#process-archive-credential-and-mcp-hardening"><span class="header-section-number">7.2</span> 6.2 Process, Archive, Credential, and MCP Hardening</a></li>
+  <li><a href="#reproducible-multi-format-linux-packaging" id="toc-reproducible-multi-format-linux-packaging" class="nav-link" data-scroll-target="#reproducible-multi-format-linux-packaging"><span class="header-section-number">7.3</span> 6.3 Reproducible Multi-Format Linux Packaging</a></li>
+  </ul></li>
+  <li><a href="#sec-discussion" id="toc-sec-discussion" class="nav-link" data-scroll-target="#sec-discussion"><span class="header-section-number">8</span> 7. Verification, Limitations, and Availability</a>
+  <ul class="collapse">
+  <li><a href="#automated-verification" id="toc-automated-verification" class="nav-link" data-scroll-target="#automated-verification"><span class="header-section-number">8.1</span> 7.1 Automated Verification</a></li>
+  <li><a href="#limitations" id="toc-limitations" class="nav-link" data-scroll-target="#limitations"><span class="header-section-number">8.2</span> 7.2 Limitations</a></li>
+  <li><a href="#software-availability" id="toc-software-availability" class="nav-link" data-scroll-target="#software-availability"><span class="header-section-number">8.3</span> 7.3 Software Availability</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references"><span class="header-section-number">8.4</span> References</a></li>
+  </ul></li>
+  </ul>
+<div class="quarto-alternate-formats"><h2>Other Formats</h2><ul><li><a href="imladris-scientific-paper.pdf"><i class="bi bi-file-pdf"></i>PDF</a></li></ul></div></nav>
+</div>
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Imladris: A Native GTK4 Scientific Authoring Studio Bridging RStudio Workflows, Quarto Publishing, Jupyter Notebooks, and Bioinformatics</h1>
+<p class="subtitle lead">Software Architecture, Reproducible Packaging, and Domain Case Studies (v0.33.1)</p>
+</div>
+
+
+<div class="quarto-title-meta-author">
+  <div class="quarto-title-meta-heading">Author</div>
+  <div class="quarto-title-meta-heading">Affiliation</div>
+  
+    <div class="quarto-title-meta-contents">
+    <p class="author">Antonio De Gaetano <a href="mailto:antux912012@users.noreply.github.com" class="quarto-title-author-email"><i class="bi bi-envelope"></i></a> </p>
+  </div>
+  <div class="quarto-title-meta-contents">
+        <p class="affiliation">
+            Imladris Project
+          </p>
+      </div>
+  </div>
+
+<div class="quarto-title-meta">
+
+      
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">November 19, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="abstract" class="level2" data-number="1">
+<h2 data-number="1" class="anchored" data-anchor-id="abstract"><span class="header-section-number">1</span> Abstract</h2>
+<p>Reproducible scientific authoring increasingly spans heterogeneous formats—Quarto (<code>.qmd</code>), R Markdown (<code>.Rmd</code>), Jupyter notebooks (<code>.ipynb</code>), LaTeX (<code>.tex</code>), and rich-text manuscripts (<code>.rtf</code>)—yet researchers are routinely forced to choose between heavyweight Electron/Qt integrated development environments (IDEs) and lightweight, single-pane Markdown editors that lack computational execution, environment inspection, and bibliography tooling. We present <strong>Imladris</strong> (<code>v0.33.1</code>), a native Linux scientific authoring studio implemented in Vala and C on GTK4, Libadwaita, GtkSourceView 5, and WebKitGTK 6.0. Imladris unifies two complementary paradigms within a single process: a persistent 4-quadrant, 16-panel RStudio-style analytical dock (<code>RStudioDockGrid</code>) and an Apostrophe-inspired distraction-free writing mode, transitioning seamlessly between them by reparenting live GTK4 widgets without discarding editor undo history or WebKit preview state. A centralized capability descriptor (<code>FormatProfile</code>) dynamically adapts the Libadwaita ribbon, header actions, comment syntax, citation completion, and export targets across 17 document and project formats. Beyond delegating computational rendering to Quarto CLI (with automated TinyTeX self-healing) and Pandoc, Imladris embeds a zero-dependency C/Cairo/Pango PDF renderer, an OASIS OpenDocument (<code>ODT</code>/<code>ODP</code>) PKZIP+zlib packager (<code>export_native.c</code>), an Apple TextEdit-style WYSIWYG <code>.rtf</code> editor (<code>RtfCodec</code> and <code>RtfEditorView</code>), lossless <code>nbformat</code> 4.5 Jupyter round-tripping, persistent R/Python REPLs, domain-specific bioinformatics and clinical biostatistics bridges (Yavanna, Taniquetil, Elbereth, Arekyer), and SHA-256 provenance attestation.</p>
+</section>
+<section id="sec-intro" class="level2" data-number="2">
+<h2 data-number="2" class="anchored" data-anchor-id="sec-intro"><span class="header-section-number">2</span> 1. Introduction and Motivation</h2>
+<p>Modern computational research requires fluid transitions between exploratory data analysis, literate programming, and formal manuscript preparation. In the R and Python ecosystems, <strong>RStudio</strong> established the canonical four-quadrant analytical workspace—co-locating source code, an interactive console, an environment/object inspector, and rendered outputs (plots, files, help, and HTML previews)—while <strong>Quarto</strong> generalized literate authoring across R, Python, Julia, and Observable JS with multi-target publishing to HTML, PDF, RevealJS, Beamer, and Typst <span class="citation" data-cites="allaire2024quarto">[@allaire2024quarto]</span>. Conversely, <strong>Positron</strong> and <strong>Visual Studio Code</strong> (via Quarto and R extensions) deliver polyglot extensibility on top of Electron, whereas native GNOME/GTK prose editors such as <strong>Apostrophe</strong> prioritize distraction-free, typographically focused Markdown composition.</p>
+<p>Each existing tool imposes structural trade-offs for Linux-based scientific authors:</p>
+<ol type="1">
+<li><strong>Toolkit and Resource Overhead</strong>: Browser-derived IDEs (RStudio Desktop, Positron, VS Code, JupyterLab) rely on Chromium/Electron or browser-hosted DOMs, resulting in substantial memory footprints and non-native desktop integration on Wayland/GNOME systems.</li>
+<li><strong>Mode Fragmentation</strong>: Distraction-free prose editors lack inline chunk execution, R/Python environment browsers, plot galleries, and Shiny app viewers; conversely, full IDEs expose dense chrome that impedes long-form manuscript drafting.</li>
+<li><strong>Format and Dependency Silos</strong>: Researchers collaborating across computational and non-computational teams frequently exchange <code>.qmd</code>, <code>.Rmd</code>, <code>.ipynb</code>, <code>.tex</code>, <code>.md</code>, and <code>.rtf</code> files. Lightweight editors rarely support native <code>.rtf</code> WYSIWYG editing or zero-dependency <code>.odt</code>/<code>.odp</code> export when external Pandoc/LaTeX toolchains are absent or incomplete.</li>
+</ol>
+<p>Imladris (<code>v0.33.1</code>, <code>GPL-3.0-or-later</code>) addresses these gaps by combining a compiled GTK4/Libadwaita/Vala/C architecture with RStudio-grade analytical ergonomics, Jupyter <code>nbformat</code> 4.5 parity, bioinformatics bridges, and Apostrophe-style focus mode in a single native application.</p>
+</section>
+<section id="sec-architecture" class="level2" data-number="3">
+<h2 data-number="3" class="anchored" data-anchor-id="sec-architecture"><span class="header-section-number">3</span> 2. System Architecture and Native UI</h2>
+<p>Imladris is built as a native Meson project (<code>meson.build</code>) in Vala and C, linking directly against <code>gtk4 (&gt;= 4.14)</code>, <code>libadwaita-1 (&gt;= 1.5)</code>, <code>gtksourceview-5 (&gt;= 5.10)</code>, <code>webkitgtk-6.0</code>, <code>javascriptcoregtk-6.0</code>, <code>libsoup-3.0</code>, <code>json-glib-1.0</code>, <code>libsecret-1 (&gt;= 0.20)</code>, <code>gee-0.8</code>, <code>cairo</code>, <code>pangocairo</code>, and <code>zlib</code>.</p>
+<section id="capability-driven-document-lifecycle-formatprofile" class="level3" data-number="3.1">
+<h3 data-number="3.1" class="anchored" data-anchor-id="capability-driven-document-lifecycle-formatprofile"><span class="header-section-number">3.1</span> 2.1 Capability-Driven Document Lifecycle (<code>FormatProfile</code>)</h3>
+<p>Rather than scattering file-extension conditionals across UI and execution modules, <code>src/core/FormatProfile.vala</code> defines <code>FormatProfile</code>, a central capability descriptor instantiated via <code>FormatProfile.for_format(DocumentFormat)</code> and <code>FormatProfile.for_filename(string)</code> across 17 <code>DocumentFormat</code> variants (<code>QMD</code>, <code>RMD</code>, <code>IPYNB</code>, <code>MD</code>, <code>TEX</code>, <code>TS</code>, <code>HTML</code>, <code>RSCRIPT</code>, <code>PYSCRIPT</code>, <code>CSS</code>, <code>BIB</code>, <code>BIBLIOGRAPHY</code>, <code>CSV</code>, <code>TSV</code>, <code>RTF</code>, <code>TXT</code>, <code>RPROJ</code>). Each profile declares:</p>
+<ul>
+<li><strong>UI and Ribbon Modes</strong>: <code>RibbonHomeMode</code> (<code>MARKDOWN_PROSE</code>, <code>LATEX_PROSE</code>, <code>HTML_TAGS</code>, <code>CODE_EDITING</code>), <code>RibbonRunMode</code> (<code>HIDDEN</code>, <code>NOTEBOOK_CHUNKS</code>, <code>LATEX_COMPILE</code>, <code>TYPESCRIPT_RUNNER</code>, <code>SCRIPT_RUNNER</code>), and <code>HeaderActionKind</code> (<code>QUARTO_RENDER</code>, <code>RMD_KNIT</code>, <code>IPYNB_EXPORT</code>, <code>MD_EXPORT</code>, <code>LATEX_BUILD</code>, <code>TS_RUN_CHECK</code>, <code>HTML_PREVIEW</code>, <code>SCRIPT_RUN</code>).</li>
+<li><strong>Authoring Semantics</strong>: <code>default_kernel</code> (<code>"r"</code>, <code>"python"</code>, <code>"latex"</code>, <code>"typescript"</code>, <code>"none"</code>), line/block comment delimiters, <code>CitationStyle</code> (<code>NONE</code>, <code>PANDOC_AT</code>, <code>LATEX_CITE</code>), and <code>default_rstudio_layout</code> (enabled by default for <code>QMD</code>, <code>RMD</code>, <code>IPYNB</code>, <code>TS</code>, <code>RSCRIPT</code>, and <code>PYSCRIPT</code>; disabled for prose-first <code>MD</code>, <code>TEX</code>, <code>HTML</code>, and <code>RTF</code>).</li>
+<li><strong>Export Routing</strong>: Per-format <code>export_targets</code> arrays (e.g., <code>HTML</code>, <code>PDF</code>, <code>RevealJS</code>, <code>Beamer PDF</code>, <code>Typst/PDF</code> for <code>.qmd</code>; <code>HTML</code>, <code>PDF</code>, <code>Word</code>, <code>ODT</code> for <code>.rmd</code>; <code>pdf</code>, <code>html</code>, <code>odt</code>, <code>md</code> for <code>.rtf</code>).</li>
+</ul>
+<p><code>Window.vala</code> (<code>Imladris.Window : Adw.ApplicationWindow</code>) consumes the active tab’s <code>FormatProfile</code> to dynamically configure the Libadwaita header action button, context-aware ribbon tabs (<code>Home</code>, <code>Run</code>, <code>Publish</code>, <code>Packages</code>), and status bar badges.</p>
+</section>
+<section id="dual-workbench-architecture-4-quadrant-rstudio-dock-vs.-apostrophe-focus-mode" class="level3" data-number="3.2">
+<h3 data-number="3.2" class="anchored" data-anchor-id="dual-workbench-architecture-4-quadrant-rstudio-dock-vs.-apostrophe-focus-mode"><span class="header-section-number">3.2</span> 2.2 Dual Workbench Architecture: 4-Quadrant RStudio Dock vs.&nbsp;Apostrophe Focus Mode</h3>
+<p>Each open document tab is encapsulated in <code>DocumentPage</code> (<code>src/DocumentPage.vala</code>), which owns a <code>PersistentPanelRegistry</code> (<code>src/ui/PersistentPanelRegistry.vala</code>) and an <code>RStudioDockGrid</code> (<code>src/ui/RStudioDockGrid.vala</code>). The dock subsystem (<code>src/core/layout/DockTypes.vala</code>) models:</p>
+<ul>
+<li><strong>4 Quadrants (<code>QuadrantId</code>)</strong>: <code>Q1_TOP_LEFT</code> (Source Editor), <code>Q2_BOTTOM_LEFT</code> (Console/Terminal/Elrond AI), <code>Q3_TOP_RIGHT</code> (Environment/History/Outline/Citations), and <code>Q4_BOTTOM_RIGHT</code> (Preview/Plots/Files/Packages/Help/Shiny/Arekyer Bridge).</li>
+<li><strong>3 Layout Topologies (<code>LayoutTopology</code>)</strong>: <code>QUAD_4</code> (2×2 grid), <code>LEFT_TALL_3</code> (full-height left editor), and <code>RIGHT_TALL_3</code> (full-height right pane), with <code>QuadrantSizeState</code> (<code>NORMAL</code>, <code>MINIMIZED</code>, <code>MAXIMIZED</code>).</li>
+<li><strong>16 Persistent Panels (<code>PanelId</code>)</strong>: <code>SOURCE_EDITOR</code>, <code>DATA_VIEWER</code>, <code>LIVE_PREVIEW</code>, <code>CONSOLE</code>, <code>TERMINAL</code>, <code>ELROND_AI</code>, <code>ENVIRONMENT</code>, <code>HISTORY</code>, <code>OUTLINE</code>, <code>CITATIONS</code>, <code>PLOTS</code>, <code>FILES</code>, <code>PACKAGES</code>, <code>HELP</code>, <code>SHINY_VIEWER</code>, and <code>GALAXY</code>.</li>
+</ul>
+<p><code>RStudioDockGrid</code> arranges four <code>DockQuadrant</code> containers inside nested <code>Gtk.Paned</code> widgets (<code>main_hpaned</code>, <code>left_vpaned</code>, <code>right_vpaned</code>) overlaid with a 14×14 px <code>center_crosshair</code> handle enabling simultaneous 2D quadrant resizing, drag-and-drop tab reordering across quadrant headers, and detached pop-out windows via <code>WorkspaceDockManager</code>.</p>
+<p>Crucially, <code>DocumentPage.set_workbench_mode(Services.LayoutMode)</code> switches between <code>LayoutMode.APOSTROPHE</code> (a distraction-free writer with 72 px horizontal margins and optional split preview) and <code>LayoutMode.RSTUDIO</code> (the 4-quadrant dock with 28 px margins and chunk toolbars) by reparenting the persistent widget instances via <code>panel_registry.mount_panel(...)</code>. Because GTK4 unrealizes a <code>WebKit.WebView</code> when reparented across container hierarchies, <code>DocumentPage</code> connects to <code>web_view.unrealize</code>, <code>web_view.map</code>, and <code>console_revealer.notify["child-revealed"]</code> to defer and flush preview reloads once re-mapped with a non-zero allocation, preserving the <code>GtkSource.Buffer</code> undo/redo stack and cursor position across mode transitions.</p>
+</section>
+<section id="native-rich-text-citation-resolution-and-multi-format-export" class="level3" data-number="3.3">
+<h3 data-number="3.3" class="anchored" data-anchor-id="native-rich-text-citation-resolution-and-multi-format-export"><span class="header-section-number">3.3</span> 2.3 Native Rich Text, Citation Resolution, and Multi-Format Export</h3>
+<ul>
+<li><strong>Apple TextEdit-Style WYSIWYG <code>.rtf</code> (<code>src/core/RtfCodec.vala</code>, <code>src/ui/RtfEditorView.vala</code>)</strong>: When opening <code>.rtf</code> files, <code>DocumentPage</code> mounts <code>RtfEditorView</code>, a <code>Gtk.TextView</code>-backed rich-text editor with a formatting toolbar (font family, point size, bold/italic/underline/strikethrough, foreground/highlight colors, alignment, bullet lists, and pending typing attributes). <code>RtfCodec</code> implements an RTF 1.x parser, serializer, and HTML converter with Windows-1252 byte decoding and 12 pt (24 half-point) defaults.</li>
+<li><strong>Zotero and Identifier-Based Citations (<code>src/services/ZoteroService.vala</code>, <code>src/services/DoiBibService.vala</code>)</strong>: <code>ZoteroService</code> queries local Zotero (<code>127.0.0.1:23119</code>) via <code>/connector/ping</code> and Better BibTeX JSON-RPC (<code>/better-bibtex/json-rpc</code>), falling back to local <code>.bib</code> parsing. <code>DoiBibService</code> resolves DOIs (via Crossref), arXiv identifiers (both post-2007 numeric and pre-2007 category/number IDs via Atom XML), and PubMed PMIDs, appending deduplicated BibTeX entries to <code>bibliography/references.bib</code> (or <code>references.bib</code>).</li>
+<li><strong>Quarto Orchestration and Native C Export (<code>src/core/QuartoExportEngine.vala</code>, <code>src/services/ExportService.vala</code>, <code>src/core/export_native.c</code>)</strong>: <code>QuartoExportEngine</code> asynchronously invokes <code>quarto render</code> for <code>HTML_MANUSCRIPT</code>, <code>PDF_MANUSCRIPT</code>, <code>REVEALJS_SLIDES</code>, <code>BEAMER_PDF_SLIDES</code>, and <code>TYPST_POSTER_PDF</code>, and detects missing LaTeX/Beamer packages to trigger automated TinyTeX provisioning (<code>heal_tinytex_runtime</code>) before retrying. For standalone or fallback exports (<code>ExportService</code>), <code>src/core/export_native.c</code> provides a zero-dependency OASIS OpenDocument PKZIP+zlib packager (<code>imladris_export_write_oasis_zip</code> for <code>.odt</code>/<code>.odp</code>) and a native Cairo + Pango PDF renderer (<code>imladris_export_render_pdf</code>) with UTF-8-validated inline Markdown-to-Pango markup.</li>
+</ul>
+</section>
+</section>
+<section id="sec-rstudio-comparison" class="level2" data-number="4">
+<h2 data-number="4" class="anchored" data-anchor-id="sec-rstudio-comparison"><span class="header-section-number">4</span> 3. RStudio and Quarto Workflow Comparison</h2>
+<p>To situate Imladris (<code>v0.33.1</code>) within the scientific authoring landscape, Table 1 compares its architecture and workflows against <strong>RStudio Desktop</strong>, <strong>Positron / VS Code (Quarto extension)</strong>, and <strong>Apostrophe</strong>.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Capability / Workflow Dimension</th>
+<th style="text-align: left;">Imladris (<code>v0.33.1</code>)</th>
+<th style="text-align: left;">RStudio Desktop</th>
+<th style="text-align: left;">Positron / VS Code + Quarto</th>
+<th style="text-align: left;">Apostrophe</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong>UI Toolkit &amp; Runtime</strong></td>
+<td style="text-align: left;">Native GTK4, Libadwaita, GtkSourceView 5, WebKitGTK 6.0 (Vala/C)</td>
+<td style="text-align: left;">Qt + embedded Chromium (Electron/CEF-style web UI)</td>
+<td style="text-align: left;">Electron (Chromium + Node.js)</td>
+<td style="text-align: left;">Native GTK4 + Libadwaita (Python)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Workspace Topology</strong></td>
+<td style="text-align: left;">Dual-mode: 4-quadrant <code>RStudioDockGrid</code> (16 <code>PanelId</code>s, 3 topologies, 4-way crosshair) ↔︎ Apostrophe Focus Mode via widget reparenting</td>
+<td style="text-align: left;">Fixed/customizable 4-pane layout (Source, Console, Env/History, Files/Plots/Viewer)</td>
+<td style="text-align: left;">Activity bar + editor grid + bottom terminal/console + sidebars</td>
+<td style="text-align: left;">Single-pane centered prose editor + optional split preview</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Quarto (<code>.qmd</code>) &amp; <code>.Rmd</code> Execution</strong></td>
+<td style="text-align: left;">Chunk parsing (<code>ChunkParser</code>), persistent R/Python REPL (<code>ReplBridge</code>), inline output, <code>QuartoExportEngine</code> (<code>html</code>, <code>pdf</code>, <code>revealjs</code>, <code>beamer</code>, <code>typst</code>) + TinyTeX self-healing</td>
+<td style="text-align: left;">Native R chunk execution, <code>rmarkdown::render</code>, <code>quarto render</code>, Visual/Source modes</td>
+<td style="text-align: left;">Quarto extension preview, Jupyter/R/Python kernels, <code>quarto render</code></td>
+<td style="text-align: left;">Not supported (Markdown prose only)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>LaTeX (<code>.tex</code>) Authoring</strong></td>
+<td style="text-align: left;"><code>FormatProfile.TEX</code>: <code>LATEX_PROSE</code> ribbon, <code>latexmk</code>/<code>xelatex</code>/<code>pdflatex</code> runner (<code>LatexBuildRunner</code>), multi-pass BibTeX/Biber</td>
+<td style="text-align: left;">Basic <code>.tex</code> / Sweave / <code>.Rnw</code> compilation</td>
+<td style="text-align: left;">Via LaTeX Workshop extension</td>
+<td style="text-align: left;">Not supported</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>WYSIWYG <code>.rtf</code> Editing</strong></td>
+<td style="text-align: left;">Native <code>RtfEditorView</code> + <code>RtfCodec</code> (RTF 1.x parser/serializer, TextEdit-style toolbar)</td>
+<td style="text-align: left;">Plain text only</td>
+<td style="text-align: left;">Plain text / external extension</td>
+<td style="text-align: left;">Not supported</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Multi-Format Export</strong></td>
+<td style="text-align: left;">Quarto CLI + Pandoc + native C <code>export_native.c</code> (zero-dependency Cairo/Pango PDF &amp; OASIS PKZIP+zlib <code>ODT</code>/<code>ODP</code>) + <code>RTF</code>/<code>HTML</code></td>
+<td style="text-align: left;">Pandoc / <code>rmarkdown</code> / Quarto CLI</td>
+<td style="text-align: left;">Quarto CLI / Pandoc extensions</td>
+<td style="text-align: left;">Pandoc (HTML, PDF, ODT, DOCX)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Citation &amp; Bibliography</strong></td>
+<td style="text-align: left;">Local Zotero + Better BibTeX JSON-RPC (<code>ZoteroService</code>), DOI/arXiv/PMID-to-BibTeX (<code>DoiBibService</code>), <code>@</code> / <code>\cite</code> completion</td>
+<td style="text-align: left;">Visual mode Zotero/DOI lookup + <code>.bib</code> insertion</td>
+<td style="text-align: left;">Zotero/Citation extensions</td>
+<td style="text-align: left;">Not built-in</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Interactive Data &amp; Apps</strong></td>
+<td style="text-align: left;"><code>DataGridViewer</code>, <code>EnvironmentController</code>, <code>Plots</code> gallery, <code>ShinyService</code> / <code>ShinyWindow</code>, <code>GalaxyPanel</code> (Arekyer Bridge)</td>
+<td style="text-align: left;"><code>View()</code> data viewer, Environment pane, Plots pane, built-in Shiny runner</td>
+<td style="text-align: left;">Data Explorer, Plots viewer, Shiny extension</td>
+<td style="text-align: left;">Not supported</td>
+</tr>
+</tbody>
+</table>
+<p>From an RStudio and Quarto workflow perspective, Imladris’s primary architectural contribution is <strong>state-preserving modality</strong>: researchers can draft narrative sections of a <code>.qmd</code> manuscript in Apostrophe Focus Mode (<code>72 px</code> margins, hidden chunk chrome) and toggle into the 4-quadrant <code>RStudioDockGrid</code> to execute R/Python chunks, inspect data frames in <code>DataGridViewer</code>, and debug Quarto/LaTeX builds without reopening files or losing <code>GtkSource.Buffer</code> undo history.</p>
+</section>
+<section id="sec-notebooks-execution" class="level2" data-number="5">
+<h2 data-number="5" class="anchored" data-anchor-id="sec-notebooks-execution"><span class="header-section-number">5</span> 4. Polyglot Notebooks, Execution Engine &amp; Comparison with JupyterLab/VS Code</h2>
+<section id="lossless-jupyter-.ipynb-round-trip-serialization" class="level3" data-number="5.1">
+<h3 data-number="5.1" class="anchored" data-anchor-id="lossless-jupyter-.ipynb-round-trip-serialization"><span class="header-section-number">5.1</span> 4.1 Lossless Jupyter <code>.ipynb</code> Round-Trip Serialization</h3>
+<p>Rather than treating Jupyter notebooks as a write-only export target, Imladris implements bidirectional conversion between <code>nbformat</code> v4.5 JSON and editable Markdown in <code>Imladris.Core.NotebookSerializer</code> (<code>src/core/notebook_serializer.vala</code>). During import (<code>ipynb_to_markdown</code>), the serializer extracts <code>metadata.kernelspec</code> (<code>display_name</code>, <code>language</code>, <code>name</code>) into a YAML frontmatter header, normalizes kernel identifiers (<code>ir</code> to <code>r</code>, <code>python3</code>/<code>py</code> to <code>python</code>), and emits HTML comment cell anchors (<code>&lt;!-- imladris:cell type=... id=... --&gt;</code>) alongside Quarto-compatible <code>#|</code> chunk metadata headers (<code>#| cell_id:</code>, <code>#| execution_count:</code>, <code>#| tags:</code>) inside fenced <code>```{lang}</code> blocks. Existing cell outputs (<code>stream</code>, <code>text/plain</code>, and error tracebacks) are rendered into non-destructive <code>::: {.ipynb-output}</code> preview blocks.</p>
+<p>During export (<code>markdown_to_ipynb</code>), <code>NotebookSerializer</code> accepts an optional <code>existing_ipynb_json</code> payload, indexes prior cells by <code>id</code> (<code>find_existing_cell</code>), strips <code>::: {.ipynb-output}</code> preview blocks so preview markup does not leak into Markdown prose, and preserves unedited cell outputs and metadata on round-trip.</p>
+</section>
+<section id="persistent-r-and-python-repl-sessions-inline-chunk-capture" class="level3" data-number="5.2">
+<h3 data-number="5.2" class="anchored" data-anchor-id="persistent-r-and-python-repl-sessions-inline-chunk-capture"><span class="header-section-number">5.2</span> 4.2 Persistent R and Python REPL Sessions &amp; Inline Chunk Capture</h3>
+<p>Interactive execution is backed by <code>Imladris.Services.PersistentSessionManager</code> (<code>src/services/PersistentSessionManager.vala</code>), which manages long-running <code>GLib.Subprocess</code> instances for R and Python (<code>r_process</code>, <code>py_process</code>) with workspace-keyed session pooling (<code>for_key</code>, <code>peek_for_key</code>, <code>release_session</code>). To prevent <code>G_IO_ERROR_PENDING</code> stream collisions when multiple UI subsystems (inline chunk runners, <code>DataGridViewer</code>, and environment inspectors) query the same kernel concurrently, <code>PersistentSessionManager</code> serializes evaluations through asynchronous FIFO wait queues (<code>lock_r</code>/<code>unlock_r</code>, <code>lock_py</code>/<code>unlock_py</code>). Payloads are encoded in Base64 (Python) or hex (R) and delimited by UUID-scoped completion sentinels (<code>__IMLADRIS_PY_DONE_&lt;uuid&gt;__</code>, <code>__IMLADRIS_R_DONE_&lt;uuid&gt;__</code>), with <code>GLib.Cancellable</code> forwarding <code>SIGINT</code> and configurable per-evaluation timeouts.</p>
+<p>At the document level, <code>Imladris.Execution.ChunkExecutionEngine</code> (<code>src/editor/ChunkExecutionEngine.vala</code>) wraps <code>{r}</code> and <code>{python}</code> chunks in graphics-capture harnesses: R redirects plotting to a 150 DPI PNG device (<code>png(..., width = 1200, height = 800, res = 150)</code>), while Python configures <code>matplotlib.use('Agg')</code> and captures figures via <code>plt.savefig(..., dpi=150, bbox_inches='tight')</code> inside <code>contextlib.redirect_stdout</code>/<code>redirect_stderr</code>, using explicit execution-status markers rather than treating diagnostic <code>stderr</code> warnings as chunk failures.</p>
+</section>
+<section id="deterministic-intellisense-command-palette-local-first-ai-mcp" class="level3" data-number="5.3">
+<h3 data-number="5.3" class="anchored" data-anchor-id="deterministic-intellisense-command-palette-local-first-ai-mcp"><span class="header-section-number">5.3</span> 4.3 Deterministic IntelliSense, Command Palette, Local-First AI &amp; MCP</h3>
+<ol type="1">
+<li><strong>Deterministic Polyglot IntelliSense (<code>src/editor/CodeIntelliSenseEngine.vala</code>)</strong>: Performs in-memory symbol indexing and fuzzy ranking across nine <code>IntelliSenseContext</code> modes (<code>MARKDOWN_PROSE</code>, <code>YAML_FRONTMATTER</code>, <code>CHUNK_FENCE_HEADER</code>, <code>QUARTO_HASH_PIPE</code>, <code>LATEX_MATH_CHEM</code>, <code>R_CODE</code>, <code>PYTHON_CODE</code>, <code>BASH_CODE</code>, <code>TYPESCRIPT_CODE</code>), shipping curated catalogs for R/biostatistics, Python, TypeScript, Quarto <code>#|</code> options, YAML, and LaTeX macros without requiring a language server or network connection.</li>
+<li><strong>Omni-Search Command Palette (<code>src/ui/CommandPaletteDialog.vala</code>)</strong>: A native <code>Adw.Dialog</code> (<code>Ctrl+Shift+P</code> or <code>Ctrl+K</code>) dispatches execution, export, scientific studio bridges (Elbereth, Taniquetil, Yavanna), and GSK rendering/cursor-pacing actions.</li>
+<li><strong>Offline-First AI &amp; Model Context Protocol (<code>src/core/AiConfigManager.vala</code>, <code>src/AiClient.vala</code>, <code>src/McpServer.vala</code>)</strong>: <code>AiConfigManager</code> defaults to <code>AiProvider.OLLAMA</code> (<code>http://localhost:11434/v1</code>, <code>qwen2.5-coder:latest</code>) with <code>auto_failover_enabled = false</code>, while supporting 19 <code>AiProvider</code> targets over <code>libsoup-3.0</code>. External agent integration is exposed via <code>McpServer</code> (<code>--mcp-server</code>), a JSON-RPC 2.0 stdio server implementing MCP protocol <code>2024-11-05</code> that marshals GTK buffer mutations onto the GLib <code>MainContext</code>.</li>
+</ol>
+</section>
+<section id="architectural-comparison-with-jupyterlab-and-vs-code" class="level3" data-number="5.4">
+<h3 data-number="5.4" class="anchored" data-anchor-id="architectural-comparison-with-jupyterlab-and-vs-code"><span class="header-section-number">5.4</span> 4.4 Architectural Comparison with JupyterLab and VS Code</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Dimension</th>
+<th style="text-align: left;">Imladris (<code>v0.33.1</code>)</th>
+<th style="text-align: left;">JupyterLab</th>
+<th style="text-align: left;">VS Code</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong>UI &amp; Rendering Stack</strong></td>
+<td style="text-align: left;">Native Vala/C, GTK4 (<code>&gt;= 4.14</code>), Libadwaita (<code>&gt;= 1.5</code>), GtkSourceView 5, WebKitGTK 6.0, selectable GSK backend (<code>ngl</code>/<code>gl</code>, <code>vulkan</code>, <code>cairo</code>)</td>
+<td style="text-align: left;">Python Tornado server + browser DOM (Lumino/React/CodeMirror)</td>
+<td style="text-align: left;">Electron (Chromium + Node.js) + Monaco DOM</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Compiled Package Footprint</strong></td>
+<td style="text-align: left;"><code>3.6 MB</code> ELF binary (<code>build-deb/imladris</code>); <code>1.3 MB</code> <code>.deb</code>; <code>16 MB</code> <code>.flatpak</code></td>
+<td style="text-align: left;">Python environment + Node/webpack static bundle + browser process</td>
+<td style="text-align: left;">Multi-hundred-MB Electron runtime + extension host</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Notebook Format</strong></td>
+<td style="text-align: left;">Native <code>.qmd</code>/<code>.md</code>/<code>.ipynb</code> with <code>NotebookSerializer</code> <code>nbformat</code> 4.5 round-trip</td>
+<td style="text-align: left;">Native <code>.ipynb</code> JSON</td>
+<td style="text-align: left;"><code>.ipynb</code> via Jupyter extension + Notebook API</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Polyglot R/Python State</strong></td>
+<td style="text-align: left;"><code>PersistentSessionManager</code> subprocesses with async FIFO queues &amp; inline plot capture</td>
+<td style="text-align: left;">Separate Jupyter kernels (ZeroMQ) per language</td>
+<td style="text-align: left;">Kernel/REPL per extension (<code>ms-python</code>, <code>REditorSupport</code>)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Default AI Posture</strong></td>
+<td style="text-align: left;">Offline-first (<code>AiProvider.OLLAMA</code>, <code>auto_failover_enabled = false</code>)</td>
+<td style="text-align: left;">Extension-dependent (<code>jupyter-ai</code>)</td>
+<td style="text-align: left;">Extension-dependent (cloud Copilot by default)</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="sec-case-study" class="level2" data-number="6">
+<h2 data-number="6" class="anchored" data-anchor-id="sec-case-study"><span class="header-section-number">6</span> 5. Bioinformatics &amp; Clinical Biostatistics Case Study</h2>
+<p>To evaluate Imladris (<code>v0.33.1</code>) under realistic translational research conditions, we examined an end-to-end workflow spanning cloud RNA-Seq ingestion, target gene and protein structure annotation, primer design, clinical trial sample size justification, and cryptographic provenance attestation within a single Mallorn workspace.</p>
+<section id="cloud-genomics-ingestion-and-tabular-inspection-arekyer-datagridviewer" class="level3" data-number="6.1">
+<h3 data-number="6.1" class="anchored" data-anchor-id="cloud-genomics-ingestion-and-tabular-inspection-arekyer-datagridviewer"><span class="header-section-number">6.1</span> 5.1 Cloud Genomics Ingestion and Tabular Inspection (Arekyer &amp; DataGridViewer)</h3>
+<p>Upstream differential expression analysis (e.g., <code>DESeq2</code> normalized counts) executed on a remote Galaxy instance (<code>https://usegalaxy.eu</code> by default) connects directly to the local Quarto manuscript through the <strong>Arekyer</strong> bridge (<code>src/bridges/galaxy_client.vala</code>, <code>src/bridges/galaxy_chunk_generator.vala</code>). <code>GalaxyClient</code> resolves the server URL and API key from environment variables, GSettings, or the OS Secret Service keyring via <code>libsecret-1</code> (<code>io.github.Antux912012.Imladris.GalaxyApiKey</code>) without leaking credentials into unrelated child subprocesses. <code>GalaxyChunkGenerator</code> sanitizes untrusted dataset names into safe <code>df_*</code> identifiers, strips path-traversal characters (<code>..</code>, <code>/</code>, <code>\</code>, quotes, and newlines), and synthesizes a self-contained R (<code>httr2</code> + <code>readr</code>) or Python (<code>requests</code> + <code>pandas</code>) Quarto chunk—or caches binary formats (BAM, VCF, FASTA, H5AD) under <code>./data/galaxy/</code>—prefixed with a <code># AREKYER PROVENANCE RECORD</code> header.</p>
+<p>Once loaded into the active R or Python session, large count matrices and clinical datasets are inspected in <strong>DataGridViewer</strong> (<code>src/ui/DataGridViewer.vala</code>). Built on <code>Gtk.ColumnView</code>, <code>GLib.ListStore</code>, <code>Gtk.FilterListModel</code>, and <code>Gtk.SortListModel</code>, <code>DataGridViewer</code> paginates dataframes in 1,000-row slices using Base64-encoded object names validated against <code>^[A-Za-z_][A-Za-z0-9_.$\\[\\]]*$</code>, supports NA-sentinel-aware numeric and lexical column sorting, and exports the active page as TSV.</p>
+</section>
+<section id="gene-protein-and-structural-biology-annotation-yavanna-taniquetil" class="level3" data-number="6.2">
+<h3 data-number="6.2" class="anchored" data-anchor-id="gene-protein-and-structural-biology-annotation-yavanna-taniquetil"><span class="header-section-number">6.2</span> 5.2 Gene, Protein, and Structural Biology Annotation (Yavanna &amp; Taniquetil)</h3>
+<p>To annotate candidate biomarkers (e.g., <em>TP53</em> / <code>P04637</code> or <em>BRCA1</em> / <code>ENSG00000012048</code>), the <strong>Yavanna</strong> inspector (<code>src/bridges/yavanna/BioEntityPopover.vala</code>) queries the UniProtKB REST API (with <code>/uniprotkb/search</code> fallback) and the Ensembl REST API (<code>/lookup/symbol/homo_sapiens/</code> or species-aware <code>/lookup/id/</code>), injecting verified Markdown citation badges or executable R/Python chunks stamped with <code># YAVANNA BIO-ENTITY PROVENANCE:</code>. For experimental validation, Yavanna’s in-memory RT-qPCR Oligo/Primer Calculator computes sequence length <span class="math inline">\(N\)</span>, GC percentage, melting temperature <span class="math inline">\(T_m\)</span> (Wallace rule for <span class="math inline">\(N &lt; 14\)</span>; salt-adjusted Marmur-Doty approximation at <span class="math inline">\(50\text{ mM Na}^+\)</span> for <span class="math inline">\(N \ge 14\)</span>), uracil-aware single-stranded DNA or RNA molecular weight (Da), and the 5’→3’ reverse complement.</p>
+<p>Structural context is retrieved via the <strong>Taniquetil</strong> AlphaFold bridge (<code>src/bridges/taniquetil/AlphaFoldBridgePopover.vala</code>), which queries <code>https://alphafold.ebi.ac.uk/api/prediction/</code> (with UniProtKB fallback), resolves AFDB model versions (<code>latestVersion</code>), tracks multi-fragment predictions (<code>fragment_count &gt; 1</code>), renders a Cairo stacked pLDDT confidence track, and inserts R (<code>bio3d::read.pdb</code>) or Python (<code>paeDocUrl</code>) analysis chunks stamped with <code># TANIQUETIL ALPHAFOLD PROVENANCE:</code>.</p>
+</section>
+<section id="clinical-biostatistics-and-ich-e9-power-justification-elbereth" class="level3" data-number="6.3">
+<h3 data-number="6.3" class="anchored" data-anchor-id="clinical-biostatistics-and-ich-e9-power-justification-elbereth"><span class="header-section-number">6.3</span> 5.3 Clinical Biostatistics and ICH E9 Power Justification (Elbereth)</h3>
+<p>For translational trial design and biomarker-stratified survival analysis, <strong>Elbereth</strong> (<code>src/bridges/elbereth/ClinicalBiostatsPopover.vala</code>) provides an offline ICH E9 Sample Size &amp; Power Calculator alongside a Clinical &amp; Omics Code Studio. Using a native Vala implementation of the Beasley-Springer-Moro normal quantile approximation (<code>normal_quantile</code>) and <code>GLib.Math.erfc</code> (<code>normal_cdf</code>), Elbereth computes evaluable and attrition-adjusted sample sizes across two-sample continuous outcomes, two-sample binary proportions with <strong>Fleiss continuity correction</strong>, and time-to-event survival endpoints via the <strong>Schoenfeld (1983)</strong> log-rank formula <span class="citation" data-cites="schoenfeld1983sample fleiss2003statistical ich1998e9">[@schoenfeld1983sample; @fleiss2003statistical; @ich1998e9]</span>. A live Cairo power curve plots statistical power against total <span class="math inline">\(N\)</span>, and generates sanitized R/Python templates for CDISC ADSL Table 1 demographics (<code>gtsummary::tbl_summary</code>), CDISC ADTTE Kaplan-Meier and Cox models (<code>survival::Surv</code>, <code>survfit</code>, <code>coxph</code>), subgroup hazard-ratio forest plots, and multi-omics volcano plots.</p>
+</section>
+<section id="reproducible-packaging-and-provenance-attestation-mallorn-provenanceattestationservice" class="level3" data-number="6.4">
+<h3 data-number="6.4" class="anchored" data-anchor-id="reproducible-packaging-and-provenance-attestation-mallorn-provenanceattestationservice"><span class="header-section-number">6.4</span> 5.4 Reproducible Packaging and Provenance Attestation (Mallorn &amp; ProvenanceAttestationService)</h3>
+<p>The completed study is encapsulated as a <strong>Mallorn</strong> workspace (<code>src/core/MallornManager.vala</code>), maintaining 1:1 parity between <code>&lt;project&gt;.mallorn</code> and <code>&lt;project&gt;.Rproj</code> manifests alongside <code>.mallorn.json</code>, <code>imladris.toml</code>, and optional <code>renv</code>/Python sandboxing (<code>SandboxController</code>). Workspaces export as <code>.tar.zst</code> or <code>.zip</code> archives excluding ephemeral environments while rejecting symlinks and path traversal on unpack. <code>ProvenanceAttestationService</code> (<code>src/core/ProvenanceAttestationService.vala</code>) generates a deterministic <code>&lt;document&gt;.provenance.lock.json</code> sidecar containing SHA-256 digests of the manuscript, lockfiles (<code>renv.lock</code>, <code>uv.lock</code>, <code>requirements.txt</code>, <code>environment.yml</code>, <code>conda-lock.yml</code>, <code>_quarto.yml</code>), <code>.bib</code> files, and embedded provenance records.</p>
+</section>
+</section>
+<section id="sec-security-packaging" class="level2" data-number="7">
+<h2 data-number="7" class="anchored" data-anchor-id="sec-security-packaging"><span class="header-section-number">7</span> 6. Security, Privacy &amp; Reproducible Packaging</h2>
+<section id="capability-based-plugin-isolation-crash-recovery-hardening" class="level3" data-number="7.1">
+<h3 data-number="7.1" class="anchored" data-anchor-id="capability-based-plugin-isolation-crash-recovery-hardening"><span class="header-section-number">7.1</span> 6.1 Capability-Based Plugin Isolation &amp; Crash Recovery Hardening</h3>
+<p>Extensions in Imladris execute inside isolated <code>JSC.Context</code> (JavaScriptCoreGTK 6.0) sandboxes (<code>src/plugins/PluginManager.vala</code>) governed by explicit manifest permissions (<code>editor</code>, <code>ui</code>, <code>repl_r</code>, <code>repl_python</code>, <code>elrond_ai</code>, <code>workspace</code>, <code>export</code>). <code>PluginManifest.is_valid_plugin_id</code> rejects path separators and traversal sequences, and archive installation skips symlinks. Crash recovery (<code>src/services/RecoveryService.vala</code>) creates <code>$XDG_CACHE_HOME/imladris/recovery</code> with mode <code>0700</code>, hashes document IDs with SHA-256, and writes <code>.shadow</code> files atomically with <code>0600</code> permissions.</p>
+</section>
+<section id="process-archive-credential-and-mcp-hardening" class="level3" data-number="7.2">
+<h3 data-number="7.2" class="anchored" data-anchor-id="process-archive-credential-and-mcp-hardening"><span class="header-section-number">7.2</span> 6.2 Process, Archive, Credential, and MCP Hardening</h3>
+<ul>
+<li><strong>Zip Slip &amp; Code Injection Prevention</strong>: <code>MallornManager</code> rejects absolute paths and <code>..</code> segments; <code>PersistentSessionManager</code>, <code>EnvironmentController</code>, and <code>DataGridViewer</code> encode R/Python identifiers using hex or Base64; and <code>export_native.c</code> enforces <code>G_MAXUINT32</code>/<code>G_MAXUINT16</code> bounds checks and UTF-8 validation.</li>
+<li><strong>MCP Execution Guard (<code>src/McpServer.vala</code>)</strong>: The <code>execute_code</code> MCP tool is disabled by default (<code>IMLADRIS_MCP_ALLOW_EXEC=1</code> opt-in required), rejects path-qualified binaries, and restricts invocation to an explicit runtime allowlist.</li>
+<li><strong>Local-First Privacy</strong>: Cloud AI is strictly opt-in (<code>AiProvider.OLLAMA</code> default), HTTP 429 public free-tier failover requires <code>free_api_consent_accepted</code>, and <code>imladris --purge-user-data</code> supports GDPR Art. 17 erasure.</li>
+</ul>
+</section>
+<section id="reproducible-multi-format-linux-packaging" class="level3" data-number="7.3">
+<h3 data-number="7.3" class="anchored" data-anchor-id="reproducible-multi-format-linux-packaging"><span class="header-section-number">7.3</span> 6.3 Reproducible Multi-Format Linux Packaging</h3>
+<p>Imladris maintains unified single-package build definitions across five Linux distribution ecosystems from <code>meson.build</code>:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Target</th>
+<th style="text-align: left;">Manifest / Recipe</th>
+<th style="text-align: left;">Key Packaging &amp; Integrated Toolchain Characteristics</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong>Flatpak</strong></td>
+<td style="text-align: left;"><code>io.github.Antux912012.Imladris.yml</code></td>
+<td style="text-align: left;">Targets <code>org.gnome.Platform//51</code> with optional <code>Toolchain</code> extension, Wayland/fallback-X11, <code>WEBKIT_DISABLE_DMABUF_RENDERER=1</code>, and native Flatpak portal sandboxing.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Debian (<code>.deb</code>)</strong></td>
+<td style="text-align: left;"><code>build-packages.sh</code></td>
+<td style="text-align: left;">Produces unified <code>imladris_0.33.1_amd64.deb</code> (<code>1.3 MB</code>) integrating <code>python3</code>, <code>python3-pip</code>, <code>python3-venv</code>, <code>r-base</code>, <code>pandoc</code>, <code>curl</code>, <code>bzip2</code>, <code>tar</code>, and <code>git</code> (<code>Provides: imladris-toolchain</code>).</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Fedora / RPM</strong></td>
+<td style="text-align: left;"><code>packaging/imladris.spec</code></td>
+<td style="text-align: left;">Unified RPM requiring <code>R-core</code>, <code>python3</code>, <code>python3-pip</code>, <code>pandoc</code>, <code>curl</code>, <code>bzip2</code>, <code>tar</code>, and <code>git</code> (<code>Provides: imladris-toolchain</code>).</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Arch Linux (AUR)</strong></td>
+<td style="text-align: left;"><code>packaging/PKGBUILD</code>, <code>packaging/.SRCINFO</code></td>
+<td style="text-align: left;">Unified <code>GPL-3.0-or-later</code> package depending on <code>r</code>, <code>python</code>, <code>python-pip</code>, <code>pandoc</code>, <code>curl</code>, <code>bzip2</code>, <code>git</code> (<code>provides=('imladris-toolchain')</code>).</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Nix Flakes</strong></td>
+<td style="text-align: left;"><code>flake.nix</code></td>
+<td style="text-align: left;">Supports <code>x86_64-linux</code> and <code>aarch64-linux</code>, wrapping the Meson release build with <code>wrapGAppsHook4</code> and <code>R</code>, <code>python3</code>, <code>pandoc</code>, <code>curl</code>, <code>bzip2</code>, <code>gnutar</code>, and <code>git</code> on <code>PATH</code>.</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="sec-discussion" class="level2" data-number="8">
+<h2 data-number="8" class="anchored" data-anchor-id="sec-discussion"><span class="header-section-number">8</span> 7. Verification, Limitations, and Availability</h2>
+<section id="automated-verification" class="level3" data-number="8.1">
+<h3 data-number="8.1" class="anchored" data-anchor-id="automated-verification"><span class="header-section-number">8.1</span> 7.1 Automated Verification</h3>
+<p>All 10 Meson test suites in <code>v0.33.1</code> passed (<strong>10/10 suites, 97/97 assertions</strong>, <code>Ok: 10, Fail: 0</code>) inside both the <code>org.gnome.Sdk//51</code> Flatpak build (<code>meson test -C build-flatpak</code>) and the native <code>build-deb</code> build (<code>meson test -C build-deb --no-rebuild</code>): <code>dock_environment_tests</code>, <code>plugin_engine_tests</code>, <code>ai_integration_tests</code>, <code>zotero_service_tests</code>, <code>shiny_service_tests</code>, <code>format_profile_tests</code>, <code>native_rendering_tests</code> (including <code>/native_rendering/rtf_codec_and_format</code>), <code>galaxy_bridge_tests</code>, <code>execution_and_security_tests</code>, and <code>mallorn_sandbox_tests</code>.</p>
+</section>
+<section id="limitations" class="level3" data-number="8.2">
+<h3 data-number="8.2" class="anchored" data-anchor-id="limitations"><span class="header-section-number">8.2</span> 7.2 Limitations</h3>
+<ol type="1">
+<li><strong>Oligo Thermodynamics and Species Lookup (Yavanna)</strong>: <code>BioEntityPopover.vala</code> uses Wallace/Marmur-Doty approximations rather than SantaLucia nearest-neighbor thermodynamics, and Ensembl gene symbol lookups default to <code>homo_sapiens</code> unless an <code>ENS*</code> stable ID is provided.</li>
+<li><strong>Multi-Fragment AlphaFold Structures (Taniquetil)</strong>: <code>AlphaFoldBridgePopover.vala</code> detects multi-fragment predictions (<code>fragment_count &gt; 1</code>) but currently inspects only fragment 1.</li>
+<li><strong>In-Memory Delimited File Slicing (DataGridViewer)</strong>: <code>load_delimited_file_slice</code> reads <code>.csv</code>/<code>.tsv</code> files via <code>GLib.FileUtils.get_contents</code> prior to 1,000-row pagination.</li>
+<li><strong>GxP Signature Scope (<code>ProvenanceAttestationService</code>)</strong>: <code>.provenance.lock.json</code> provides SHA-256 tamper-evidence rather than X.509/PGP cryptographic signatures required for 21 CFR Part 11 electronic signatures.</li>
+</ol>
+</section>
+<section id="software-availability" class="level3" data-number="8.3">
+<h3 data-number="8.3" class="anchored" data-anchor-id="software-availability"><span class="header-section-number">8.3</span> 7.3 Software Availability</h3>
+<ul>
+<li><strong>Version</strong>: Imladris <code>v0.33.1</code> (<code>GPL-3.0-or-later</code>)</li>
+<li><strong>Repository &amp; Releases</strong>: <a href="https://github.com/Antux912012/imladris">https://github.com/Antux912012/imladris</a></li>
+</ul>
+</section>
+<section id="references" class="level3" data-number="8.4">
+<h3 data-number="8.4" class="anchored" data-anchor-id="references"><span class="header-section-number">8.4</span> References</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bibtex code-with-copy"><code class="sourceCode bibtex"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">@software{allaire2024quarto,</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co">  author = {Allaire, J. J. and Teague, Charles and Scheidegger, Carlos and Xie, Yihui and Dervieux, Christophe},</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">  title  = {Quarto},</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co">  year   = {2024},</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="co">  doi    = {10.5281/zenodo.5960048},</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co">  url    = {https://quarto.org}</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="co">}</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="va">@article</span>{<span class="ot">schoenfeld1983sample</span>,</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">author</span>  = {Schoenfeld, David A.},</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">title</span>   = {Sample-Size Formula for the Proportional-Hazards Regression Model},</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  <span class="dt">journal</span> = {Biometrics},</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  <span class="dt">year</span>    = {1983},</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>  <span class="dt">volume</span>  = {39},</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>  <span class="dt">number</span>  = {2},</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>  <span class="dt">pages</span>   = {499--503},</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>  <span class="dt">doi</span>     = {10.2307/2531021}</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="va">@book</span>{<span class="ot">fleiss2003statistical</span>,</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>  <span class="dt">author</span>    = {Fleiss, Joseph L. and Levin, Bruce and Paik, Myunghee Cho},</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>  <span class="dt">title</span>     = {Statistical Methods for Rates and Proportions},</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>  <span class="dt">edition</span>   = {3rd},</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>  <span class="dt">publisher</span> = {John Wiley <span class="ch">\&amp;</span> Sons},</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>  <span class="dt">year</span>      = {2003},</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>  <span class="dt">doi</span>       = {10.1002/0471445428}</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="va">@techreport</span>{<span class="ot">ich1998e9</span>,</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>  <span class="dt">author</span>      = {{International Council for Harmonisation (ICH)}},</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>  <span class="dt">title</span>       = {Statistical Principles for Clinical Trials E9},</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>  <span class="dt">institution</span> = {ICH Harmonised Tripartite Guideline},</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>  <span class="dt">year</span>        = {1998}</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a><span class="va">@article</span>{<span class="ot">uniprot2023uniprot</span>,</span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>  <span class="dt">author</span>  = {{The UniProt Consortium}},</span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>  <span class="dt">title</span>   = {{UniProt}: the Universal Protein Knowledgebase in 2023},</span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>  <span class="dt">journal</span> = {Nucleic Acids Research},</span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>  <span class="dt">year</span>    = {2023},</span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>  <span class="dt">volume</span>  = {51},</span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>  <span class="dt">number</span>  = {D1},</span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>  <span class="dt">pages</span>   = {D523--D531},</span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>  <span class="dt">doi</span>     = {10.1093/nar/gkac1052}</span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a><span class="va">@article</span>{<span class="ot">martin2023ensembl</span>,</span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a>  <span class="dt">author</span>  = {Martin, Fergal J. and Amode, M. Ridwan and Aneja, Alisha and others},</span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a>  <span class="dt">title</span>   = {Ensembl 2023},</span>
+<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a>  <span class="dt">journal</span> = {Nucleic Acids Research},</span>
+<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a>  <span class="dt">year</span>    = {2023},</span>
+<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a>  <span class="dt">volume</span>  = {51},</span>
+<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a>  <span class="dt">number</span>  = {D1},</span>
+<span id="cb1-54"><a href="#cb1-54" aria-hidden="true" tabindex="-1"></a>  <span class="dt">pages</span>   = {D933--D941},</span>
+<span id="cb1-55"><a href="#cb1-55" aria-hidden="true" tabindex="-1"></a>  <span class="dt">doi</span>     = {10.1093/nar/gkac958}</span>
+<span id="cb1-56"><a href="#cb1-56" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb1-57"><a href="#cb1-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-58"><a href="#cb1-58" aria-hidden="true" tabindex="-1"></a><span class="va">@article</span>{<span class="ot">varadi2024alphafold</span>,</span>
+<span id="cb1-59"><a href="#cb1-59" aria-hidden="true" tabindex="-1"></a>  <span class="dt">author</span>  = {Varadi, Mihaly and Bertoni, Damian and Magana, Paulyna and others},</span>
+<span id="cb1-60"><a href="#cb1-60" aria-hidden="true" tabindex="-1"></a>  <span class="dt">title</span>   = {{AlphaFold Protein Structure Database} in 2024: providing structure coverage for over 214 million protein sequences},</span>
+<span id="cb1-61"><a href="#cb1-61" aria-hidden="true" tabindex="-1"></a>  <span class="dt">journal</span> = {Nucleic Acids Research},</span>
+<span id="cb1-62"><a href="#cb1-62" aria-hidden="true" tabindex="-1"></a>  <span class="dt">year</span>    = {2024},</span>
+<span id="cb1-63"><a href="#cb1-63" aria-hidden="true" tabindex="-1"></a>  <span class="dt">volume</span>  = {52},</span>
+<span id="cb1-64"><a href="#cb1-64" aria-hidden="true" tabindex="-1"></a>  <span class="dt">number</span>  = {D1},</span>
+<span id="cb1-65"><a href="#cb1-65" aria-hidden="true" tabindex="-1"></a>  <span class="dt">pages</span>   = {D368--D375},</span>
+<span id="cb1-66"><a href="#cb1-66" aria-hidden="true" tabindex="-1"></a>  <span class="dt">doi</span>     = {10.1093/nar/gkad1011}</span>
+<span id="cb1-67"><a href="#cb1-67" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb1-68"><a href="#cb1-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-69"><a href="#cb1-69" aria-hidden="true" tabindex="-1"></a><span class="va">@article</span>{<span class="ot">galaxy2024community</span>,</span>
+<span id="cb1-70"><a href="#cb1-70" aria-hidden="true" tabindex="-1"></a>  <span class="dt">author</span>  = {{The Galaxy Community}},</span>
+<span id="cb1-71"><a href="#cb1-71" aria-hidden="true" tabindex="-1"></a>  <span class="dt">title</span>   = {The {Galaxy} platform for accessible, reproducible, and collaborative data analyses: 2024 update},</span>
+<span id="cb1-72"><a href="#cb1-72" aria-hidden="true" tabindex="-1"></a>  <span class="dt">journal</span> = {Nucleic Acids Research},</span>
+<span id="cb1-73"><a href="#cb1-73" aria-hidden="true" tabindex="-1"></a>  <span class="dt">year</span>    = {2024},</span>
+<span id="cb1-74"><a href="#cb1-74" aria-hidden="true" tabindex="-1"></a>  <span class="dt">volume</span>  = {52},</span>
+<span id="cb1-75"><a href="#cb1-75" aria-hidden="true" tabindex="-1"></a>  <span class="dt">number</span>  = {W1},</span>
+<span id="cb1-76"><a href="#cb1-76" aria-hidden="true" tabindex="-1"></a>  <span class="dt">pages</span>   = {W83--W94},</span>
+<span id="cb1-77"><a href="#cb1-77" aria-hidden="true" tabindex="-1"></a>  <span class="dt">doi</span>     = {10.1093/nar/gkae410}</span>
+<span id="cb1-78"><a href="#cb1-78" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+</section>
+
+<div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" id="quarto-reuse"><h2 class="anchored quarto-appendix-heading">Reuse</h2><div class="quarto-appendix-contents"><div>GPL-3.0-or-later</div></div></section></div></main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

@@ -1,0 +1,5 @@
+2167aad30654eca5b1abda5996f770ccdf7812bfc227f4f50bc811dab5653fb4  imladris_0.46.0_amd64.deb
+9fcd878c91b75f00fa96ee91546345d6b729b7f6aedc0eb3e7690bb201dd2be4  imladris-0.46.0-1.fc45.x86_64.rpm
+c5d6b604f38b5a2dd5feba371fc50d4b397cf1301f9eb4b73b8a49cd58b8f180  imladris-0.46.0-1.fc45.src.rpm
+ddeb95c2799e1d39af45c77463736c8197a7499392866d3df65ae139c6d1cae2  io.github.Antux912012.Imladris.flatpak
+d5a207b02c928f39dec5cc9b4254bdb266ed2426f20c17db258c4c5635fd14c9  io.github.Antux912012.Imladris-flatpak-x86_64.tar.gz

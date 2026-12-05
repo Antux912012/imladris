@@ -17,6 +17,7 @@ SPDX-License-Identifier: Apache-2.0
 <p align="center">
   <a href="https://antux912012.github.io/imladris/"><img src="https://img.shields.io/badge/Website-Landing%20Page-88C0D0?style=flat-square&logo=googlechrome&logoColor=white" alt="Landing Page"></a>
   <a href="https://flatpark.org/apps/io.github.Antux912012.Imladris/"><img src="https://img.shields.io/badge/Flatpark-io.github.Antux912012.Imladris-4B89AC?style=flat-square&logo=flatpak&logoColor=white" alt="Flatpark"></a>
+  <a href="https://snapcraft.io/imladris"><img src="https://snapcraft.io/en/dark/install.svg" alt="Get it from the Snap Store" height="24"></a>
   <a href="https://github.com/Antux912012/imladris/wiki"><img src="https://img.shields.io/badge/Docs-Technical%20Wiki-5E81AC?style=flat-square&logo=readthedocs&logoColor=white" alt="Technical Wiki"></a>
   <a href="https://github.com/Antux912012/imladris/releases/tag/v0.46.3"><img src="https://img.shields.io/badge/Release-v0.46.3-blue?style=flat-square" alt="Release v0.46.3"></a>
   <a href="https://github.com/Antux912012/imladris-on-web"><img src="https://img.shields.io/badge/Sister%20Project-Imladris%20on%20Web-2496ED?style=flat-square" alt="Imladris on Web"></a>
