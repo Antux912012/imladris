@@ -31,3 +31,9 @@ SHA256SUMS.txt
 !rust/imladris_core/vendor/**/*.o
 !rust/imladris_core/vendor/**/*.so
 !rust/imladris_core/vendor/**/*.a
+
+# Snap build artifacts
+*.snap
+prime/
+stage/
+parts/
