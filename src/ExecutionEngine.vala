@@ -3,6 +3,9 @@
 
 namespace Imladris {
 
+    /**
+     * Executes R, Python, Julia, and shell scripts with timeout and cancellation support.
+     */
     public class ExecutionEngine : Object {
 
         private static GLib.Subprocess spawn_configured_subprocess (

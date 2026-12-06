@@ -114,9 +114,12 @@ namespace Imladris {
         public string result = "";
     }
 
+    /**
+     * Implements the local JSON-RPC 2.0 MCP server and D-Bus bridge.
+     */
     public class McpServer : GLib.Object {
 
-        public const string MCP_VERSION = "0.43.1";
+        public const string MCP_VERSION = "0.46.3";
         public const string DBUS_BUS_NAME = "io.github.Antux912012.Imladris";
         public const string DBUS_OBJECT_PATH = "/io/github/Antux912012/Imladris/McpBridge";
 

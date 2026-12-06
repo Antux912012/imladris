@@ -1,5 +1,5 @@
 Name:           imladris
-Version:        0.46.3
+Version:        0.46.4
 Release:        1%{?dist}
 Summary:        Native scientific notebook studio for Quarto, R, Python, and Jupyter
 
@@ -18,8 +18,8 @@ BuildRequires:  libappstream-glib
 %endif
 BuildRequires:  vala >= 0.56
 BuildRequires:  desktop-file-utils
-BuildRequires:  pkgconfig(gtk4) >= 4.14
-BuildRequires:  pkgconfig(libadwaita-1) >= 1.5
+BuildRequires:  pkgconfig(gtk4) >= 4.18
+BuildRequires:  pkgconfig(libadwaita-1) >= 1.8
 BuildRequires:  pkgconfig(gtksourceview-5) >= 5.10
 BuildRequires:  pkgconfig(webkitgtk-6.0)
 BuildRequires:  pkgconfig(javascriptcoregtk-6.0)
@@ -92,6 +92,9 @@ export GSETTINGS_BACKEND=memory
 %{_datadir}/imladris/
 
 %changelog
+* Sun Dec 06 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.46.4-1
+- Release 0.46.4: Security hardening, bug fixes, GTK4/Libadwaita 4.18/1.8 modernization, ASD-STE100 documentation, and Snap/Flatpak manifest optimizations.
+
 * Fri Nov 28 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.45.0-1
 - Release 0.45.0: Qualitative Analysis Engine, Bidirectional Cytoscape Bridge, 11-Domain Help Hub, security hardening, and Haswell-to-modern optimizations.
 

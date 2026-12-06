@@ -14,6 +14,9 @@ namespace Imladris {
         CLOUD_EXTERNAL
     }
 
+    /**
+     * Routes AI completion requests to local llama.cpp, Ollama, or opt-in cloud providers.
+     */
     public class AiClient : GLib.Object {
 
         private Soup.Session session;

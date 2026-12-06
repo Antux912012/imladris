@@ -70,6 +70,9 @@ namespace Imladris.Lsp {
         public uint timeout_id = 0;
     }
 
+    /**
+     * Communicates with language servers over JSON-RPC 2.0 stdin/stdout pipes.
+     */
     public class LspClient : GLib.Object {
         private const uint REQUEST_TIMEOUT_SECONDS = 10;
 

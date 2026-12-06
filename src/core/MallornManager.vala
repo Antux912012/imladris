@@ -333,6 +333,26 @@ author = "%s"
         }
 
         /**
+         * Packages the workspace asynchronously on a worker thread.
+         */
+        public static async void pack_mallorn_archive_async (string project_dir, string output_path) throws GLib.Error {
+            GLib.Error? worker_err = null;
+            new GLib.Thread<void> ("mallorn-pack", () => {
+                try {
+                    pack_mallorn_archive (project_dir, output_path);
+                } catch (GLib.Error e) {
+                    worker_err = e;
+                }
+                GLib.Idle.add (() => {
+                    pack_mallorn_archive_async.callback ();
+                    return false;
+                });
+            });
+            yield;
+            if (worker_err != null) throw worker_err;
+        }
+
+        /**
          * Packages the workspace as a standard .mallorn exchange archive (.tar.zst or .zip)
          */
         public static void pack_mallorn_archive (string project_dir, string output_path) throws GLib.Error {
@@ -390,6 +410,28 @@ author = "%s"
                 var py_proc = new Subprocess.newv (py_argv, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_PIPE);
                 py_proc.wait_check ();
             }
+        }
+
+        /**
+         * Unpacks a .mallorn exchange archive asynchronously on a worker thread.
+         */
+        public static async ProjectConfig unpack_mallorn_archive_async (string mallorn_path, string target_dir) throws GLib.Error {
+            ProjectConfig? cfg = null;
+            GLib.Error? worker_err = null;
+            new GLib.Thread<void> ("mallorn-unpack", () => {
+                try {
+                    cfg = unpack_mallorn_archive (mallorn_path, target_dir);
+                } catch (GLib.Error e) {
+                    worker_err = e;
+                }
+                GLib.Idle.add (() => {
+                    unpack_mallorn_archive_async.callback ();
+                    return false;
+                });
+            });
+            yield;
+            if (worker_err != null) throw worker_err;
+            return cfg;
         }
 
         /**

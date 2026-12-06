@@ -26,6 +26,9 @@ namespace Imladris.Runners {
         public Gee.ArrayList<TsDiagnostic> diagnostics { get; private set; default = new Gee.ArrayList<TsDiagnostic> (); }
     }
 
+    /**
+     * Runs TypeScript files and inline snippets through Node, Deno, or Bun.
+     */
     public class TypeScriptRunner : GLib.Object {
 
         private static GLib.Regex? ansi_regex = null;

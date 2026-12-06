@@ -1227,9 +1227,11 @@ namespace Imladris.Core {
                 string hex = accent.get_hex_color ();
                 string fg = (accent == GnomeAccent.YELLOW) ? "#1e1e1e" : "#ffffff";
                 string css = """
-                    @define-color accent_color %s;
-                    @define-color accent_bg_color %s;
-                    @define-color accent_fg_color %s;
+                    :root {
+                        --accent-color: %s;
+                        --accent-bg-color: %s;
+                        --accent-fg-color: %s;
+                    }
                 """.printf (hex, hex, fg);
 
                 if (accent_css_provider == null) {

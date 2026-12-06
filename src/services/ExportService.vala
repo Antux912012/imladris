@@ -29,6 +29,9 @@ namespace Imladris.Services {
         string markdown_body
     ) throws GLib.Error;
 
+    /**
+     * Exports documents to HTML, PDF, ODT, ODP, PPTX, and RTF formats.
+     */
     public class ExportService : GLib.Object {
 
         private static string escape_r_single_quoted (string s) {
@@ -680,9 +683,9 @@ namespace Imladris.Services {
                                 if (!bib_ok) {
                                     throw new GLib.IOError.FAILED (@"$(bib_tool) failed for '$(stem)': $(bib_log.strip ())");
                                 }
-                                tex_ok = run_tool_process_with_output (engine, { "-interaction=nonstopmode", "-file-line-error", base_name }, src_dir, out tex_log, tex_env);
+                                tex_ok = run_tool_process_with_output (engine, { "-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", base_name }, src_dir, out tex_log, tex_env);
                                 if (tex_ok) {
-                                    tex_ok = run_tool_process_with_output (engine, { "-interaction=nonstopmode", "-file-line-error", base_name }, src_dir, out tex_log, tex_env);
+                                    tex_ok = run_tool_process_with_output (engine, { "-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", base_name }, src_dir, out tex_log, tex_env);
                                 }
                             }
                             string log_file_path = GLib.Path.build_filename (src_dir, @"$(stem).log");
@@ -691,7 +694,7 @@ namespace Imladris.Services {
                                 string log_tmp = "";
                                 try { GLib.FileUtils.get_contents (log_file_path, out log_tmp); } catch (GLib.Error e) {}
                                 if (!log_tmp.contains ("Rerun to get")) break;
-                                tex_ok = run_tool_process_with_output (engine, { "-interaction=nonstopmode", "-file-line-error", base_name }, src_dir, out tex_log, tex_env);
+                                tex_ok = run_tool_process_with_output (engine, { "-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", base_name }, src_dir, out tex_log, tex_env);
                                 extra_passes++;
                             }
                         }

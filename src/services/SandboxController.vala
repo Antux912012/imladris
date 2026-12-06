@@ -207,22 +207,31 @@ numpy>=1.24.0
 
             string py_bin = Path.build_filename (project_path, ".venv", "bin", "python");
             string kernel_json_path = Path.build_filename (kernel_spec_dir, "kernel.json");
-            string kernel_json_content = """{
-  "argv": [
-    "%s",
-    "-m",
-    "ipykernel_launcher",
-    "-f",
-    "{connection_file}"
-  ],
-  "display_name": "Python 3 (Imladris Sandbox)",
-  "language": "python",
-  "metadata": {
-    "debugger": true
-  }
-}
-""".printf (py_bin);
-            FileUtils.set_contents (kernel_json_path, kernel_json_content);
+            var b = new Json.Builder ();
+            b.begin_object ();
+            b.set_member_name ("argv");
+            b.begin_array ();
+            b.add_string_value (py_bin);
+            b.add_string_value ("-m");
+            b.add_string_value ("ipykernel_launcher");
+            b.add_string_value ("-f");
+            b.add_string_value ("{connection_file}");
+            b.end_array ();
+            b.set_member_name ("display_name");
+            b.add_string_value ("Python 3 (Imladris Sandbox)");
+            b.set_member_name ("language");
+            b.add_string_value ("python");
+            b.set_member_name ("metadata");
+            b.begin_object ();
+            b.set_member_name ("debugger");
+            b.add_boolean_value (true);
+            b.end_object ();
+            b.end_object ();
+
+            var gen = new Json.Generator ();
+            gen.set_root (b.get_root ());
+            gen.pretty = true;
+            FileUtils.set_contents (kernel_json_path, gen.to_data (null));
         }
 
         /**

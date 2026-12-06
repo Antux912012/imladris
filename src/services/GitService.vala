@@ -71,6 +71,9 @@ namespace Imladris.Services {
         }
     }
 
+    /**
+     * Runs async Git status, diff, commit, and branch operations for a workspace.
+     */
     public class GitService : GLib.Object {
         private const uint DEFAULT_TIMEOUT_SECONDS = 30;
 

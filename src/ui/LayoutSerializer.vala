@@ -132,7 +132,9 @@ namespace Imladris.UI {
         }
 
         public static bool load_layout (string name, RStudioDockLayoutState state) {
-            string file_path = GLib.Path.build_filename (get_layouts_dir (), name + ".json");
+            string safe_name = name.replace ("/", "_").replace ("\\", "_").replace ("..", "_");
+            string layouts_dir = get_layouts_dir ();
+            string file_path = GLib.Path.build_filename (layouts_dir, safe_name + ".json");
             if (!GLib.FileUtils.test (file_path, GLib.FileTest.EXISTS)) return false;
 
             try {

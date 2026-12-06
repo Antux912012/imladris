@@ -1,14 +1,14 @@
 # Maintainer: Antonio De Gaetano <antux912012@users.noreply.github.com>
 pkgname=imladris
-pkgver=0.46.0
+pkgver=0.46.4
 pkgrel=1
 pkgdesc="Native scientific notebook IDE for Quarto, R, Python & Jupyter with GTK4 and AI"
 arch=('x86_64')
 url="https://antux912012.github.io/imladris/"
 license=('Apache-2.0')
 depends=(
-    'gtk4>=4.14'
-    'libadwaita>=1.5'
+    'gtk4>=4.18'
+    'libadwaita>=1.8'
     'gtksourceview5>=5.10'
     'webkitgtk-6.0'
     'libsecret'

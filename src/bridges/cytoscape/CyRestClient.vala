@@ -15,9 +15,8 @@ namespace Imladris.Bridges.Cytoscape {
     }
 
     /**
-     * Bidirectional Cytoscape Desktop CyREST Client (libsoup-3.0).
-     * Handles background health discovery, CX2 network push, Nord visual style injection,
-     * automatic layout application, selected node pull sync, and SVG/PNG figure export.
+     * Connects to Cytoscape Desktop over CyREST.
+     * Pushes CX2 networks, injects Nord styles, applies layouts, and exports figures.
      */
     public class CyRestClient : GLib.Object {
         private static CyRestClient? _default = null;

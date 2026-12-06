@@ -29,6 +29,15 @@ namespace Imladris.Bridges.WebSync {
         private WebUser? _current_user = null;
         private bool _is_online = false;
 
+        public static bool is_secure_or_loopback_url (string url) {
+            string lower = url.down ();
+            if (lower.has_prefix ("https://")) return true;
+            if (lower.has_prefix ("http://localhost:") || lower == "http://localhost" || lower.has_prefix ("http://localhost/")) return true;
+            if (lower.has_prefix ("http://127.0.0.1:") || lower == "http://127.0.0.1" || lower.has_prefix ("http://127.0.0.1/")) return true;
+            if (lower.has_prefix ("http://[::1]:") || lower == "http://[::1]" || lower.has_prefix ("http://[::1]/")) return true;
+            return false;
+        }
+
         public string instance_url {
             get { return _instance_url; }
             set {
@@ -38,8 +47,10 @@ namespace Imladris.Bridges.WebSync {
                 }
                 if (trimmed.length == 0) {
                     _instance_url = "http://localhost:8787";
-                } else {
+                } else if (is_secure_or_loopback_url (trimmed)) {
                     _instance_url = trimmed;
+                } else {
+                    warning ("Rejected insecure non-loopback WebSync URL: %s", trimmed);
                 }
                 save_config_metadata ();
             }
@@ -373,6 +384,10 @@ namespace Imladris.Bridges.WebSync {
         }
 
         public async WebUser login_async (string target_url, string email, string password) throws GLib.Error {
+            string trimmed_target = target_url.strip ();
+            if (trimmed_target.length > 0 && !is_secure_or_loopback_url (trimmed_target)) {
+                throw new GLib.IOError.PERMISSION_DENIED ("Remote WebSync authentication requires HTTPS.");
+            }
             this.instance_url = target_url;
 
             var b = new Json.Builder ();
@@ -401,6 +416,10 @@ namespace Imladris.Bridges.WebSync {
             string password,
             string? invite_token = null
         ) throws GLib.Error {
+            string trimmed_target = target_url.strip ();
+            if (trimmed_target.length > 0 && !is_secure_or_loopback_url (trimmed_target)) {
+                throw new GLib.IOError.PERMISSION_DENIED ("Remote WebSync registration requires HTTPS.");
+            }
             this.instance_url = target_url;
 
             var b = new Json.Builder ();

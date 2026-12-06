@@ -5,9 +5,9 @@
 
 /* Tier 1: Modern Libadwaita Top Header & Category Bar */
 .imladris-topbar {
-    background-color: @headerbar_bg_color;
-    color: @headerbar_fg_color;
-    border-bottom: 1px solid @borders;
+    background-color: var(--headerbar-bg-color);
+    color: var(--headerbar-fg-color);
+    border-bottom: 1px solid var(--border-color);
     min-height: 36px;
     padding: 2px 8px;
 }
@@ -15,7 +15,7 @@
 /* Category Switcher Tabs - Modern Libadwaita Segmented Style */
 .ribbon-tab-btn {
     background: transparent;
-    color: alpha(@window_fg_color, 0.75);
+    color: color-mix(in srgb, var(--window-fg-color) 75%, transparent);
     border-radius: 6px;
     border: none;
     padding: 4px 12px;
@@ -25,16 +25,16 @@
     transition: all 120ms ease;
 }
 .ribbon-tab-btn:hover {
-    color: @window_fg_color;
-    background-color: alpha(@window_fg_color, 0.08);
+    color: var(--window-fg-color);
+    background-color: color-mix(in srgb, var(--window-fg-color) 8%, transparent);
 }
 .ribbon-tab-btn:checked {
-    color: @accent_color;
-    background-color: alpha(@accent_color, 0.14);
+    color: var(--accent-color);
+    background-color: color-mix(in srgb, var(--accent-color) 14%, transparent);
 }
 .ribbon-tab-packages:checked {
-    color: @accent_color;
-    background-color: alpha(@accent_bg_color, 0.16);
+    color: var(--accent-color);
+    background-color: color-mix(in srgb, var(--accent-bg-color) 16%, transparent);
 }
 
 /* Environment Target Pill */
@@ -47,21 +47,21 @@
 }
 
 .target-env-pill.sandboxed {
-    background-color: alpha(@success_color, 0.16);
-    color: @success_color;
-    border: 1px solid alpha(@success_color, 0.35);
+    background-color: color-mix(in srgb, var(--success-color) 16%, transparent);
+    color: var(--success-color);
+    border: 1px solid color-mix(in srgb, var(--success-color) 35%, transparent);
 }
 
 .target-env-pill.system {
-    background-color: alpha(@warning_color, 0.16);
-    color: @warning_color;
-    border: 1px solid alpha(@warning_color, 0.35);
+    background-color: color-mix(in srgb, var(--warning-color) 16%, transparent);
+    color: var(--warning-color);
+    border: 1px solid color-mix(in srgb, var(--warning-color) 35%, transparent);
 }
 
 /* Tier 2: Dynamic Modern Ribbon Deck */
 .ribbon-deck {
-    background-color: @window_bg_color;
-    border-bottom: 1px solid @borders;
+    background-color: var(--window-bg-color);
+    border-bottom: 1px solid var(--border-color);
     padding: 2px 8px;
     min-height: 42px;
 }
@@ -76,11 +76,11 @@
     transition: background 120ms ease;
 }
 .ribbon-tool-btn:hover {
-    background-color: alpha(@window_fg_color, 0.08);
+    background-color: color-mix(in srgb, var(--window-fg-color) 8%, transparent);
 }
 .ribbon-tool-btn:checked {
-    background-color: alpha(@accent_bg_color, 0.20);
-    color: @accent_color;
+    background-color: color-mix(in srgb, var(--accent-bg-color) 20%, transparent);
+    color: var(--accent-color);
 }
 
 /* Compact Ribbon Button */
@@ -94,14 +94,14 @@
     transition: background 120ms ease;
 }
 .ribbon-compact-btn:checked {
-    background-color: alpha(@accent_bg_color, 0.20);
-    color: @accent_color;
+    background-color: color-mix(in srgb, var(--accent-bg-color) 20%, transparent);
+    color: var(--accent-color);
 }
 
 /* Tier 3: Quick Access Strip & Document Tab Bar */
 .imladris-subbar {
-    background-color: @headerbar_bg_color;
-    border-bottom: 1px solid @borders;
+    background-color: var(--headerbar-bg-color);
+    border-bottom: 1px solid var(--border-color);
     min-height: 30px;
     padding: 0 4px;
 }
@@ -119,42 +119,42 @@
     min-height: 20px;
     padding: 0;
     border-radius: 3px;
-    border: 1px solid alpha(@borders, 0.9);
-    background-color: alpha(@view_fg_color, 0.04);
+    border: 1px solid color-mix(in srgb, var(--border-color) 90%, transparent);
+    background-color: color-mix(in srgb, var(--view-fg-color) 4%, transparent);
     transition: background-color 80ms ease, border-color 80ms ease;
 }
 .table-cell-btn.table-cell-selected {
-    background-color: alpha(@accent_bg_color, 0.35);
-    border-color: @accent_bg_color;
+    background-color: color-mix(in srgb, var(--accent-bg-color) 35%, transparent);
+    border-color: var(--accent-bg-color);
 }
 
 /* Bottom Status Bar (GNOME / Pantheon HIG Harmonized) */
 .imladris-statusbar {
-    background-color: @headerbar_bg_color;
-    color: @headerbar_fg_color;
-    border-top: 1px solid @borders;
+    background-color: var(--headerbar-bg-color);
+    color: var(--headerbar-fg-color);
+    border-top: 1px solid var(--border-color);
     min-height: 30px;
     padding: 2px 12px;
     font-size: 0.80rem;
 }
 .status-badge {
-    background-color: alpha(@accent_bg_color, 0.16);
-    color: @accent_color;
-    border: 1px solid alpha(@accent_color, 0.28);
+    background-color: color-mix(in srgb, var(--accent-bg-color) 16%, transparent);
+    color: var(--accent-color);
+    border: 1px solid color-mix(in srgb, var(--accent-color) 28%, transparent);
     border-radius: 6px;
     padding: 1px 8px;
     font-weight: 600;
     font-size: 0.76rem;
 }
 .status-badge.env-sandboxed {
-    background-color: alpha(@success_color, 0.15);
-    color: @success_color;
-    border-color: alpha(@success_color, 0.32);
+    background-color: color-mix(in srgb, var(--success-color) 15%, transparent);
+    color: var(--success-color);
+    border-color: color-mix(in srgb, var(--success-color) 32%, transparent);
 }
 .status-badge.env-standard {
-    background-color: alpha(@warning_color, 0.15);
-    color: @warning_color;
-    border-color: alpha(@warning_color, 0.32);
+    background-color: color-mix(in srgb, var(--warning-color) 15%, transparent);
+    color: var(--warning-color);
+    border-color: color-mix(in srgb, var(--warning-color) 32%, transparent);
 }
 .numeric {
     font-variant-numeric: tabular-nums;
@@ -164,24 +164,24 @@
  * Phase 1.1.3 RStudio 4-Quadrant Drag-and-Drop Docking System Styles
  * ===================================================================== */
 .rstudio-dock-grid {
-    background-color: @window_bg_color;
+    background-color: var(--window-bg-color);
 }
 
 .rstudio-quadrant {
-    background-color: @view_bg_color;
-    border: 1px solid @borders;
+    background-color: var(--view-bg-color);
+    border: 1px solid var(--border-color);
 }
 
 .rstudio-quadrant-header {
-    background-color: shade(@headerbar_bg_color, 0.97);
-    border-bottom: 1px solid @borders;
+    background-color: color-mix(in srgb, var(--headerbar-bg-color), black 3.0%);
+    border-bottom: 1px solid var(--border-color);
     min-height: 36px;
     padding: 2px 6px;
 }
 
 .dock-header-drop-active {
-    background-color: alpha(@accent_bg_color, 0.22);
-    border-bottom: 2px solid @accent_color;
+    background-color: color-mix(in srgb, var(--accent-bg-color) 22%, transparent);
+    border-bottom: 2px solid var(--accent-color);
 }
 
 .dock-tab-btn {
@@ -197,21 +197,21 @@
 
 .dock-tab-btn:hover {
     opacity: 1.0;
-    background-color: alpha(@accent_bg_color, 0.08);
+    background-color: color-mix(in srgb, var(--accent-bg-color) 8%, transparent);
 }
 
 .dock-tab-active {
     opacity: 1.0;
     font-weight: 700;
-    color: @accent_color;
-    background-color: @view_bg_color;
-    border-color: @borders;
-    border-bottom: 2px solid @accent_bg_color;
+    color: var(--accent-color);
+    background-color: var(--view-bg-color);
+    border-color: var(--border-color);
+    border-bottom: 2px solid var(--accent-bg-color);
 }
 
 .dock-tab-popped-out {
     opacity: 0.85;
-    color: @accent_color;
+    color: var(--accent-color);
     font-style: italic;
 }
 
@@ -220,35 +220,35 @@
     padding: 2px 10px;
     font-size: 0.76rem;
     font-weight: 600;
-    border: 1px solid alpha(@borders, 0.9);
+    border: 1px solid color-mix(in srgb, var(--border-color) 90%, transparent);
 }
 
 .web-sync-pill.synced {
-    background-color: alpha(@success_color, 0.16);
-    color: @success_color;
-    border-color: alpha(@success_color, 0.35);
+    background-color: color-mix(in srgb, var(--success-color) 16%, transparent);
+    color: var(--success-color);
+    border-color: color-mix(in srgb, var(--success-color) 35%, transparent);
 }
 
 .web-sync-pill.pending {
-    background-color: alpha(@warning_color, 0.18);
-    color: @warning_color;
-    border-color: alpha(@warning_color, 0.38);
+    background-color: color-mix(in srgb, var(--warning-color) 18%, transparent);
+    color: var(--warning-color);
+    border-color: color-mix(in srgb, var(--warning-color) 38%, transparent);
 }
 
 .web-sync-pill.conflict {
-    background-color: alpha(@error_color, 0.18);
-    color: @error_color;
-    border-color: alpha(@error_color, 0.40);
+    background-color: color-mix(in srgb, var(--error-color) 18%, transparent);
+    color: var(--error-color);
+    border-color: color-mix(in srgb, var(--error-color) 40%, transparent);
 }
 
 .web-sync-pill.offline {
-    background-color: alpha(@window_fg_color, 0.08);
-    color: alpha(@window_fg_color, 0.72);
+    background-color: color-mix(in srgb, var(--window-fg-color) 8%, transparent);
+    color: color-mix(in srgb, var(--window-fg-color) 72%, transparent);
 }
 
 .dock-drop-overlay {
-    border: 2px solid @accent_bg_color;
-    background-color: alpha(@accent_bg_color, 0.14);
+    border: 2px solid var(--accent-bg-color);
+    background-color: color-mix(in srgb, var(--accent-bg-color) 14%, transparent);
     border-radius: 6px;
     margin: 6px;
 }
@@ -264,8 +264,8 @@
 }
 
 .dock-center-crosshair:hover {
-    background-color: @accent_bg_color;
-    border: 1px solid @accent_fg_color;
+    background-color: var(--accent-bg-color);
+    border: 1px solid var(--accent-fg-color);
     opacity: 0.85;
 }
 
@@ -278,8 +278,8 @@
 }
 
 .dock-subtoolbar {
-    background-color: shade(@view_bg_color, 0.96);
-    border-bottom: 1px solid @borders;
+    background-color: color-mix(in srgb, var(--view-bg-color), black 4.0%);
+    border-bottom: 1px solid var(--border-color);
     padding: 2px 6px;
 }
 
@@ -297,14 +297,14 @@
 }
 
 .theme-swatch-button:hover {
-    background: alpha(@window_fg_color, 0.06);
+    background: color-mix(in srgb, var(--window-fg-color) 6%, transparent);
 }
 
 .theme-circle {
     min-width: 36px;
     min-height: 36px;
     border-radius: 9999px;
-    border: 1.5px solid alpha(#000000, 0.25);
+    border: 1.5px solid color-mix(in srgb, #000000 25%, transparent);
 }
 
 .theme-circle-system {
@@ -317,16 +317,16 @@
 
 .theme-circle-sepia {
     background-color: #f5eee6;
-    border-color: alpha(#a68a68, 0.45);
+    border-color: color-mix(in srgb, #a68a68 45%, transparent);
 }
 
 .theme-circle-dark {
     background-color: #2e2e2e;
-    border-color: alpha(#ffffff, 0.28);
+    border-color: color-mix(in srgb, #ffffff 28%, transparent);
 }
 
 .theme-swatch-button.is-selected .theme-circle {
-    outline: 2.5px solid @accent_color;
+    outline: 2.5px solid var(--accent-color);
     outline-offset: 2.5px;
 }
 
@@ -334,8 +334,8 @@
     min-width: 15px;
     min-height: 15px;
     border-radius: 9999px;
-    background-color: @accent_bg_color;
-    color: @accent_fg_color;
+    background-color: var(--accent-bg-color);
+    color: var(--accent-fg-color);
     padding: 2px;
     margin-bottom: -2px;
     margin-right: -2px;
@@ -352,14 +352,14 @@
 }
 
 .accent-swatch-button:hover {
-    background: alpha(@window_fg_color, 0.08);
+    background: color-mix(in srgb, var(--window-fg-color) 8%, transparent);
 }
 
 .accent-circle {
     min-width: 26px;
     min-height: 26px;
     border-radius: 9999px;
-    border: 1px solid alpha(#000000, 0.2);
+    border: 1px solid color-mix(in srgb, #000000 20%, transparent);
     transition: transform 120ms ease, outline 120ms ease;
 }
 
@@ -368,12 +368,12 @@
 }
 
 .accent-swatch-button.is-selected .accent-circle {
-    outline: 2.5px solid @accent_color;
+    outline: 2.5px solid var(--accent-color);
     outline-offset: 2.5px;
 }
 
 .accent-check-icon {
-    color: @accent_fg_color;
+    color: var(--accent-fg-color);
 }
 
 .accent-circle-blue   { background-color: #3584e4; }
@@ -392,7 +392,7 @@ button.palette-card {
 }
 
 button.palette-card.is-selected {
-    outline: 2.5px solid @accent_color;
+    outline: 2.5px solid var(--accent-color);
     outline-offset: 1px;
 }
 
@@ -400,23 +400,14 @@ button.palette-card.is-selected {
     min-width: 18px;
     min-height: 18px;
     border-radius: 9999px;
-    background-color: @accent_bg_color;
-    color: @accent_fg_color;
+    background-color: var(--accent-bg-color);
+    color: var(--accent-fg-color);
     padding: 2px;
 }
 
 /* Eye Friendly (Sepia) Theme Overrides */
 window.eye-friendly,
 .eye-friendly {
-    @define-color window_bg_color #f5eee6;
-    @define-color window_fg_color #383431;
-    @define-color view_bg_color #faf5ee;
-    @define-color view_fg_color #2b2826;
-    @define-color headerbar_bg_color #ebe2d8;
-    @define-color headerbar_fg_color #383431;
-    @define-color card_bg_color #ede5da;
-    @define-color popover_bg_color #faf5ee;
-    @define-color borders #dcd0c2;
     --window-bg-color: #f5eee6;
     --window-fg-color: #383431;
     --view-bg-color: #faf5ee;
@@ -465,8 +456,8 @@ window.eye-friendly,
 /* Floating status pill indicator */
 .pill-indicator {
     border-radius: 9999px;
-    background-color: alpha(@window_bg_color, 0.88);
-    border: 1px solid alpha(@window_fg_color, 0.14);
+    background-color: color-mix(in srgb, var(--window-bg-color) 88%, transparent);
+    border: 1px solid color-mix(in srgb, var(--window-fg-color) 14%, transparent);
     padding: 3px 12px;
     font-size: 0.80rem;
     font-weight: 500;
@@ -480,21 +471,21 @@ window.eye-friendly,
 
 /* Semantic colors */
 .success {
-    color: @success_color;
+    color: var(--success-color);
     font-weight: bold;
 }
 
 /* Code cell card styling */
 .code-chunk-card {
     border-radius: 12px;
-    border: 1px solid alpha(@window_fg_color, 0.1);
-    background-color: @card_bg_color;
+    border: 1px solid color-mix(in srgb, var(--window-fg-color) 10%, transparent);
+    background-color: var(--card-bg-color);
     margin-bottom: 12px;
 }
 
 /* Visual Flow & Mindmap Studio Palette Sidebar */
 .mermaid-palette-sidebar {
-    background-color: @window_bg_color;
+    background-color: var(--window-bg-color);
 }
 
 .mermaid-palette-btn {
@@ -506,13 +497,13 @@ window.eye-friendly,
 }
 
 .mermaid-palette-btn:hover {
-    background-color: alpha(@accent_bg_color, 0.12);
-    color: @accent_color;
+    background-color: color-mix(in srgb, var(--accent-bg-color) 12%, transparent);
+    color: var(--accent-color);
 }
 
 .mermaid-palette-btn:checked {
-    background-color: alpha(@accent_bg_color, 0.22);
-    color: @accent_color;
+    background-color: color-mix(in srgb, var(--accent-bg-color) 22%, transparent);
+    color: var(--accent-color);
     font-weight: 700;
 }
 
@@ -556,8 +547,8 @@ window.physics-putty stack {
 
 /* Inline Chunk Output Cards */
 .inline-chunk-card {
-    background-color: alpha(@view_fg_color, 0.04);
-    border: 1px solid alpha(@borders, 0.65);
+    background-color: color-mix(in srgb, var(--view-fg-color) 4%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent);
     border-radius: 8px;
     padding: 8px 12px;
     margin: 4px 0;
@@ -569,8 +560,8 @@ window.physics-putty stack {
 
 /* Qualitative Codebook Sidebar */
 .qual-codebook-sidebar {
-    background-color: @view_bg_color;
-    border-right: 1px solid @borders;
+    background-color: var(--view-bg-color);
+    border-right: 1px solid var(--border-color);
 }
 
 

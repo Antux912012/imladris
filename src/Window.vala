@@ -3,6 +3,9 @@
 
 namespace Imladris {
 
+    /**
+     * Coordinates the main workbench window, ribbon tabs, and open document pages.
+     */
     public class Window : Adw.ApplicationWindow, Imladris.Plugins.PluginHostWindow, McpHost {
 
         private Gtk.Stack ribbon_stack;
@@ -1787,17 +1790,20 @@ namespace Imladris {
             if (fpath == null || fpath == "") return;
             try {
                 var file = GLib.File.new_for_path (fpath);
-                string name = file.get_basename ();
+                string? name = file.get_basename ();
+                if (name == null) return;
 
                 // Check if opening an RStudio .Rproj or .mallorn project marker / archive
                 if (name.has_suffix (".mallorn") || name.has_suffix (".Rproj")) {
-                    if (name.has_suffix (".mallorn") && MallornManager.is_mallorn_archive (fpath)) {
+                    var fparent = file.get_parent ();
+                    string? fparent_path = (fparent != null) ? fparent.get_path () : null;
+                    if (name.has_suffix (".mallorn") && MallornManager.is_mallorn_archive (fpath) && fparent_path != null) {
                         string dest_dir = GLib.Path.build_filename (
-                            file.get_parent ().get_path (),
+                            fparent_path,
                             name.substring (0, name.length - 8)
                         );
                         try {
-                            var unpacked_cfg = MallornManager.unpack_mallorn_archive (fpath, dest_dir);
+                            var unpacked_cfg = yield MallornManager.unpack_mallorn_archive_async (fpath, dest_dir);
                             update_environment_badge (unpacked_cfg.project_type);
                             var d = get_active_document ();
                             if (d != null) {
@@ -1815,14 +1821,13 @@ namespace Imladris {
                         } catch (GLib.Error e) {
                             warning ("Failed to unpack mallorn archive: %s", e.message);
                         }
-                    } else {
+                    } else if (fparent_path != null) {
                         // Opened an .Rproj or .mallorn project file in a project folder
-                        var proj_dir = file.get_parent ();
-                        var ptype = Services.SandboxController.detect_project_type (proj_dir.get_path ());
+                        var ptype = Services.SandboxController.detect_project_type (fparent_path);
                         update_environment_badge (ptype);
                         string[] candidates = { "analysis.qmd", "report.Rmd", "notebook.ipynb", "index.qmd", "main.R", "main.py" };
                         foreach (var cand in candidates) {
-                            string cand_path = GLib.Path.build_filename (proj_dir.get_path (), cand);
+                            string cand_path = GLib.Path.build_filename (fparent_path, cand);
                             if (GLib.FileUtils.test (cand_path, GLib.FileTest.EXISTS)) {
                                 yield open_file_from_path (cand_path);
                                 return;
@@ -2070,7 +2075,9 @@ namespace Imladris {
             }
 
             var project_dir = doc.file_location.get_parent ();
-            string proj_name = project_dir.get_basename ();
+            string? project_dir_path = (project_dir != null) ? project_dir.get_path () : null;
+            if (project_dir == null || project_dir_path == null) return;
+            string proj_name = project_dir.get_basename () ?? "workspace";
 
             var dialog = new Gtk.FileDialog () {
                 title = "Export Portable .mallorn Archive (1:1 RStudio)",
@@ -2082,9 +2089,9 @@ namespace Imladris {
                 var file = yield dialog.save (this, null);
                 if (file != null && file.get_path () != null) {
                     yield save_document_async ();
-                    doc.append_console_log (@"▶ Packaging workspace '$proj_name' into $(file.get_basename ())...");
+                    doc.append_console_log (@"▶ Packaging workspace '$proj_name' into $(file.get_basename () ?? "archive.mallorn")...");
                     try {
-                        MallornManager.pack_mallorn_archive (project_dir.get_path (), file.get_path ());
+                        yield MallornManager.pack_mallorn_archive_async (project_dir_path, file.get_path ());
                         doc.append_console_log (@"✔ Successfully packed .mallorn archive to $(file.get_path ())");
                     } catch (GLib.Error e) {
                         doc.append_console_log (@"✖ Failed to create .mallorn archive: $(e.message)");

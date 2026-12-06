@@ -23,6 +23,9 @@ namespace Imladris.Runners {
         public Gee.ArrayList<LatexDiagnostic> diagnostics { get; private set; default = new Gee.ArrayList<LatexDiagnostic> (); }
     }
 
+    /**
+     * Compiles LaTeX documents with -no-shell-escape and parses build diagnostics.
+     */
     public class LatexBuildRunner : GLib.Object {
 
         public static string? find_tex_engine (string? working_dir = null, string? preferred = null) {
@@ -124,7 +127,7 @@ namespace Imladris.Runners {
                 string latexmk_mode = (tex_src.contains ("fontspec") || tex_src.contains ("unicode-math") || tex_src.contains ("\\setmainfont")) ? "-xelatex" : "-pdf";
                 exit_code = yield run_tex_cmd (
                     "latexmk",
-                    { latexmk_mode, "-interaction=nonstopmode", "-file-line-error", "-synctex=1", base_name },
+                    { latexmk_mode, "-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", "-synctex=1", base_name },
                     work_dir,
                     cancellable,
                     out out_log
@@ -140,7 +143,7 @@ namespace Imladris.Runners {
             } else {
                 exit_code = yield run_tex_cmd (
                     engine,
-                    { "-interaction=nonstopmode", "-file-line-error", "-synctex=1", base_name },
+                    { "-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", "-synctex=1", base_name },
                     work_dir,
                     cancellable,
                     out out_log
@@ -157,7 +160,7 @@ namespace Imladris.Runners {
                         string pass2;
                         exit_code = yield run_tex_cmd (
                             engine,
-                            { "-interaction=nonstopmode", "-file-line-error", "-synctex=1", base_name },
+                            { "-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", "-synctex=1", base_name },
                             work_dir,
                             cancellable,
                             out pass2
@@ -167,7 +170,7 @@ namespace Imladris.Runners {
                             string pass3;
                             exit_code = yield run_tex_cmd (
                                 engine,
-                                { "-interaction=nonstopmode", "-file-line-error", "-synctex=1", base_name },
+                                { "-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", "-synctex=1", base_name },
                                 work_dir,
                                 cancellable,
                                 out pass3
@@ -189,7 +192,7 @@ namespace Imladris.Runners {
                     string rerun_out;
                     exit_code = yield run_tex_cmd (
                         engine,
-                        { "-interaction=nonstopmode", "-file-line-error", "-synctex=1", base_name },
+                        { "-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", "-synctex=1", base_name },
                         work_dir,
                         cancellable,
                         out rerun_out

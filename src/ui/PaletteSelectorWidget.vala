@@ -77,26 +77,20 @@ namespace Imladris.UI {
 
         private Gtk.Button build_palette_card (RewaitaPalette pal) {
             var btn = new Gtk.Button ();
+            string safe_id = pal.id.replace (" ", "-").replace ("_", "-");
+            string card_cls = @"palette-card-$safe_id";
             btn.add_css_class ("flat");
             btn.add_css_class ("palette-card");
+            btn.add_css_class (card_cls);
             btn.tooltip_text = pal.name;
 
-            string card_css = """
-                button.palette-card {
-                    background-color: %s;
-                    color: %s;
-                    border: 1px solid alpha(%s, 0.22);
-                    border-radius: 12px;
-                    padding: 10px 12px;
-                }
-                button.palette-card:hover {
-                    border-color: alpha(%s, 0.45);
-                }
-            """.printf (pal.view_bg, pal.window_fg, pal.window_fg, pal.window_fg);
-
-            var card_prov = new Gtk.CssProvider ();
-            card_prov.load_from_string (card_css);
-            btn.get_style_context ().add_provider (card_prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 20);
+            var css_sb = new GLib.StringBuilder ();
+            css_sb.append_printf (
+                "button.%s { background-color: %s; color: %s; border: 1px solid color-mix(in srgb, %s 22%%, transparent); border-radius: 12px; padding: 10px 12px; }\n"
+                + "button.%s:hover { border-color: color-mix(in srgb, %s 45%%, transparent); }\n",
+                card_cls, pal.view_bg, pal.window_fg, pal.window_fg,
+                card_cls, pal.window_fg
+            );
 
             var vbox = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
 
@@ -128,16 +122,24 @@ namespace Imladris.UI {
 
             // 6-swatch ANSI/syntax color row
             var swatch_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 5);
+            int sw_idx = 0;
             foreach (string hex in pal.swatches) {
                 var sw = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0) {
                     width_request = 18,
                     height_request = 14
                 };
+                string sw_cls = @"palette-swatch-$safe_id-$sw_idx";
                 sw.add_css_class ("palette-swatch");
-                var sw_prov = new Gtk.CssProvider ();
-                sw_prov.load_from_string (".palette-swatch { background-color: %s; border-radius: 4px; }".printf (hex));
-                sw.get_style_context ().add_provider (sw_prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 20);
+                sw.add_css_class (sw_cls);
+                css_sb.append_printf (".%s { background-color: %s; border-radius: 4px; }\n", sw_cls, hex);
                 swatch_row.append (sw);
+                sw_idx++;
+            }
+            var disp = Gdk.Display.get_default ();
+            if (disp != null) {
+                var card_prov = new Gtk.CssProvider ();
+                card_prov.load_from_string (css_sb.str);
+                Core.SettingsManager.add_css_provider_for_display (disp, card_prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 20);
             }
             vbox.append (swatch_row);
 

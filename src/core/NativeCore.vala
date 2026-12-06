@@ -5,6 +5,9 @@ using GLib;
 
 namespace Imladris.Core {
 
+    /**
+     * Extracts document outlines and TypeScript symbol trees using native GLib parsers.
+     */
     public class NativeCore : GLib.Object {
 
         private static GLib.Regex? ts_decl_regex = null;

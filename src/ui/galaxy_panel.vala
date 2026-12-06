@@ -46,6 +46,9 @@ namespace Imladris.UI {
 
         private string active_history_name = "Galaxy History";
         private string active_history_id = "";
+        private ulong cred_loaded_hid = 0;
+        private ulong auth_changed_hid = 0;
+        private ulong err_occurred_hid = 0;
 
         /**
          * Emitted when user clicks to inject an R or Python code chunk into the manuscript.
@@ -79,7 +82,7 @@ namespace Imladris.UI {
             connect_signals ();
 
             // Probe connection on launch if credentials exist, or when async keyring completes
-            client.credentials_loaded.connect ((has_key) => {
+            cred_loaded_hid = client.credentials_loaded.connect ((has_key) => {
                 if (has_key) {
                     probe_connection_and_refresh ();
                 }
@@ -241,7 +244,7 @@ namespace Imladris.UI {
          * Connects event handlers to client state notifications.
          */
         private void connect_signals () {
-            client.authenticated_changed.connect ((auth_state) => {
+            auth_changed_hid = client.authenticated_changed.connect ((auth_state) => {
                 string server_name = extract_host (client.server_url);
                 if (auth_state) {
                     update_status_display (true, @"$(server_name) • Connected");
@@ -250,9 +253,31 @@ namespace Imladris.UI {
                 }
             });
 
-            client.error_occurred.connect ((msg) => {
+            err_occurred_hid = client.error_occurred.connect ((msg) => {
                 update_status_display (false, "Error: " + msg);
             });
+        }
+
+        /**
+         * Disconnects GalaxyClient signal handlers before panel disposal.
+         */
+        public void cleanup () {
+            if (datasets_cancellable != null) {
+                datasets_cancellable.cancel ();
+                datasets_cancellable = null;
+            }
+            if (cred_loaded_hid != 0) {
+                client.disconnect (cred_loaded_hid);
+                cred_loaded_hid = 0;
+            }
+            if (auth_changed_hid != 0) {
+                client.disconnect (auth_changed_hid);
+                auth_changed_hid = 0;
+            }
+            if (err_occurred_hid != 0) {
+                client.disconnect (err_occurred_hid);
+                err_occurred_hid = 0;
+            }
         }
 
         /**

@@ -6,8 +6,7 @@ using GLib;
 namespace Imladris.Qual {
 
     /**
-     * Workspace-scoped coordinator managing .imladris-qual.db, active Domain Profile,
-     * Blinded Dual-Coding state, and Pivot Matrix / Quarto Table / CSV-TSV exports.
+     * Represents one aggregated matrix cell row for evidence export.
      */
     public class EvidenceMatrixRow : GLib.Object {
         public string entity_label { get; set; default = ""; }
@@ -23,6 +22,9 @@ namespace Imladris.Qual {
         public string first_span_id { get; set; default = ""; }
     }
 
+    /**
+     * Coordinates workspace SQLite state, domain profiles, and evidence exports.
+     */
     public class QualWorkspaceService : GLib.Object {
         private static Gee.HashMap<string, QualWorkspaceService>? instances = null;
 

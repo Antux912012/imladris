@@ -182,6 +182,9 @@ namespace Imladris.UI {
             if (qual_panel != null) {
                 qual_panel.cleanup ();
             }
+            if (galaxy_panel != null) {
+                galaxy_panel.cleanup ();
+            }
             detach_all ();
             panels.clear ();
         }
@@ -1811,6 +1814,7 @@ namespace Imladris.UI {
             } else if (norm_engine == "ts" || norm_engine == "typescript") {
                 string? proj_dir = doc_page.current_project_dir != "" ? doc_page.current_project_dir : null;
                 var ts_res = yield Runners.TypeScriptRunner.run_snippet_async (code, proj_dir, cancellable);
+                if (doc_page == null || (cancellable != null && cancellable.is_cancelled ())) return;
                 double elapsed_ms = (GLib.get_monotonic_time () - start_us) / 1000.0;
                 var combined = new GLib.StringBuilder ();
                 if (ts_res.stdout_text.strip ().length > 0) {

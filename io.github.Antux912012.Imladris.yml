@@ -8,7 +8,7 @@ command: imladris
 add-extensions:
   io.github.Antux912012.Imladris.Toolchain:
     directory: toolchain
-    version: '50'
+    version: '51'
     add-ld-path: lib
     autodelete: true
     no-autodownload: true

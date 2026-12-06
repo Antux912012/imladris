@@ -17,6 +17,7 @@ namespace Imladris.UI {
         private Gtk.Button? local_model_download_button;
         private Gtk.Button? local_model_cancel_button;
         private Cancellable? local_model_cancellable;
+        private ulong copilot_auth_hid = 0;
 
         public AiSettingsDialog () {
             Object (title: "AI Engine & Model Configuration");
@@ -25,6 +26,10 @@ namespace Imladris.UI {
             this.closed.connect (() => {
                 if (local_model_cancellable != null) {
                     local_model_cancellable.cancel ();
+                }
+                if (copilot_auth_hid != 0) {
+                    Imladris.AI.CopilotAuthService.get_default ().disconnect (copilot_auth_hid);
+                    copilot_auth_hid = 0;
                 }
             });
 
@@ -194,7 +199,7 @@ namespace Imladris.UI {
 
             update_copilot_ui (copilot_auth, copilot_status_row, copilot_auth_btn);
 
-            copilot_auth.auth_state_changed.connect ((signed_in, uname) => {
+            copilot_auth_hid = copilot_auth.auth_state_changed.connect ((signed_in, uname) => {
                 update_copilot_ui (copilot_auth, copilot_status_row, copilot_auth_btn);
             });
 

@@ -6,6 +6,9 @@ using Imladris.UI;
 
 namespace Imladris {
 
+    /**
+     * Manages one open document tab, its source editor, console, and preview pane.
+     */
     public class DocumentPage : Gtk.Box {
 
         public GtkSource.View source_view { get; private set; }

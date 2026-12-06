@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 project('imladris', 'vala', 'c',
-  version: '0.46.3',
+  version: '0.46.4',
   default_options: ['warning_level=1']
 )
 
@@ -16,8 +16,8 @@ m_dep = cc.find_library('m', required: false)
 core_inc = include_directories('src/core')
 
 deps = [
-  dependency('gtk4', version: '>= 4.14'),
-  dependency('libadwaita-1', version: '>= 1.5'),
+  dependency('gtk4', version: '>= 4.18'),
+  dependency('libadwaita-1', version: '>= 1.8'),
   dependency('gtksourceview-5', version: '>= 5.10'),
   dependency('webkitgtk-6.0'),
   dependency('javascriptcoregtk-6.0'),

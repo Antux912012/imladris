@@ -664,9 +664,13 @@ namespace Imladris.UI {
                 }
                 dispatch_r_install (r_cmd, repo_spec);
             } else {
+                if (repo_spec.has_prefix ("http://") || repo_spec.has_prefix ("git+http://")) {
+                    status_changed ("Rejected insecure http:// GitHub URL; use https://.");
+                    return;
+                }
                 string git_url = repo_spec.has_prefix ("git+")
                     ? repo_spec
-                    : (repo_spec.has_prefix ("http://") || repo_spec.has_prefix ("https://")
+                    : (repo_spec.has_prefix ("https://")
                         ? @"git+$repo_spec"
                         : @"git+https://github.com/$repo_spec.git");
 
