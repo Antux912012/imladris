@@ -68,7 +68,11 @@ namespace Imladris.AI {
             }
 
             string home = GLib.Environment.get_home_dir ();
+            string? snap_real_home = GLib.Environment.get_variable ("SNAP_REAL_HOME");
+            string eff_home = (snap_real_home != null && snap_real_home.length > 0) ? snap_real_home : home;
             string[] candidates = {
+                GLib.Path.build_filename (eff_home, "Models", ELROND_MINI_FILENAME),
+                GLib.Path.build_filename (eff_home, "Models", "Elrond", ELROND_MINI_FILENAME),
                 GLib.Path.build_filename (home, "Models", ELROND_MINI_FILENAME),
                 GLib.Path.build_filename (home, "Models", "Elrond", ELROND_MINI_FILENAME),
                 DEVDISK_ELROND_PATH

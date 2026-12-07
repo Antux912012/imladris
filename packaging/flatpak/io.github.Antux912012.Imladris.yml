@@ -4,6 +4,10 @@ id: io.github.Antux912012.Imladris
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.vala
+build-options:
+  append-path: /usr/lib/sdk/vala/bin
 command: imladris
 finish-args:
   - --share=ipc
@@ -12,6 +16,9 @@ finish-args:
   - --socket=wayland
   - --device=dri
   - --talk-name=org.freedesktop.Flatpak
+  - --env=GSETTINGS_BACKEND=dconf
+  - --talk-name=ca.desrt.dconf
+  - --filesystem=xdg-run/dconf
   - --filesystem=xdg-documents
   - --filesystem=xdg-download
   - --filesystem=xdg-cache/imladris:create
@@ -29,3 +36,7 @@ modules:
     sources:
       - type: dir
         path: ../..
+      - type: git
+        url: https://github.com/Antux912012/Sulimo.git
+        tag: v0.4.0
+        dest: subprojects/sulimo

@@ -1,6 +1,6 @@
 pkgbase = imladris
 	pkgdesc = Native scientific notebook IDE for Quarto, R, Python & Jupyter with GTK4 and AI
-	pkgver = 0.46.0
+	pkgver = 0.47.0
 	pkgrel = 1
 	url = https://antux912012.github.io/imladris/
 	arch = x86_64
@@ -10,8 +10,9 @@ pkgbase = imladris
 	makedepends = vala>=0.56
 	makedepends = pkgconf
 	makedepends = gcc
-	depends = gtk4>=4.14
-	depends = libadwaita>=1.5
+	makedepends = vulkan-headers
+	depends = gtk4>=4.18
+	depends = libadwaita>=1.8
 	depends = gtksourceview5>=5.10
 	depends = webkitgtk-6.0
 	depends = libsecret
@@ -32,9 +33,6 @@ pkgbase = imladris
 	depends = python-pip
 	depends = pandoc
 	depends = git
-	provides = imladris-toolchain
-	conflicts = imladris-toolchain
-	replaces = imladris-toolchain
 	optdepends = python-uv: Ultra-fast Python package installer
 	optdepends = llama.cpp: Zero-config local LLM inference engine for Elrond Assistance
 	optdepends = llama-cpp: Alternative package name for local LLM inference
@@ -42,7 +40,12 @@ pkgbase = imladris
 	optdepends = quarto-cli-bin: Quarto document, slide deck, and poster rendering
 	optdepends = texlive-basic: LaTeX PDF compilation for Quarto and R Markdown
 	optdepends = libreoffice: Presentation and spreadsheet export
-	source = imladris-0.46.0.tar.gz::https://github.com/Antux912012/imladris/archive/refs/tags/v0.46.0.tar.gz
-	sha256sums = b1f7af425003a8c28e82241af609b2f68326764a3bcdaaefabccfc99bb4f5d73
+	provides = imladris-toolchain
+	conflicts = imladris-toolchain
+	replaces = imladris-toolchain
+	source = imladris-0.47.0.tar.gz::https://github.com/Antux912012/imladris/archive/refs/tags/v0.47.0.tar.gz
+	source = sulimo::git+https://github.com/Antux912012/Sulimo.git#tag=v0.4.0
+	sha256sums = SKIP
+	sha256sums = SKIP
 
 pkgname = imladris

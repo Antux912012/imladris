@@ -20,6 +20,7 @@ apps:
     plugs:
       - home
       - network
+      - opengl
       - password-manager-service
       - removable-media
 
@@ -47,7 +48,9 @@ parts:
       - libsecret-1-dev
       - libsoup-3.0-dev
       - libsqlite3-dev
+      - libvulkan-dev
       - libwebkitgtk-6.0-dev
+      - linux-libc-dev
       - meson
       - ninja-build
       - pkg-config

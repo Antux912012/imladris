@@ -33,6 +33,7 @@ BuildRequires:  pkgconfig(gee-0.8)
 BuildRequires:  pkgconfig(sqlite3)
 BuildRequires:  pkgconfig(gio-2.0)
 BuildRequires:  pkgconfig(glib-2.0)
+BuildRequires:  vulkan-headers
 
 Requires:       hicolor-icon-theme
 Requires:       python3
@@ -85,6 +86,7 @@ export GSETTINGS_BACKEND=memory
 %files
 %doc README.md
 %{_bindir}/imladris
+%{_bindir}/sulimo-opt
 %{_datadir}/applications/io.github.Antux912012.Imladris.desktop
 %{_datadir}/metainfo/io.github.Antux912012.Imladris.metainfo.xml
 %{_datadir}/glib-2.0/schemas/io.github.Antux912012.Imladris.gschema.xml
