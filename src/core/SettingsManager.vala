@@ -227,52 +227,81 @@ namespace Imladris.Core {
 
     public enum ElrondMode {
         AUTO_DETECT = 0,
-        OLLAMA = 1,
+        SULIMO = 1,
         LM_STUDIO = 2,
-        CHERRY_STUDIO = 3,
-        ANTIGRAVITY = 4,
-        CUSTOM = 5,
-        MANAGED_LLAMA = 6,
-        SULIMO = 7;
+        COLIBRI = 3,
+        AIRLLM = 4,
+        UNSLOTH = 5,
+        HUGGINGFACE = 6,
+        ANTIGRAVITY = 7,
+        HERMES = 8,
+        PI_AGENT = 9,
+        CUSTOM = 10;
 
         public string to_string_id () {
             switch (this) {
-                case OLLAMA: return "ollama";
-                case LM_STUDIO: return "lm_studio";
-                case CHERRY_STUDIO: return "cherry_studio";
-                case ANTIGRAVITY: return "antigravity";
-                case CUSTOM: return "custom";
-                case MANAGED_LLAMA: return "managed_llama";
                 case SULIMO: return "sulimo";
+                case LM_STUDIO: return "lm_studio";
+                case COLIBRI: return "colibri";
+                case AIRLLM: return "airllm";
+                case UNSLOTH: return "unsloth";
+                case HUGGINGFACE: return "huggingface";
+                case ANTIGRAVITY: return "antigravity";
+                case HERMES: return "hermes";
+                case PI_AGENT: return "pi_agent";
+                case CUSTOM: return "custom";
                 default: return "auto";
             }
         }
 
         public static ElrondMode from_string_id (string id) {
             switch (id.down ()) {
-                case "ollama": return OLLAMA;
-                case "lm_studio": return LM_STUDIO;
+                case "sulimo":
+                case "managed_llama":
+                    return SULIMO;
+                case "lm_studio":
+                case "ollama":
                 case "cherry":
-                case "cherry_studio": return CHERRY_STUDIO;
+                case "cherry_studio":
+                    return LM_STUDIO;
+                case "colibri":
+                    return COLIBRI;
+                case "airllm":
+                    return AIRLLM;
+                case "unsloth":
+                    return UNSLOTH;
+                case "huggingface":
+                case "hf":
+                    return HUGGINGFACE;
                 case "agy":
-                case "antigravity": return ANTIGRAVITY;
-                case "custom": return CUSTOM;
-                case "managed_llama": return MANAGED_LLAMA;
-                case "sulimo": return SULIMO;
-                default: return AUTO_DETECT;
+                case "antigravity":
+                    return ANTIGRAVITY;
+                case "hermes":
+                    return HERMES;
+                case "pi_agent":
+                case "piagent":
+                case "pi":
+                    return PI_AGENT;
+                case "custom":
+                    return CUSTOM;
+                default:
+                    return AUTO_DETECT;
             }
         }
 
         public string get_display_name () {
             switch (this) {
                 case AUTO_DETECT: return "Auto-Detect Local AI (Recommended)";
-                case OLLAMA: return "Ollama (localhost:11434)";
+                case SULIMO: return "Sulimo In-Process Engine (Elrond Mini & Standard)";
                 case LM_STUDIO: return "LM Studio (localhost:1234)";
-                case CHERRY_STUDIO: return "Cherry Studio / LocalAI (localhost:23333 / 8080)";
+                case COLIBRI: return "Colibrì Local Engine (localhost:11435)";
+                case AIRLLM: return "AirLLM Local Engine (localhost:11436)";
+                case UNSLOTH: return "Unsloth Local Engine (localhost:11437)";
+                case HUGGINGFACE: return "HuggingFace Local Engine (localhost:11438)";
                 case ANTIGRAVITY: return "Antigravity CLI (agy Agent Harness)";
+                case HERMES: return "Hermes Agent Harness";
+                case PI_AGENT: return "Pi Agent Harness";
                 case CUSTOM: return "Custom Local Server";
-                case MANAGED_LLAMA: return "Imladris Managed llama.cpp";
-                case SULIMO: return "Sulimo In-Process Engine (Elrond-mini)";
                 default: return "Auto-Detect Local AI";
             }
         }

@@ -97,7 +97,7 @@ namespace Imladris.Qual {
             exec_raw ("PRAGMA synchronous=NORMAL;");
             exec_raw ("PRAGMA temp_store=MEMORY;");
             exec_raw ("PRAGMA cache_size=-8000;");
-            exec_raw ("PRAGMA busy_timeout=250;");
+            exec_raw ("PRAGMA busy_timeout=5000;");
             exec_raw ("PRAGMA foreign_keys=ON;");
             migrate_schema ();
         }
@@ -432,6 +432,7 @@ namespace Imladris.Qual {
                         line_end = excluded.line_end,
                         byte_start = excluded.byte_start,
                         byte_end = excluded.byte_end,
+                        source_sha256 = excluded.source_sha256,
                         excerpt = excluded.excerpt,
                         domain = excluded.domain,
                         code_id = excluded.code_id,
@@ -452,7 +453,6 @@ namespace Imladris.Qual {
                     var prev = existing_map.get (sp.span_id);
                     if (prev != null) {
                         sp.created_utc = prev.created_utc;
-                        sp.source_sha256 = prev.source_sha256;
                     }
                     string? prev_json = prev != null ? prev.to_json () : null;
                     string new_json = sp.to_json ();

@@ -288,6 +288,27 @@ namespace Imladris.Bridges.Taniquetil {
             resolve_alphafold_model.begin (raw_query, active_cancellable, my_gen);
         }
 
+        private static string json_str (Json.Object obj, string key, string fallback = "") {
+            if (obj.has_member (key) && !obj.get_member (key).is_null () && obj.get_member (key).get_node_type () == Json.NodeType.VALUE) {
+                return obj.get_string_member (key) ?? fallback;
+            }
+            return fallback;
+        }
+
+        private static int64 json_int (Json.Object obj, string key, int64 fallback = 0) {
+            if (obj.has_member (key) && !obj.get_member (key).is_null () && obj.get_member (key).get_node_type () == Json.NodeType.VALUE) {
+                return obj.get_int_member (key);
+            }
+            return fallback;
+        }
+
+        private static double json_double (Json.Object obj, string key, double fallback = 0.0) {
+            if (obj.has_member (key) && !obj.get_member (key).is_null () && obj.get_member (key).get_node_type () == Json.NodeType.VALUE) {
+                return obj.get_double_member (key);
+            }
+            return fallback;
+        }
+
         private async string resolve_uniprot_primary_accession (string raw_query, GLib.Cancellable cancellable) {
             string q = raw_query.strip ().up ();
             string search_url = @"https://rest.uniprot.org/uniprotkb/search?query=$(GLib.Uri.escape_string (q, null, false))&size=1&fields=accession";
@@ -302,12 +323,16 @@ namespace Imladris.Bridges.Taniquetil {
                     var root = parser.get_root ();
                     if (root != null && root.get_node_type () == Json.NodeType.OBJECT) {
                         var obj = root.get_object ();
-                        if (obj.has_member ("results")) {
+                        if (obj.has_member ("results") && !obj.get_member ("results").is_null () && obj.get_member ("results").get_node_type () == Json.NodeType.ARRAY) {
                             var res_arr = obj.get_array_member ("results");
                             if (res_arr.get_length () > 0) {
-                                var first = res_arr.get_object_element (0);
-                                if (first.has_member ("primaryAccession")) {
-                                    return first.get_string_member ("primaryAccession");
+                                var first_node = res_arr.get_element (0);
+                                if (first_node != null && !first_node.is_null () && first_node.get_node_type () == Json.NodeType.OBJECT) {
+                                    var first = first_node.get_object ();
+                                    string acc = json_str (first, "primaryAccession");
+                                    if (acc != "") {
+                                        return acc;
+                                    }
                                 }
                             }
                         }
@@ -361,24 +386,28 @@ namespace Imladris.Bridges.Taniquetil {
                 }
                 this.fragment_count = array.get_length ();
 
-                var pred = array.get_object_element (0);
-                this.entry_id = pred.has_member ("entryId") ? pred.get_string_member ("entryId") : query;
-                this.uniprot_acc = pred.has_member ("uniprotAccession") ? pred.get_string_member ("uniprotAccession") : query;
-                this.uniprot_id = pred.has_member ("uniprotId") ? pred.get_string_member ("uniprotId") : "";
-                this.gene_symbol = pred.has_member ("gene") ? pred.get_string_member ("gene") : "";
-                this.organism_name = pred.has_member ("organismScientificName") ? pred.get_string_member ("organismScientificName") : "Unknown";
-                int64 start_res = pred.has_member ("uniprotStart") ? pred.get_int_member ("uniprotStart") : 1;
-                int64 end_res = pred.has_member ("uniprotEnd") ? pred.get_int_member ("uniprotEnd") : 0;
+                var pred_node = array.get_element (0);
+                if (pred_node == null || pred_node.is_null () || pred_node.get_node_type () != Json.NodeType.OBJECT) {
+                    throw new TaniquetilError.PARSE_ERROR ("Invalid prediction entry in AlphaFold DB response.");
+                }
+                var pred = pred_node.get_object ();
+                this.entry_id = json_str (pred, "entryId", query);
+                this.uniprot_acc = json_str (pred, "uniprotAccession", query);
+                this.uniprot_id = json_str (pred, "uniprotId");
+                this.gene_symbol = json_str (pred, "gene");
+                this.organism_name = json_str (pred, "organismScientificName", "Unknown");
+                int64 start_res = json_int (pred, "uniprotStart", 1);
+                int64 end_res = json_int (pred, "uniprotEnd", 0);
                 this.seq_length = (end_res >= start_res && end_res > 0) ? (end_res - start_res + 1) : end_res;
-                this.global_plddt = pred.has_member ("globalMetricValue") ? pred.get_double_member ("globalMetricValue") : 0.0;
-                this.fraction_very_high = pred.has_member ("fractionPlddtVeryHigh") ? pred.get_double_member ("fractionPlddtVeryHigh") : 0.0;
-                this.fraction_confident = pred.has_member ("fractionPlddtConfident") ? pred.get_double_member ("fractionPlddtConfident") : 0.0;
-                this.fraction_low = pred.has_member ("fractionPlddtLow") ? pred.get_double_member ("fractionPlddtLow") : 0.0;
-                this.fraction_very_low = pred.has_member ("fractionPlddtVeryLow") ? pred.get_double_member ("fractionPlddtVeryLow") : 0.0;
-                this.pdb_url = pred.has_member ("pdbUrl") ? pred.get_string_member ("pdbUrl") : "";
-                this.cif_url = pred.has_member ("cifUrl") ? pred.get_string_member ("cifUrl") : "";
-                this.pae_doc_url = pred.has_member ("paeDocUrl") ? pred.get_string_member ("paeDocUrl") : "";
-                this.latest_version = pred.has_member ("latestVersion") ? pred.get_int_member ("latestVersion") : 4;
+                this.global_plddt = json_double (pred, "globalMetricValue", 0.0);
+                this.fraction_very_high = json_double (pred, "fractionPlddtVeryHigh", 0.0);
+                this.fraction_confident = json_double (pred, "fractionPlddtConfident", 0.0);
+                this.fraction_low = json_double (pred, "fractionPlddtLow", 0.0);
+                this.fraction_very_low = json_double (pred, "fractionPlddtVeryLow", 0.0);
+                this.pdb_url = json_str (pred, "pdbUrl");
+                this.cif_url = json_str (pred, "cifUrl");
+                this.pae_doc_url = json_str (pred, "paeDocUrl");
+                this.latest_version = json_int (pred, "latestVersion", 4);
 
                 // Update UI Labels
                 row_entry_id.subtitle = this.fragment_count > 1

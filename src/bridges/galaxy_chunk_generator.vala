@@ -138,6 +138,17 @@ namespace Imladris {
             return cleaned.length > 0 ? cleaned : "dataset";
         }
 
+        private static string sanitize_id_suffix (int hid, string safe_id) {
+            var sb = new StringBuilder ();
+            long max_chars = long.min (safe_id.length, 8);
+            for (long i = 0; i < max_chars; i++) {
+                unichar c = safe_id.get_char (i);
+                sb.append_unichar (c.isalnum () ? c : '_');
+            }
+            string id_part = sb.len > 0 ? sb.str : "ds";
+            return @"$(hid)_$(id_part)";
+        }
+
         /**
          * Synthesizes an R Quarto chunk using httr2 and readr with standardized Arekyer provenance.
          */
@@ -154,8 +165,9 @@ namespace Imladris {
             string safe_name = sanitize_path_component (ds.name);
             string safe_hist = sanitize_path_component (ds.history_id);
             string safe_url = server_url.replace ("\"", "").replace ("\\", "").replace ("\n", "").replace ("\r", "");
+            string suffix = sanitize_id_suffix (ds.hid, safe_id);
 
-            sb.append_printf ("```{r arekyer-galaxy-%d, message=FALSE}\n", ds.hid);
+            sb.append_printf ("```{r arekyer-galaxy-%s, message=FALSE}\n", suffix);
             sb.append ("# AREKYER PROVENANCE RECORD\n");
             sb.append_printf ("# Server: %s\n", safe_url);
             sb.append_printf ("# History ID: %s\n", safe_hist);
@@ -169,16 +181,18 @@ namespace Imladris {
             sb.append ("dir.create(\"./data/galaxy\", recursive = TRUE, showWarnings = FALSE)\n");
             sb.append_printf ("dest_path <- file.path(\"./data/galaxy\", \"%s_%s\")\n", safe_id, safe_name);
             sb.append ("if (!file.exists(dest_path)) {\n");
-            sb.append ("  httr2::req_perform(req, path = dest_path)\n");
+            sb.append ("  part_path <- paste0(dest_path, \".part\")\n");
+            sb.append ("  httr2::req_perform(req, path = part_path)\n");
+            sb.append ("  file.rename(part_path, dest_path)\n");
             sb.append ("}\n");
 
             if (is_tsv || is_csv) {
                 string reader = is_tsv ? "readr::read_tsv" : "readr::read_csv";
-                sb.append_printf ("galaxy_df_%d <- %s(dest_path, show_col_types = FALSE)\n", ds.hid, reader);
+                sb.append_printf ("galaxy_df_%s <- %s(dest_path, show_col_types = FALSE)\n", suffix, reader);
             } else {
                 // Large bioinformatics binary or non-tabular format (bam, vcf, fasta, h5ad)
-                sb.append_printf ("galaxy_file_%d <- dest_path\n", ds.hid);
-                sb.append_printf ("message(paste(\"Cached dataset file at:\", galaxy_file_%d))\n", ds.hid);
+                sb.append_printf ("galaxy_file_%s <- dest_path\n", suffix);
+                sb.append_printf ("message(paste(\"Cached dataset file at:\", galaxy_file_%s))\n", suffix);
             }
 
             sb.append ("```\n");
@@ -201,8 +215,9 @@ namespace Imladris {
             string safe_name = sanitize_path_component (ds.name);
             string safe_hist = sanitize_path_component (ds.history_id);
             string safe_url = server_url.replace ("\"", "").replace ("\\", "").replace ("\n", "").replace ("\r", "");
+            string suffix = sanitize_id_suffix (ds.hid, safe_id);
 
-            sb.append_printf ("```{python arekyer-galaxy-%d}\n", ds.hid);
+            sb.append_printf ("```{python arekyer-galaxy-%s}\n", suffix);
             sb.append ("# AREKYER PROVENANCE RECORD\n");
             sb.append_printf ("# Server: %s\n", safe_url);
             sb.append_printf ("# History ID: %s\n", safe_hist);
@@ -227,22 +242,24 @@ namespace Imladris {
             sb.append ("os.makedirs(cache_dir, exist_ok=True)\n");
             sb.append_printf ("dest_path = os.path.join(cache_dir, \"%s_%s\")\n\n", safe_id, safe_name);
             sb.append ("if not os.path.exists(dest_path):\n");
+            sb.append ("    part_path = dest_path + \".part\"\n");
             sb.append ("    with requests.get(galaxy_url, headers={\"x-api-key\": galaxy_key}, stream=True, timeout=300) as resp:\n");
             sb.append ("        resp.raise_for_status()\n");
-            sb.append ("        with open(dest_path, \"wb\") as f:\n");
+            sb.append ("        with open(part_path, \"wb\") as f:\n");
             sb.append ("            for chunk in resp.iter_content(chunk_size=1048576):\n");
             sb.append ("                if chunk:\n");
-            sb.append ("                    f.write(chunk)\n\n");
+            sb.append ("                    f.write(chunk)\n");
+            sb.append ("    os.replace(part_path, dest_path)\n\n");
 
             if (is_tsv || is_csv) {
                 if (is_tsv) {
-                    sb.append_printf ("galaxy_df_%d = pd.read_csv(dest_path, sep=\"\\t\")\n", ds.hid);
+                    sb.append_printf ("galaxy_df_%s = pd.read_csv(dest_path, sep=\"\\t\")\n", suffix);
                 } else {
-                    sb.append_printf ("galaxy_df_%d = pd.read_csv(dest_path)\n", ds.hid);
+                    sb.append_printf ("galaxy_df_%s = pd.read_csv(dest_path)\n", suffix);
                 }
-                sb.append_printf ("galaxy_df_%d.head()\n", ds.hid);
+                sb.append_printf ("galaxy_df_%s.head()\n", suffix);
             } else {
-                sb.append_printf ("galaxy_file_%d = dest_path\n", ds.hid);
+                sb.append_printf ("galaxy_file_%s = dest_path\n", suffix);
                 sb.append_printf ("print(f\"Cached dataset file at: {dest_path}\")\n");
             }
 

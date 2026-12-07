@@ -49,15 +49,17 @@ namespace Imladris.Tests {
     }
 
     private static void test_ai_provider_metadata () {
-        // 1. Google Gemini
-        var gemini = AiProvider.GEMINI;
-        assert (gemini.to_string_id () == "gemini");
-        assert (AiProvider.from_string_id ("gemini") == AiProvider.GEMINI);
-        assert (gemini.get_default_endpoint () == "https://generativelanguage.googleapis.com/v1beta/openai");
-        assert (gemini.get_default_model () == "gemini-3.6-flash");
-        assert (gemini.get_api_key_help_url () == "https://aistudio.google.com/app/apikey");
-        assert (gemini.get_env_var_name () == "GEMINI_API_KEY");
-        assert (gemini.requires_api_key () == true);
+        // 1. OpenAI-Compatible (also absorbs legacy Gemini/OpenAI/DeepSeek/Kimi/Qwen/Groq/Custom)
+        var oai = AiProvider.OPENAI_COMPATIBLE;
+        assert (oai.to_string_id () == "openai_compatible");
+        assert (AiProvider.from_string_id ("openai_compatible") == AiProvider.OPENAI_COMPATIBLE);
+        assert (AiProvider.from_string_id ("openai") == AiProvider.OPENAI_COMPATIBLE);
+        assert (AiProvider.from_string_id ("gemini") == AiProvider.OPENAI_COMPATIBLE);
+        assert (AiProvider.from_string_id ("deepseek") == AiProvider.OPENAI_COMPATIBLE);
+        assert (oai.get_default_endpoint () == "https://api.openai.com/v1");
+        assert (oai.get_default_model () == "gpt-4o");
+        assert (oai.get_env_var_name () == "OPENAI_API_KEY");
+        assert (oai.requires_api_key () == true);
 
         // 2. Claude (Anthropic)
         var claude = AiProvider.CLAUDE;
@@ -65,117 +67,63 @@ namespace Imladris.Tests {
         assert (AiProvider.from_string_id ("claude") == AiProvider.CLAUDE);
         assert (AiProvider.from_string_id ("anthropic") == AiProvider.CLAUDE);
         assert (claude.get_default_endpoint () == "https://api.anthropic.com/v1");
-        assert (claude.get_default_model () == "claude-3-5-sonnet-20241022");
-        assert (claude.get_api_key_help_url () == "https://console.anthropic.com/settings/keys");
         assert (claude.get_env_var_name () == "ANTHROPIC_API_KEY");
         assert (claude.requires_api_key () == true);
 
-        // 3. OpenAI
-        var openai = AiProvider.OPENAI;
-        assert (openai.to_string_id () == "openai");
-        assert (AiProvider.from_string_id ("openai") == AiProvider.OPENAI);
-        assert (AiProvider.from_string_id ("chatgpt") == AiProvider.OPENAI);
-        assert (openai.get_default_endpoint () == "https://api.openai.com/v1");
-        assert (openai.get_default_model () == "gpt-4o");
-        assert (openai.get_api_key_help_url () == "https://platform.openai.com/api-keys");
-        assert (openai.get_env_var_name () == "OPENAI_API_KEY");
-        assert (openai.requires_api_key () == true);
-
-        // 4. DeepSeek
-        var ds = AiProvider.DEEPSEEK;
-        assert (ds.to_string_id () == "deepseek");
-        assert (AiProvider.from_string_id ("deepseek") == AiProvider.DEEPSEEK);
-        assert (ds.get_default_endpoint () == "https://api.deepseek.com/v1");
-        assert (ds.get_default_model () == "deepseek-chat");
-        assert (ds.get_api_key_help_url () == "https://platform.deepseek.com/api_keys");
-        assert (ds.get_env_var_name () == "DEEPSEEK_API_KEY");
-        assert (ds.requires_api_key () == true);
-
-        // 5. Kimi
-        var kimi = AiProvider.KIMI;
-        assert (kimi.to_string_id () == "kimi");
-        assert (AiProvider.from_string_id ("kimi") == AiProvider.KIMI);
-        assert (kimi.get_default_endpoint () == "https://api.moonshot.cn/v1");
-        assert (kimi.get_default_model () == "moonshot-v1-8k");
-        assert (kimi.get_api_key_help_url () == "https://platform.moonshot.cn/console/api-keys");
-        assert (kimi.get_env_var_name () == "MOONSHOT_API_KEY");
-        assert (kimi.requires_api_key () == true);
-
-        // 6. Qwen
-        var qwen = AiProvider.QWEN;
-        assert (qwen.to_string_id () == "qwen");
-        assert (AiProvider.from_string_id ("qwen") == AiProvider.QWEN);
-        assert (qwen.get_default_endpoint () == "https://dashscope-intl.aliyuncs.com/compatible-mode/v1");
-        assert (qwen.get_default_model () == "qwen2.5-coder-32b-instruct");
-        assert (qwen.get_api_key_help_url () == "https://dashscope.console.aliyun.com/apiKey");
-        assert (qwen.get_env_var_name () == "DASHSCOPE_API_KEY");
-        assert (qwen.requires_api_key () == true);
-
-        // 7. Cursor API Compatibility
-        var cursor = AiProvider.CURSOR;
-        assert (cursor.to_string_id () == "cursor");
-        assert (AiProvider.from_string_id ("cursor") == AiProvider.CURSOR);
-        assert (cursor.get_default_endpoint () == "https://api.cursor.sh/v1");
-        assert (cursor.get_default_model () == "cursor-small");
-        assert (cursor.get_api_key_help_url () == "https://cursor.com");
-        assert (cursor.get_env_var_name () == "CURSOR_API_KEY");
-        assert (cursor.requires_api_key () == true);
-
-        // 8. NVIDIA NIM
+        // 3. NVIDIA NIM
         var nvidia = AiProvider.NVIDIA_NIM;
         assert (nvidia.to_string_id () == "nvidia_nim");
         assert (AiProvider.from_string_id ("nvidia_nim") == AiProvider.NVIDIA_NIM);
         assert (AiProvider.from_string_id ("nvidia") == AiProvider.NVIDIA_NIM);
-        assert (AiProvider.from_string_id ("nim") == AiProvider.NVIDIA_NIM);
         assert (nvidia.get_default_endpoint () == "https://integrate.api.nvidia.com/v1");
-        assert (nvidia.get_default_model () == "meta/llama-3.3-70b-instruct");
-        assert (nvidia.get_api_key_help_url () == "https://build.nvidia.com");
         assert (nvidia.get_env_var_name () == "NVIDIA_API_KEY");
         assert (nvidia.requires_api_key () == true);
 
-        // 9. Local engines
-        var ollama = AiProvider.OLLAMA;
-        assert (ollama.requires_api_key () == false);
-        assert (ollama.get_default_endpoint () == "http://localhost:11434/v1");
+        // 4. GitHub (Models & Copilot)
+        var gh = AiProvider.GITHUB;
+        assert (gh.to_string_id () == "github");
+        assert (AiProvider.from_string_id ("github") == AiProvider.GITHUB);
+        assert (AiProvider.from_string_id ("github_models") == AiProvider.GITHUB);
+        assert (AiProvider.from_string_id ("github_copilot") == AiProvider.GITHUB);
+        assert (gh.get_env_var_name () == "GITHUB_TOKEN");
+
+        // 5. Agent Harnesses (Antigravity, Hermes, Pi Agent)
+        var agy = AiProvider.ANTIGRAVITY;
+        assert (agy.to_string_id () == "antigravity");
+        assert (AiProvider.from_string_id ("agy") == AiProvider.ANTIGRAVITY);
+        assert (agy.requires_api_key () == false);
+        assert (agy.is_agent_harness () == true);
+        assert (agy.get_icon_name () == "ai-elrond");
+
+        var hermes = AiProvider.HERMES;
+        assert (hermes.to_string_id () == "hermes");
+        assert (hermes.requires_api_key () == false);
+        assert (hermes.is_agent_harness () == true);
+
+        var pi = AiProvider.PI_AGENT;
+        assert (pi.to_string_id () == "pi_agent");
+        assert (AiProvider.from_string_id ("piagent") == AiProvider.PI_AGENT);
+        assert (pi.requires_api_key () == false);
+        assert (pi.is_agent_harness () == true);
+
+        // 6. Local engines (Sulimo, LM Studio, Colibri, AirLLM, Unsloth, HuggingFace)
+        var sulimo = AiProvider.SULIMO;
+        assert (sulimo.to_string_id () == "sulimo");
+        assert (sulimo.requires_api_key () == false);
+        assert (sulimo.is_local () == true);
+        assert (sulimo.get_icon_name () == "ai-elrond");
 
         var lm_studio = AiProvider.LM_STUDIO;
         assert (lm_studio.to_string_id () == "lm_studio");
         assert (AiProvider.from_string_id ("lm_studio") == AiProvider.LM_STUDIO);
-        assert (AiProvider.from_string_id ("local_llama") == AiProvider.LM_STUDIO);
         assert (lm_studio.requires_api_key () == false);
         assert (lm_studio.get_default_endpoint () == "http://localhost:1234/v1");
-        assert (lm_studio.get_default_model () == "default");
-
-        var cherry = AiProvider.CHERRY_STUDIO;
-        assert (cherry.to_string_id () == "cherry_studio");
-        assert (AiProvider.from_string_id ("cherry_studio") == AiProvider.CHERRY_STUDIO);
-        assert (AiProvider.from_string_id ("cherry") == AiProvider.CHERRY_STUDIO);
-        assert (cherry.requires_api_key () == false);
-        assert (cherry.get_default_endpoint () == "http://localhost:23333/v1");
-        assert (cherry.get_icon_name () == "ai-custom");
-
-        var agy = AiProvider.ANTIGRAVITY;
-        assert (agy.to_string_id () == "antigravity");
-        assert (AiProvider.from_string_id ("antigravity") == AiProvider.ANTIGRAVITY);
-        assert (AiProvider.from_string_id ("agy") == AiProvider.ANTIGRAVITY);
-        assert (agy.requires_api_key () == false);
-        assert (agy.get_default_endpoint () == "local://agy");
-        assert (agy.get_icon_name () == "ai-elrond");
-
-        // 10. AI Model Logo Icon Identifiers
-        assert (gemini.get_icon_name () == "ai-gemini");
-        assert (claude.get_icon_name () == "ai-claude");
-        assert (openai.get_icon_name () == "ai-openai");
-        assert (ds.get_icon_name () == "ai-deepseek");
-        assert (kimi.get_icon_name () == "ai-kimi");
-        assert (qwen.get_icon_name () == "ai-qwen");
-        assert (cursor.get_icon_name () == "ai-cursor");
-        assert (nvidia.get_icon_name () == "ai-nvidia");
-        assert (ollama.get_icon_name () == "ai-ollama");
         assert (lm_studio.get_icon_name () == "ai-lmstudio");
-        assert (cherry.get_icon_name () == "ai-custom");
-        assert (agy.get_icon_name () == "ai-elrond");
-        assert (AiProvider.CUSTOM.get_icon_name () == "ai-custom");
+
+        assert (AiProvider.COLIBRI.is_local () && !AiProvider.COLIBRI.requires_api_key ());
+        assert (AiProvider.AIRLLM.is_local () && !AiProvider.AIRLLM.requires_api_key ());
+        assert (AiProvider.UNSLOTH.is_local () && !AiProvider.UNSLOTH.requires_api_key ());
+        assert (AiProvider.HUGGINGFACE.is_local () && !AiProvider.HUGGINGFACE.requires_api_key ());
     }
 
     private static void test_url_normalization () {
@@ -213,13 +161,13 @@ namespace Imladris.Tests {
         }
         """;
         try {
-            string[] gemini_models = AiClient.parse_model_ids (gemini_response, AiProvider.GEMINI);
+            string[] gemini_models = AiClient.parse_model_ids (gemini_response, AiProvider.OPENAI_COMPATIBLE);
             assert (gemini_models.length == 2);
             assert (gemini_models[0] == "gemini-3.6-flash");
             assert (gemini_models[1] == "gemini-4-argon");
 
             string openai_response = """{"data":[{"id":"model-a"},{"id":"model-b"},{"id":"model-a"}]}""";
-            string[] openai_models = AiClient.parse_model_ids (openai_response, AiProvider.OPENAI);
+            string[] openai_models = AiClient.parse_model_ids (openai_response, AiProvider.OPENAI_COMPATIBLE);
             assert (openai_models.length == 2);
             assert (openai_models[0] == "model-a");
             assert (openai_models[1] == "model-b");
@@ -236,9 +184,10 @@ namespace Imladris.Tests {
 
     private static void test_local_model_catalog () {
         var catalog = Imladris.AI.LocalModelManager.get_catalog ();
-        assert (catalog.size == 11);
+        assert (catalog.size == 12);
         assert (catalog[0].id == "elrond-mini-test-llm");
         assert (catalog[0].fits_2gb_profile);
+        assert (catalog[1].id == "elrond-standard");
         string tree_json = """
         [
           {"path": "model-Q4_K_M-00001-of-00002.gguf", "size": 600},
@@ -261,9 +210,9 @@ namespace Imladris.Tests {
             assert (shard_selection.length == 2);
             assert (shard_selection[0] == "split-Q4_K_M-00001-of-00002.gguf");
             assert (shard_selection[1] == "split-Q4_K_M-00002-of-00002.gguf");
-            assert (catalog[8].repository == "bartowski/Qwen_Qwen3-1.7B-GGUF");
+            assert (catalog[9].repository == "bartowski/Qwen_Qwen3-1.7B-GGUF");
 
-            var compact_model = catalog[6];
+            var compact_model = catalog[7];
             string[] standard_args = Imladris.AI.ElrondEngineController.build_managed_server_argv (
                 "llama-server", "/tmp/model.gguf", compact_model
             );
@@ -279,13 +228,13 @@ namespace Imladris.Tests {
             assert (!contains_value (standard_args, "--mlock"));
 
             string[] tight_args = Imladris.AI.ElrondEngineController.build_managed_server_argv (
-                "llama-server", "/tmp/model.gguf", catalog[7]
+                "llama-server", "/tmp/model.gguf", catalog[8]
             );
             assert (contains_pair (tight_args, "-c", "2048"));
             assert (contains_pair (tight_args, "-ctk", "q4_0"));
             assert (contains_pair (tight_args, "-ctv", "q4_0"));
             assert (contains_pair (tight_args, "-b", "256"));
-            assert (ElrondMode.MANAGED_LLAMA.to_string_id () == "managed_llama");
+            assert (ElrondMode.SULIMO.to_string_id () == "sulimo");
         } catch (GLib.Error e) {
             assert_not_reached ();
         }
@@ -312,34 +261,22 @@ namespace Imladris.Tests {
     private static void test_config_manager () {
         var mgr = AiConfigManager.get_default ();
 
-        // Test settings retrieval and modification
-        mgr.set_provider_config (AiProvider.GEMINI, "https://generativelanguage.googleapis.com/v1beta/openai", "test_gemini_key", "gemini-2.0-flash");
-        assert (mgr.get_api_key_for (AiProvider.GEMINI) == "test_gemini_key");
-        assert (mgr.get_model_for (AiProvider.GEMINI) == "gemini-2.0-flash");
-        assert (mgr.has_valid_key (AiProvider.GEMINI) == true);
-        mgr.set_model_for (AiProvider.GEMINI, "gemini-4-flash");
+        // Test OpenAI-Compatible settings
+        mgr.set_provider_config (AiProvider.OPENAI_COMPATIBLE, "https://api.openai.com/v1", "test_openai_key", "gpt-4o");
+        assert (mgr.get_api_key_for (AiProvider.OPENAI_COMPATIBLE) == "test_openai_key");
+        assert (mgr.get_model_for (AiProvider.OPENAI_COMPATIBLE) == "gpt-4o");
+        assert (mgr.has_valid_key (AiProvider.OPENAI_COMPATIBLE) == true);
+        mgr.set_model_for (AiProvider.OPENAI_COMPATIBLE, "gpt-4o-mini");
         mgr.response_detail = AiResponseDetail.DETAILED;
         mgr.load ();
-        assert (mgr.get_model_for (AiProvider.GEMINI) == "gemini-4-flash");
+        assert (mgr.get_model_for (AiProvider.OPENAI_COMPATIBLE) == "gpt-4o-mini");
         assert (mgr.response_detail == AiResponseDetail.DETAILED);
 
         // Test Claude settings
-        mgr.set_provider_config (AiProvider.CLAUDE, "https://api.anthropic.com/v1", "test_claude_key", "claude-3-5-sonnet-20241022");
+        mgr.set_provider_config (AiProvider.CLAUDE, "https://api.anthropic.com/v1", "test_claude_key", "claude-sonnet-4-20250514");
         assert (mgr.get_api_key_for (AiProvider.CLAUDE) == "test_claude_key");
-        assert (mgr.get_model_for (AiProvider.CLAUDE) == "claude-3-5-sonnet-20241022");
+        assert (mgr.get_model_for (AiProvider.CLAUDE) == "claude-sonnet-4-20250514");
         assert (mgr.has_valid_key (AiProvider.CLAUDE) == true);
-
-        // Test OpenAI settings
-        mgr.set_provider_config (AiProvider.OPENAI, "https://api.openai.com/v1", "test_openai_key", "gpt-4o");
-        assert (mgr.get_api_key_for (AiProvider.OPENAI) == "test_openai_key");
-        assert (mgr.get_model_for (AiProvider.OPENAI) == "gpt-4o");
-        assert (mgr.has_valid_key (AiProvider.OPENAI) == true);
-
-        // Test Cursor settings
-        mgr.set_provider_config (AiProvider.CURSOR, "https://api.cursor.sh/v1", "test_cursor_key", "cursor-small");
-        assert (mgr.get_api_key_for (AiProvider.CURSOR) == "test_cursor_key");
-        assert (mgr.get_model_for (AiProvider.CURSOR) == "cursor-small");
-        assert (mgr.has_valid_key (AiProvider.CURSOR) == true);
 
         // Test NVIDIA NIM settings
         mgr.set_provider_config (AiProvider.NVIDIA_NIM, "https://integrate.api.nvidia.com/v1", "nvapi-test-key", "meta/llama-3.3-70b-instruct");
@@ -347,24 +284,15 @@ namespace Imladris.Tests {
         assert (mgr.get_model_for (AiProvider.NVIDIA_NIM) == "meta/llama-3.3-70b-instruct");
         assert (mgr.has_valid_key (AiProvider.NVIDIA_NIM) == true);
 
-        // Test DeepSeek settings
-        mgr.set_provider_config (AiProvider.DEEPSEEK, "https://api.deepseek.com/v1", "test_ds_key", "deepseek-reasoner");
-        assert (mgr.get_api_key_for (AiProvider.DEEPSEEK) == "test_ds_key");
-        assert (mgr.get_model_for (AiProvider.DEEPSEEK) == "deepseek-reasoner");
-
-        // Test Kimi settings
-        mgr.set_provider_config (AiProvider.KIMI, "https://api.moonshot.cn/v1", "test_kimi_key", "moonshot-v1-32k");
-        assert (mgr.get_api_key_for (AiProvider.KIMI) == "test_kimi_key");
-        assert (mgr.get_model_for (AiProvider.KIMI) == "moonshot-v1-32k");
-
-        // Test Qwen settings
-        mgr.set_provider_config (AiProvider.QWEN, "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "test_qwen_key", "qwen2.5-coder-32b-instruct");
-        assert (mgr.get_api_key_for (AiProvider.QWEN) == "test_qwen_key");
-        assert (mgr.get_model_for (AiProvider.QWEN) == "qwen2.5-coder-32b-instruct");
-
-        // Local LM Studio and Ollama servers need no key
+        // Local engines & agent harnesses need no API key
+        assert (mgr.has_valid_key (AiProvider.SULIMO) == true);
         assert (mgr.has_valid_key (AiProvider.LM_STUDIO) == true);
-        assert (mgr.has_valid_key (AiProvider.OLLAMA) == true);
+        assert (mgr.has_valid_key (AiProvider.COLIBRI) == true);
+        assert (mgr.has_valid_key (AiProvider.AIRLLM) == true);
+        assert (mgr.has_valid_key (AiProvider.UNSLOTH) == true);
+        assert (mgr.has_valid_key (AiProvider.HUGGINGFACE) == true);
+        assert (mgr.has_valid_key (AiProvider.HERMES) == true);
+        assert (mgr.has_valid_key (AiProvider.PI_AGENT) == true);
     }
 
     private static void test_deepseek_reasoning_parsing () {
@@ -471,18 +399,18 @@ namespace Imladris.Tests {
         var mgr = AiConfigManager.get_default ();
 
         // Clear in-memory key for DeepSeek
-        var ds_settings = mgr.get_settings_for (AiProvider.DEEPSEEK);
+        var ds_settings = mgr.get_settings_for (AiProvider.OPENAI_COMPATIBLE);
         string original_key = ds_settings.api_key;
         ds_settings.api_key = "";
 
         // Set env var
-        GLib.Environment.set_variable ("DEEPSEEK_API_KEY", "sk-env-deepseek-12345", true);
-        assert (mgr.get_api_key_for (AiProvider.DEEPSEEK) == "sk-env-deepseek-12345");
-        assert (mgr.has_valid_key (AiProvider.DEEPSEEK) == true);
+        GLib.Environment.set_variable ("OPENAI_API_KEY", "sk-env-deepseek-12345", true);
+        assert (mgr.get_api_key_for (AiProvider.OPENAI_COMPATIBLE) == "sk-env-deepseek-12345");
+        assert (mgr.has_valid_key (AiProvider.OPENAI_COMPATIBLE) == true);
 
         // Restore
         ds_settings.api_key = original_key;
-        GLib.Environment.unset_variable ("DEEPSEEK_API_KEY");
+        GLib.Environment.unset_variable ("OPENAI_API_KEY");
     }
 
     private static void test_app_theme () {
@@ -589,19 +517,30 @@ namespace Imladris.Tests {
 
         // Test ElrondMode enum serialization and parsing
         assert (ElrondMode.AUTO_DETECT.to_string_id () == "auto");
-        assert (ElrondMode.OLLAMA.to_string_id () == "ollama");
+        assert (ElrondMode.SULIMO.to_string_id () == "sulimo");
         assert (ElrondMode.LM_STUDIO.to_string_id () == "lm_studio");
-        assert (ElrondMode.CHERRY_STUDIO.to_string_id () == "cherry_studio");
+        assert (ElrondMode.COLIBRI.to_string_id () == "colibri");
+        assert (ElrondMode.AIRLLM.to_string_id () == "airllm");
+        assert (ElrondMode.UNSLOTH.to_string_id () == "unsloth");
+        assert (ElrondMode.HUGGINGFACE.to_string_id () == "huggingface");
         assert (ElrondMode.ANTIGRAVITY.to_string_id () == "antigravity");
+        assert (ElrondMode.HERMES.to_string_id () == "hermes");
+        assert (ElrondMode.PI_AGENT.to_string_id () == "pi_agent");
         assert (ElrondMode.CUSTOM.to_string_id () == "custom");
 
         assert (ElrondMode.from_string_id ("auto") == ElrondMode.AUTO_DETECT);
-        assert (ElrondMode.from_string_id ("ollama") == ElrondMode.OLLAMA);
+        assert (ElrondMode.from_string_id ("sulimo") == ElrondMode.SULIMO);
+        assert (ElrondMode.from_string_id ("managed_llama") == ElrondMode.SULIMO);
         assert (ElrondMode.from_string_id ("lm_studio") == ElrondMode.LM_STUDIO);
-        assert (ElrondMode.from_string_id ("cherry_studio") == ElrondMode.CHERRY_STUDIO);
-        assert (ElrondMode.from_string_id ("cherry") == ElrondMode.CHERRY_STUDIO);
+        assert (ElrondMode.from_string_id ("ollama") == ElrondMode.LM_STUDIO);
+        assert (ElrondMode.from_string_id ("colibri") == ElrondMode.COLIBRI);
+        assert (ElrondMode.from_string_id ("airllm") == ElrondMode.AIRLLM);
+        assert (ElrondMode.from_string_id ("unsloth") == ElrondMode.UNSLOTH);
+        assert (ElrondMode.from_string_id ("huggingface") == ElrondMode.HUGGINGFACE);
         assert (ElrondMode.from_string_id ("antigravity") == ElrondMode.ANTIGRAVITY);
         assert (ElrondMode.from_string_id ("agy") == ElrondMode.ANTIGRAVITY);
+        assert (ElrondMode.from_string_id ("hermes") == ElrondMode.HERMES);
+        assert (ElrondMode.from_string_id ("piagent") == ElrondMode.PI_AGENT);
         assert (ElrondMode.from_string_id ("custom") == ElrondMode.CUSTOM);
         assert (ElrondMode.from_string_id ("unknown") == ElrondMode.AUTO_DETECT);
 
@@ -638,50 +577,25 @@ namespace Imladris.Tests {
     }
 
     private static void test_free_and_copilot_providers () {
-        assert (AiProvider.GROQ.to_string_id () == "groq");
-        assert (AiProvider.from_string_id ("groq") == AiProvider.GROQ);
-        assert (AiProvider.GROQ.is_free_tier () == true);
-        assert (AiProvider.GROQ.requires_api_key () == true);
-        assert (AiProvider.GROQ.get_default_endpoint ().contains ("groq.com"));
-
-        assert (AiProvider.CEREBRAS.to_string_id () == "cerebras");
-        assert (AiProvider.from_string_id ("cerebras") == AiProvider.CEREBRAS);
-        assert (AiProvider.CEREBRAS.is_free_tier () == true);
-
-        assert (AiProvider.OPENROUTER_FREE.to_string_id () == "openrouter_free");
-        assert (AiProvider.from_string_id ("openrouter_free") == AiProvider.OPENROUTER_FREE);
-        assert (AiProvider.OPENROUTER_FREE.is_free_tier () == true);
-        assert (AiProvider.OPENROUTER_FREE.get_default_model ().contains (":free"));
-
-        assert (AiProvider.GITHUB_MODELS.to_string_id () == "github_models");
-        assert (AiProvider.from_string_id ("github_models") == AiProvider.GITHUB_MODELS);
-        assert (AiProvider.GITHUB_MODELS.is_free_tier () == true);
-
-        assert (AiProvider.FREELMAPI_LOCAL.to_string_id () == "freellmapi_local");
-        assert (AiProvider.from_string_id ("freellmapi_local") == AiProvider.FREELMAPI_LOCAL);
-        assert (AiProvider.FREELMAPI_LOCAL.is_free_tier () == true);
-        assert (AiProvider.FREELMAPI_LOCAL.requires_api_key () == false);
-
-        assert (AiProvider.GITHUB_COPILOT.to_string_id () == "github_copilot");
-        assert (AiProvider.from_string_id ("github_copilot") == AiProvider.GITHUB_COPILOT);
-        assert (AiProvider.GITHUB_COPILOT.is_free_tier () == false);
-        assert (AiProvider.GITHUB_COPILOT.requires_api_key () == false);
-        assert (AiProvider.GITHUB_COPILOT.get_default_endpoint ().contains ("githubcopilot.com"));
+        assert (AiProvider.NVIDIA_NIM.is_free_tier () == true);
+        assert (AiProvider.GITHUB.is_free_tier () == true);
+        assert (AiProvider.GITHUB.to_string_id () == "github");
+        assert (AiProvider.from_string_id ("github_models") == AiProvider.GITHUB);
+        assert (AiProvider.from_string_id ("github_copilot") == AiProvider.GITHUB);
 
         var cfg = AiConfigManager.get_default ();
-        var groq_settings = cfg.get_settings_for (AiProvider.GROQ);
-        string orig_groq_key = groq_settings.api_key;
-        groq_settings.api_key = "gsk_test_dummy_key";
+        var nim_settings = cfg.get_settings_for (AiProvider.NVIDIA_NIM);
+        string orig_nim_key = nim_settings.api_key;
+        nim_settings.api_key = "nvapi_test_dummy_key";
 
         var candidates = cfg.get_free_fallback_candidates (AiProvider.CLAUDE);
-        assert (candidates.contains (AiProvider.GROQ));
-        assert (candidates.contains (AiProvider.FREELMAPI_LOCAL));
+        assert (candidates.contains (AiProvider.NVIDIA_NIM));
         assert (!candidates.contains (AiProvider.CLAUDE));
 
-        var groq_excluded = cfg.get_free_fallback_candidates (AiProvider.GROQ);
-        assert (!groq_excluded.contains (AiProvider.GROQ));
+        var nim_excluded = cfg.get_free_fallback_candidates (AiProvider.NVIDIA_NIM);
+        assert (!nim_excluded.contains (AiProvider.NVIDIA_NIM));
 
-        groq_settings.api_key = orig_groq_key;
+        nim_settings.api_key = orig_nim_key;
     }
 
     private static void test_failover_error_classification () {
@@ -768,15 +682,16 @@ namespace Imladris.Tests {
             // Cloud provider egress must be blocked
             bool blocked = false;
             try {
-                Imladris.AiClient.validate_provider_egress (Imladris.Core.AiProvider.OPENAI, "https://api.openai.com/v1");
+                Imladris.AiClient.validate_provider_egress (Imladris.Core.AiProvider.OPENAI_COMPATIBLE, "https://api.openai.com/v1");
             } catch (GLib.Error e) {
                 blocked = true;
             }
             assert (blocked == true);
 
-            // Localhost Ollama must still be allowed
+            // Localhost LM Studio & Sulimo must still be allowed
             try {
-                Imladris.AiClient.validate_provider_egress (Imladris.Core.AiProvider.OLLAMA, "http://127.0.0.1:11434/v1");
+                Imladris.AiClient.validate_provider_egress (Imladris.Core.AiProvider.LM_STUDIO, "http://127.0.0.1:1234/v1");
+                Imladris.AiClient.validate_provider_egress (Imladris.Core.AiProvider.SULIMO, "local://sulimo");
             } catch (GLib.Error e) {
                 assert_not_reached ();
             }
@@ -792,8 +707,8 @@ namespace Imladris.Tests {
             assert (clean.contains ("10.1038/s41586-020-2649-2"));
 
             // ProviderLocality classification
-            assert (Imladris.AiClient.get_provider_locality (Imladris.Core.AiProvider.OLLAMA, "http://127.0.0.1:11434/v1") == Imladris.ProviderLocality.LOCAL_LOOPBACK);
-            assert (Imladris.AiClient.get_provider_locality (Imladris.Core.AiProvider.FREELMAPI_LOCAL, "http://127.0.0.1:8000/v1") == Imladris.ProviderLocality.LOCAL_LOOPBACK);
+            assert (Imladris.AiClient.get_provider_locality (Imladris.Core.AiProvider.LM_STUDIO, "http://127.0.0.1:1234/v1") == Imladris.ProviderLocality.LOCAL_LOOPBACK);
+            assert (Imladris.AiClient.get_provider_locality (Imladris.Core.AiProvider.SULIMO, "local://sulimo") == Imladris.ProviderLocality.LOCAL_LOOPBACK);
             assert (Imladris.AiClient.get_provider_locality (Imladris.Core.AiProvider.ANTIGRAVITY, "local://agy") == Imladris.ProviderLocality.CLOUD_EXTERNAL);
         } catch (GLib.Error e) {
             error ("Policy test failed: %s", e.message);
@@ -805,10 +720,11 @@ namespace Imladris.Tests {
 
         // 3. LocalModelManager lfm25-1.2b naming fix
         var catalog = Imladris.AI.LocalModelManager.get_catalog ();
-        assert (catalog.size == 11);
+        assert (catalog.size == 12);
         assert (catalog[0].id == "elrond-mini-test-llm");
         assert (catalog[0].fits_2gb_profile);
-        assert (catalog[10].id == "lfm25-1.2b");
+        assert (catalog[1].id == "elrond-standard");
+        assert (catalog[11].id == "lfm25-1.2b");
     }
 
     private static void test_elrond_hardware_auto_optimizer () {

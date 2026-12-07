@@ -114,6 +114,9 @@ namespace Imladris.Services {
         }
 
         public async string fetch_bibtex_from_arxiv_async (string arxiv_id) throws GLib.Error {
+            if (Core.SettingsManager.get_default ().is_airgapped ()) {
+                throw new GLib.IOError.PERMISSION_DENIED ("Air-Gapped Mode blocks outbound bibliography lookups.");
+            }
             string escaped_id = GLib.Uri.escape_string (arxiv_id, "", false);
             string url = @"https://export.arxiv.org/api/query?id_list=$escaped_id";
             var msg = new Soup.Message ("GET", url);
@@ -208,6 +211,9 @@ namespace Imladris.Services {
         }
 
         public async string fetch_bibtex_from_pmid_async (string pmid) throws GLib.Error {
+            if (Core.SettingsManager.get_default ().is_airgapped ()) {
+                throw new GLib.IOError.PERMISSION_DENIED ("Air-Gapped Mode blocks outbound bibliography lookups.");
+            }
             string url = @"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id=$pmid&retmode=json";
             var msg = new Soup.Message ("GET", url);
             msg.request_headers.append ("Accept", "application/json");
@@ -266,9 +272,12 @@ namespace Imladris.Services {
                 if (art.has_member ("articleids") && art.get_member ("articleids").get_node_type () == Json.NodeType.ARRAY) {
                     var ids = art.get_array_member ("articleids");
                     for (uint i = 0; i < ids.get_length (); i++) {
-                        var idobj = ids.get_object_element (i);
-                        if ((idobj.get_string_member ("idtype") ?? "") == "doi") {
-                            doi_val = idobj.get_string_member ("value") ?? "";
+                        var id_node = ids.get_element (i);
+                        if (id_node == null || id_node.is_null () || id_node.get_node_type () != Json.NodeType.OBJECT) continue;
+                        var idobj = id_node.get_object ();
+                        string idtype = get_json_str (idobj, "idtype") ?? "";
+                        if (idtype == "doi") {
+                            doi_val = get_json_str (idobj, "value") ?? "";
                             break;
                         }
                     }
@@ -300,6 +309,9 @@ namespace Imladris.Services {
          * Tier 2: doi.org content negotiation (Accept: application/x-bibtex).
          */
         public async string fetch_bibtex_from_doi_async (string raw_input) throws GLib.Error {
+            if (Core.SettingsManager.get_default ().is_airgapped ()) {
+                throw new GLib.IOError.PERMISSION_DENIED ("Air-Gapped Mode blocks outbound bibliography lookups.");
+            }
             string? doi = extract_doi (raw_input);
             if (doi == null || doi.length == 0) {
                 throw new GLib.IOError.INVALID_ARGUMENT ("Invalid DOI or DOI URL. Expected format: 10.xxxx/yyyy or https://doi.org/10.xxxx/yyyy");
@@ -577,8 +589,11 @@ namespace Imladris.Services {
                 if (inner_node.get_node_type () != Json.NodeType.ARRAY) continue;
                 var inner = inner_node.get_array ();
                 if (inner.get_length () > 0) {
-                    int64 yr = inner.get_int_element (0);
-                    if (yr > 0) return yr.to_string ();
+                    var yr_node = inner.get_element (0);
+                    if (yr_node != null && !yr_node.is_null () && yr_node.get_node_type () == Json.NodeType.VALUE) {
+                        int64 yr = yr_node.get_int ();
+                        if (yr > 0) return yr.to_string ();
+                    }
                 }
             }
             return "n.d.";

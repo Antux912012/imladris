@@ -22,7 +22,7 @@ namespace Imladris {
         private Gtk.StringList model_string_list;
         private Gtk.Button refresh_models_btn;
         private string[] discovered_models = {};
-        private AiProvider discovered_models_provider = AiProvider.GEMINI;
+        private AiProvider discovered_models_provider = AiProvider.SULIMO;
         private Adw.Banner api_key_banner;
         private Gtk.Label status_lbl;
         private unowned Window? parent_window;
@@ -71,8 +71,8 @@ namespace Imladris {
             // 1. Header controls: Engine Selector + Model Selector + Settings
             var header_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
 
-            var provider_names = new string[(int) AiProvider.CUSTOM + 1];
-            for (int i = 0; i <= (int) AiProvider.CUSTOM; i++) {
+            var provider_names = new string[(int) AiProvider.HUGGINGFACE + 1];
+            for (int i = 0; i <= (int) AiProvider.HUGGINGFACE; i++) {
                 provider_names[i] = ((AiProvider) i).get_display_name ();
             }
             engine_dropdown = new Gtk.DropDown.from_strings (provider_names);
@@ -98,7 +98,7 @@ namespace Imladris {
                     var str_obj = list_item.item as Gtk.StringObject;
                     if (str_obj != null && img != null && lbl != null) {
                         uint idx = list_item.position;
-                        if (idx <= (uint) Core.AiProvider.CUSTOM) {
+                        if (idx <= (uint) Core.AiProvider.HUGGINGFACE) {
                             var prov = (Core.AiProvider) idx;
                             img.icon_name = prov.get_icon_name ();
                         } else {
@@ -394,8 +394,9 @@ namespace Imladris {
             var elrond_engine = Imladris.AI.ElrondEngineController.get_default ();
             var provider = config_mgr.active_provider;
             bool provider_has_key = !provider.requires_api_key () || config_mgr.has_valid_key (provider);
-            bool custom_endpoint_configured = provider == AiProvider.CUSTOM &&
-                config_mgr.get_endpoint_for (provider).strip ().length > 0;
+            bool custom_endpoint_configured = provider == AiProvider.OPENAI_COMPATIBLE &&
+                config_mgr.get_endpoint_for (provider).strip ().length > 0 &&
+                config_mgr.has_valid_key (provider);
             bool selected_provider_ready = provider_has_key || custom_endpoint_configured;
 
             // Only use the Elrond bridge when the selected provider is not configured.

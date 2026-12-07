@@ -8,11 +8,12 @@ namespace Imladris.Execution {
 
     public enum LanguageRuntime {
         R,
-        PYTHON
+        PYTHON,
+        JULIA
     }
 
     /**
-     * Pillar 4: Persistent asynchronous REPL subprocess bridge for R and Python.
+     * Pillar 4: Persistent asynchronous REPL subprocess bridge for R, Python, and Julia.
      * Maintains shared session state and bidirectional stdin/stdout/stderr pipes.
      */
     public class ReplBridge : Object {
@@ -22,9 +23,12 @@ namespace Imladris.Execution {
         private DataInputStream? stderr_stream;
         private LanguageRuntime runtime;
         private string project_root;
+        private GLib.Queue<string> command_queue = new GLib.Queue<string> ();
+        private bool is_sending = false;
 
         public signal void output_received (string text);
         public signal void error_received (string text);
+        public signal void process_exited (int exit_status);
 
         private bool _is_running = false;
 
@@ -52,7 +56,18 @@ namespace Imladris.Execution {
             );
             launcher.set_cwd (project_root); // Pillar 5: Enforce pwd project root
 
-            string prog_name = (runtime == LanguageRuntime.R) ? "R" : "python3";
+            string prog_name;
+            switch (runtime) {
+                case LanguageRuntime.R:
+                    prog_name = "R";
+                    break;
+                case LanguageRuntime.JULIA:
+                    prog_name = "julia";
+                    break;
+                default:
+                    prog_name = "python3";
+                    break;
+            }
             string? resolved_path = null;
             string? env_prefix = null;
             var source = Core.PlatformUtils.resolve_runtime (prog_name, project_root, out resolved_path, out env_prefix);
@@ -64,6 +79,8 @@ namespace Imladris.Execution {
             string[] raw_args;
             if (runtime == LanguageRuntime.R) {
                 raw_args = { "--no-save", "--no-restore", "--interactive" };
+            } else if (runtime == LanguageRuntime.JULIA) {
+                raw_args = { "--quiet" };
             } else {
                 raw_args = { "-u", "-i" };
             }
@@ -87,8 +104,21 @@ namespace Imladris.Execution {
 
             process = launcher.spawnv (argv);
             _is_running = true;
-            process.wait_async.begin (null, (obj, res) => {
+            var proc_ref = process;
+            proc_ref.wait_check_async.begin (null, (obj, res) => {
                 _is_running = false;
+                int exit_status = -1;
+                try {
+                    proc_ref.wait_check_async.end (res);
+                    exit_status = proc_ref.get_if_exited () ? proc_ref.get_exit_status () : 0;
+                } catch (GLib.Error e) {
+                    if (proc_ref.get_if_exited ()) {
+                        exit_status = proc_ref.get_exit_status ();
+                    } else if (proc_ref.get_if_signaled ()) {
+                        exit_status = 128 + proc_ref.get_term_sig ();
+                    }
+                }
+                process_exited (exit_status);
             });
             stdin_stream = new DataOutputStream (process.get_stdin_pipe ());
             stdout_stream = new DataInputStream (process.get_stdout_pipe ());
@@ -137,12 +167,26 @@ namespace Imladris.Execution {
             }
 
             string payload = code.has_suffix ("\n") ? code : code + "\n";
-            yield stdin_stream.write_all_async (payload.data, Priority.DEFAULT, null, null);
-            yield stdin_stream.flush_async (Priority.DEFAULT, null);
+            command_queue.push_tail (payload);
+            if (is_sending) {
+                return;
+            }
+
+            is_sending = true;
+            try {
+                while (is_running && stdin_stream != null && !command_queue.is_empty ()) {
+                    string next_payload = command_queue.pop_head ();
+                    yield stdin_stream.write_all_async (next_payload.data, Priority.DEFAULT, null, null);
+                    yield stdin_stream.flush_async (Priority.DEFAULT, null);
+                }
+            } finally {
+                is_sending = false;
+            }
         }
 
         public void stop () {
             _is_running = false;
+            command_queue.clear ();
             try { if (stdin_stream != null) stdin_stream.close (null); } catch (GLib.Error e) {}
             try { if (stdout_stream != null) stdout_stream.close (null); } catch (GLib.Error e) {}
             try { if (stderr_stream != null) stderr_stream.close (null); } catch (GLib.Error e) {}

@@ -10,7 +10,7 @@ namespace Imladris {
 
     public class Application : Adw.Application {
 
-        public const string APP_VERSION = "0.46.3";
+        public const string APP_VERSION = "0.47.1";
         private bool first_launch_toolchain_checked = false;
         private uint mcp_dbus_id = 0;
 
@@ -258,7 +258,10 @@ namespace Imladris {
                 win = new Window (this);
             }
             foreach (var file in files) {
-                win.open_file_from_path.begin (file.get_path ());
+                string? path = file.get_path ();
+                if (path != null && path.length > 0) {
+                    win.open_file_from_path.begin (path);
+                }
             }
             win.present ();
             ensure_toolchain_ready_on_first_launch (win);

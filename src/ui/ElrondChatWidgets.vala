@@ -660,11 +660,11 @@ namespace Imladris.UI {
             });
             box.append (btn_sulimo);
 
-            var btn_local = new Gtk.Button.with_label ("Use Local Managed llama.cpp") {
+            var btn_local = new Gtk.Button.with_label ("Use Custom Local Server") {
                 css_classes = { "flat" }
             };
             btn_local.clicked.connect (() => {
-                Core.SettingsManager.get_default ().elrond_mode = Core.ElrondMode.MANAGED_LLAMA;
+                Core.SettingsManager.get_default ().elrond_mode = Core.ElrondMode.CUSTOM;
                 pop.popdown ();
                 refresh_model_pill ();
             });

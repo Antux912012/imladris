@@ -1,0 +1,146 @@
+---
+title: "Phase III Oncology Survival and Adverse-Event Analysis: Protocol ONC-301"
+subtitle: "Primary Progression-Free Survival (ADTTE) and Safety (ADAE) Evaluation"
+author: "Principal Clinical Data Scientist"
+date: "2026-12-07"
+format:
+  html:
+    toc: true
+    code-fold: true
+    theme: cosmo
+  pdf:
+    toc: true
+    number-sections: true
+execute:
+  warning: false
+  message: false
+---
+
+## 1. Study Design & Statistical Hypotheses (ICH E9)
+
+Protocol **ONC-301** is a randomized (2:1), multicenter, double-blind Phase III trial evaluating **Agent-X + Standard of Care (SoC)** versus **Placebo + SoC** in patients with previously untreated Stage IV non-small-cell lung cancer (NSCLC).
+
+- **Primary Endpoint**: Progression-Free Survival (PFS) per RECIST v1.1 by blinded independent central review (BICR).
+- **Sample Size Justification**: Assuming median PFS of 6.0 months in Placebo + SoC and a target Hazard Ratio (HR) of **0.68** (median PFS 8.8 months), **284 PFS events** provide 90% power at two-sided $\alpha = 0.05$ under 2:1 randomization. Accounting for an anticipated 70% event maturity over 24 months, **405 evaluable subjects** (270 Agent-X, 135 Placebo) were randomized.
+- **CDISC Conventions**: Analyses follow ADaM `ADSL` (subject-level), `ADTTE` (time-to-event, where `CNSR == 0` denotes an event and `CNSR == 1` denotes censoring), and `ADAE` (treatment-emergent adverse events graded per NCI-CTCAE v5.0).
+
+## 2. Environment Setup & Synthetic ADaM Cohort
+
+```{r}
+#| label: setup-and-adam
+library(survival)
+library(ggplot2)
+library(dplyr)
+
+set.seed(20261207)
+n_total <- 405
+arm <- factor(
+  c(rep("Agent-X + SoC", 270), rep("Placebo + SoC", 135)),
+  levels = c("Placebo + SoC", "Agent-X + SoC")
+)
+
+adsl <- tibble(
+  USUBJID = sprintf("ONC301-%04d", seq_len(n_total)),
+  ARM = arm,
+  AGE = round(rnorm(n_total, mean = 63.5, sd = 8.4)),
+  SEX = sample(c("M", "F"), n_total, replace = TRUE, prob = c(0.58, 0.42)),
+  ECOGGR1 = factor(sample(c("0", "1"), n_total, replace = TRUE, prob = c(0.45, 0.55))),
+  PDL1_HIGH = factor(sample(c("TPS >= 50%", "TPS < 50%"), n_total, replace = TRUE, prob = c(0.35, 0.65)))
+)
+
+rate_ctrl <- log(2) / 6.0
+rate_trt  <- rate_ctrl * 0.68
+true_time <- ifelse(
+  adsl$ARM == "Agent-X + SoC",
+  rexp(n_total, rate = rate_trt),
+  rexp(n_total, rate = rate_ctrl)
+)
+censor_time <- runif(n_total, min = 8.0, max = 24.0)
+
+adtte <- adsl |>
+  mutate(
+    AVAL = pmin(true_time, censor_time),
+    CNSR = ifelse(true_time <= censor_time, 0L, 1L),
+    EVENT = 1L - CNSR
+  )
+```
+
+## 3. Baseline Demographics (`ADSL` Table 1)
+
+```{r}
+#| label: table1-adsl
+adsl |>
+  group_by(ARM) |>
+  summarise(
+    N = n(),
+    `Age, Mean (SD)` = sprintf("%.1f (%.1f)", mean(AGE), sd(AGE)),
+    `Male, n (%)` = sprintf("%d (%.1f%%)", sum(SEX == "M"), 100 * mean(SEX == "M")),
+    `ECOG 0, n (%)` = sprintf("%d (%.1f%%)", sum(ECOGGR1 == "0"), 100 * mean(ECOGGR1 == "0")),
+    `PD-L1 >= 50%, n (%)` = sprintf("%d (%.1f%%)", sum(PDL1_HIGH == "TPS >= 50%"), 100 * mean(PDL1_HIGH == "TPS >= 50%")),
+    .groups = "drop"
+  ) |>
+  knitr::kable(caption = "Table 1. Baseline Patient Demographics and Disease Characteristics (ITT Population)")
+```
+
+## 4. Primary Efficacy Analysis: Kaplan-Meier & Stratified Cox PH (`ADTTE`)
+
+```{r}
+#| label: pfs-survival-analysis
+#| fig-width: 7.5
+#| fig-height: 4.8
+km_fit <- survfit(Surv(AVAL, EVENT) ~ ARM, data = adtte)
+lr_test <- survdiff(Surv(AVAL, EVENT) ~ ARM + strata(ECOGGR1, PDL1_HIGH), data = adtte)
+lr_pval <- 1 - pchisq(lr_test$chisq, df = 1)
+
+cox_fit <- coxph(Surv(AVAL, EVENT) ~ ARM + strata(ECOGGR1, PDL1_HIGH), data = adtte)
+cox_sum <- summary(cox_fit)
+hr_est  <- cox_sum$conf.int[1, "exp(coef)"]
+hr_lo   <- cox_sum$conf.int[1, "lower .95"]
+hr_hi   <- cox_sum$conf.int[1, "upper .95"]
+ph_test <- cox.zph(cox_fit)
+
+km_df <- broom::tidy(km_fit) |>
+  mutate(ARM = sub("^ARM=", "", strata))
+
+ggplot(km_df, aes(x = time, y = estimate, color = ARM, fill = ARM)) +
+  geom_step(linewidth = 0.9) +
+  geom_ribbon(aes(ymin = conf.low, ymax = conf.high), alpha = 0.15, color = NA) +
+  scale_color_manual(values = c("Placebo + SoC" = "#64748b", "Agent-X + SoC" = "#2563eb")) +
+  scale_fill_manual(values = c("Placebo + SoC" = "#64748b", "Agent-X + SoC" = "#2563eb")) +
+  labs(
+    title = "Kaplan-Meier Estimate of Progression-Free Survival (ITT)",
+    subtitle = sprintf("Stratified HR = %.2f (95%% CI: %.2f–%.2f), Log-Rank p = %.4g | PH Test p = %.3f",
+                       hr_est, hr_lo, hr_hi, lr_pval, ph_test$table[1, "p"]),
+    x = "Time from Randomization (Months)",
+    y = "Progression-Free Survival Probability",
+    color = "Treatment Arm", fill = "Treatment Arm"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "bottom")
+```
+
+## 5. Safety & Grade ≥ 3 Adverse Events (`ADAE`)
+
+```{r}
+#| label: adae-safety-summary
+ae_terms <- c("Neutropenia", "Fatigue", "Pneumonitis", "ALT/AST Increased", "Diarrhea", "Rash")
+p_ctrl <- c(0.14, 0.09, 0.02, 0.04, 0.06, 0.03)
+p_trt  <- c(0.19, 0.12, 0.06, 0.08, 0.09, 0.07)
+
+adae_summary <- purrr::pmap_dfr(
+  list(ae_terms, p_ctrl, p_trt),
+  function(term, pc, pt) {
+    n_c <- rbinom(1, 135, pc)
+    n_t <- rbinom(1, 270, pt)
+    rd  <- (n_t / 270 - n_c / 135) * 100
+    tibble(
+      `MedDRA Preferred Term (Grade >= 3)` = term,
+      `Agent-X + SoC (N=270)` = sprintf("%d (%.1f%%)", n_t, 100 * n_t / 270),
+      `Placebo + SoC (N=135)` = sprintf("%d (%.1f%%)", n_c, 100 * n_c / 135),
+      `Risk Difference (%)` = sprintf("%+.1f%%", rd)
+    )
+  }
+)
+
+knitr::kable(adae_summary, caption = "Table 2. Treatment-Emergent Adverse Events (CTCAE Grade >= 3) by Preferred Term")
+```

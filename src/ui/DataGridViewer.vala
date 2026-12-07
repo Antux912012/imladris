@@ -547,6 +547,7 @@ namespace Imladris.UI {
             string[] cols = new string[0];
             var rows = new Gee.ArrayList<DataRow> ();
             int total_rows = 0;
+            int all_col_count = 0;
             string? err_msg = null;
 
             SourceFunc cb = load_delimited_file_slice_async.callback;
@@ -561,7 +562,7 @@ namespace Imladris.UI {
                     var dis = new GLib.DataInputStream (base_stream);
                     string? raw_line = null;
                     int row_num = 0;
-                    int all_col_count = 0;
+                    all_col_count = 0;
                     bool is_vcf_or_gtf = (base_low.has_suffix (".vcf") || base_low.has_suffix (".gtf"));
                     bool is_bed = base_low.has_suffix (".bed");
                     while ((raw_line = dis.read_line (null, null)) != null) {
@@ -608,7 +609,6 @@ namespace Imladris.UI {
                     }
                     dis.close (null);
                     total_rows = int.max (0, row_num - 1);
-                    this.total_df_cols = all_col_count;
                 } catch (GLib.Error e) {
                     err_msg = e.message;
                 }
@@ -627,6 +627,7 @@ namespace Imladris.UI {
                 return;
             }
             this.total_df_rows = total_rows;
+            this.total_df_cols = all_col_count;
             if (cols.length == 0 && rows.size == 0) {
                 cols = { "Status", "Details" };
                 rows.add (new DataRow (1, new string[] { "No Data", @"File '$bname' is empty." }));
@@ -703,6 +704,7 @@ local({
       show_nc <- length(col_idx)
       cols <- colnames(d)[col_idx]
       if (is.null(cols)) cols <- paste0('V', col_idx)
+      cols <- gsub('[\t\r\n]', ' ', cols)
       is_sparse_s4 <- isS4(d)
       types <- if (is_sparse_s4) rep(class(d)[1], show_nc) else vapply(d[, col_idx, drop = FALSE], function(x) class(x)[1], character(1))
       headers <- paste0(cols, ' [', types, ']')
@@ -758,10 +760,16 @@ def _imladris_fetch_df():
         _col_end = _col_start + %d
         if hasattr(_d, 'obs') and hasattr(_d.obs, 'columns'):
             _d = _d.obs
+        _lazy_nr = None
         if hasattr(_d, 'collect') and hasattr(_d, 'columns'):
+            try:
+                import polars as _pl
+                _lazy_nr = int(_d.select(_pl.len()).collect().item())
+            except Exception:
+                _lazy_nr = None
             _d = _d.head(%d + %d).collect()
         if hasattr(_d, 'to_pandas') and hasattr(_d, 'schema'):
-            _nr = len(_d) if hasattr(_d, '__len__') else 0
+            _nr = _lazy_nr if _lazy_nr is not None else (len(_d) if hasattr(_d, '__len__') else 0)
             _d = _d.slice(%d, %d).to_pandas()
             _r_start, _r_end = 0, len(_d)
         elif type(_d).__name__ == 'Series' and hasattr(_d, 'to_frame'):
@@ -775,10 +783,11 @@ def _imladris_fetch_df():
             nc_total = len(_d.columns)
             show_cols = list(_d.columns[_col_start:_col_end])
             _dtypes = _d.dtypes
-            cols = [f"{c} [{_dtypes[i + _col_start]}]" for i, c in enumerate(show_cols)]
+            cols = [f"{str(c).replace('\t', ' ').replace('\r', ' ').replace('\n', ' ')} [{_dtypes[i + _col_start]}]" for i, c in enumerate(show_cols)]
             has_idx = hasattr(_d, 'index') and (getattr(_d.index, 'name', None) is not None or type(_d.index).__name__ in ('DatetimeIndex', 'Index', 'MultiIndex'))
             if has_idx:
-                cols = [f"{_d.index.name or 'index'} [{type(_d.index).__name__}]"] + cols
+                _idx_name = str(_d.index.name or 'index').replace('\t', ' ').replace('\r', ' ').replace('\n', ' ')
+                cols = [f"{_idx_name} [{type(_d.index).__name__}]"] + cols
             print('__COLS__\t' + '\t'.join(cols))
             nc = len(show_cols)
             sub = _d.iloc[_r_start:_r_end, _col_start:_col_start + nc]

@@ -85,175 +85,33 @@ namespace Imladris.UI {
             generation_group.add (temperature_row);
             frontier_page.add (generation_group);
 
-            // --- Google Gemini Group ---
-            var gemini_group = new Adw.PreferencesGroup () {
-                title = "Google Gemini",
-                description = "Select a model in the chat model menu or enter a model ID here. Use Refresh Models to load the models enabled for your API key.",
-                header_suffix = new Gtk.Image.from_icon_name (AiProvider.GEMINI.get_icon_name ()) { pixel_size = 28, valign = Gtk.Align.CENTER }
-            };
+            frontier_page.title = "Cloud & Harnesses";
 
-            var gemini_settings = config_mgr.get_settings_for (AiProvider.GEMINI);
-
-            var gemini_key_row = new Adw.PasswordEntryRow () {
-                title = "Google API Key or OAuth Token",
-                text = gemini_settings.api_key
-            };
-            gemini_key_row.notify["text"].connect (() => {
-                gemini_settings.api_key = gemini_key_row.text;
-                config_mgr.save ();
-            });
-            gemini_group.add (gemini_key_row);
-
-            var gemini_endpoint_row = new Adw.EntryRow () {
-                title = "Base Endpoint",
-                text = gemini_settings.endpoint
-            };
-            gemini_endpoint_row.notify["text"].connect (() => {
-                gemini_settings.endpoint = gemini_endpoint_row.text;
-                config_mgr.save ();
-            });
-            gemini_group.add (gemini_endpoint_row);
-
-            var gemini_model_row = new Adw.EntryRow () {
-                title = "Model Name",
-                text = gemini_settings.model
-            };
-            gemini_model_row.notify["text"].connect (() => {
-                config_mgr.set_model_for (AiProvider.GEMINI, gemini_model_row.text);
-            });
-            gemini_group.add (gemini_model_row);
-
-            var gemini_action_row = new Adw.ActionRow () {
-                title = "Get Google AI Studio API Key",
-                subtitle = "Free tier available at Google AI Studio (login with your Google Account)"
-            };
-            var gemini_btn = new Gtk.Button.with_label ("Get API Key ↗") { valign = Gtk.Align.CENTER };
-            gemini_btn.add_css_class ("suggested-action");
-            gemini_btn.clicked.connect (() => {
-                AiConfigManager.open_url ("https://aistudio.google.com/app/apikey");
-            });
-            gemini_action_row.add_suffix (gemini_btn);
-            gemini_group.add (gemini_action_row);
-
-            var gemini_oauth_row = new Adw.ActionRow () {
-                title = "Google Account / OAuth Access Token",
-                subtitle = "Authenticate via gcloud auth print-access-token or Google Cloud OAuth2"
-            };
-            var oauth_btn = new Gtk.Button.with_label ("OAuth Info ↗") { valign = Gtk.Align.CENTER };
-            oauth_btn.add_css_class ("flat");
-            oauth_btn.clicked.connect (() => {
-                AiConfigManager.open_url ("https://cloud.google.com/docs/authentication/token-types#access-contents");
-            });
-            gemini_oauth_row.add_suffix (oauth_btn);
-            gemini_group.add (gemini_oauth_row);
-
-            frontier_page.add (gemini_group);
+            // --- OpenAI-Compatible API Group ---
+            add_provider_config_group (
+                frontier_page, AiProvider.OPENAI_COMPATIBLE,
+                "OpenAI-Compatible API",
+                "Connect to OpenAI, Google Gemini, DeepSeek, Kimi, Qwen, Groq, OpenRouter, or any /v1/chat/completions endpoint",
+                true, true,
+                "API Key",
+                "Get OpenAI API Key", "Or paste your Gemini / DeepSeek / OpenRouter / custom key",
+                "https://platform.openai.com/api-keys", "Get API Key ↗", true
+            );
 
             // --- Claude / Anthropic Group ---
             add_provider_config_group (
                 frontier_page, AiProvider.CLAUDE,
                 "Claude (Anthropic)",
-                "Anthropic's Claude 3.5 Sonnet, 3.7 Sonnet, Haiku, and Opus via native Messages API",
+                "Anthropic Claude models via native /v1/messages API",
                 true, true,
                 "Anthropic API Key",
                 "Get Anthropic API Key", "Manage API keys in the Anthropic Console",
                 "https://console.anthropic.com/settings/keys", "Get API Key ↗", true
             );
 
-            // --- OpenAI Group ---
-            add_provider_config_group (
-                frontier_page, AiProvider.OPENAI,
-                "OpenAI",
-                "OpenAI GPT-4o, GPT-4o-mini, o1, and o3-mini models",
-                true, true,
-                "OpenAI API Key",
-                "Get OpenAI API Key", "Manage API keys on the OpenAI Developer Platform",
-                "https://platform.openai.com/api-keys", "Get API Key ↗", true
-            );
-
-            // --- Cursor API Compatibility Group ---
-            add_provider_config_group (
-                frontier_page, AiProvider.CURSOR,
-                "Cursor API Compatibility",
-                "Connect using Cursor API or OpenAI-compatible Cursor proxies",
-                true, true,
-                "Cursor API Key",
-                "Cursor Information", "Learn more about Cursor AI and developer API compatibility",
-                "https://cursor.com", "Visit cursor.com ↗", true
-            );
-
-            // --- GitHub Copilot (OAuth Device Flow) Group ---
-            var copilot_group = new Adw.PreferencesGroup () {
-                title = "GitHub Copilot",
-                description = "Sign in with your GitHub Copilot subscription via OAuth Device Flow",
-                header_suffix = new Gtk.Image.from_icon_name (AiProvider.GITHUB_COPILOT.get_icon_name ()) { pixel_size = 28, valign = Gtk.Align.CENTER }
-            };
-
-            var copilot_auth = Imladris.AI.CopilotAuthService.get_default ();
-            var copilot_settings = config_mgr.get_settings_for (AiProvider.GITHUB_COPILOT);
-
-            var copilot_status_row = new Adw.ActionRow () {
-                title = "GitHub Account"
-            };
-            var copilot_auth_btn = new Gtk.Button () { valign = Gtk.Align.CENTER };
-
-            update_copilot_ui (copilot_auth, copilot_status_row, copilot_auth_btn);
-
-            copilot_auth_hid = copilot_auth.auth_state_changed.connect ((signed_in, uname) => {
-                update_copilot_ui (copilot_auth, copilot_status_row, copilot_auth_btn);
-            });
-
-            copilot_auth_btn.clicked.connect (() => {
-                if (copilot_auth.is_signed_in ()) {
-                    copilot_auth.sign_out_async.begin ((obj, res) => {
-                        copilot_auth.sign_out_async.end (res);
-                        update_copilot_ui (copilot_auth, copilot_status_row, copilot_auth_btn);
-                        this.add_toast (new Adw.Toast ("Signed out of GitHub Copilot"));
-                    });
-                } else {
-                    start_copilot_device_flow_async.begin ();
-                }
-            });
-
-            copilot_status_row.add_suffix (copilot_auth_btn);
-            copilot_group.add (copilot_status_row);
-
-            var copilot_model_row = new Adw.EntryRow () {
-                title = "Model Name",
-                text = copilot_settings.model
-            };
-            copilot_model_row.notify["text"].connect (() => {
-                copilot_settings.model = copilot_model_row.text;
-                config_mgr.save ();
-            });
-            copilot_group.add (copilot_model_row);
-
-            frontier_page.add (copilot_group);
-
-            this.add (frontier_page);
-
-            // ==========================================
-            // Page 2: Open Weights & Enterprise (DeepSeek, Kimi, Qwen, NVIDIA NIM)
-            // ==========================================
-            var enterprise_page = new Adw.PreferencesPage () {
-                title = "Open and Enterprise",
-                icon_name = "system-run-symbolic"
-            };
-
-            // --- DeepSeek Group ---
-            add_provider_config_group (
-                enterprise_page, AiProvider.DEEPSEEK,
-                "DeepSeek",
-                "High-performance coding (deepseek-chat) and reasoning (deepseek-reasoner / R1)",
-                true, true,
-                "DeepSeek API Key",
-                "Get DeepSeek API Key", "Manage API keys on the DeepSeek Open Platform",
-                "https://platform.deepseek.com/api_keys", "Get API Key ↗", true
-            );
-
             // --- NVIDIA NIM Group ---
             add_provider_config_group (
-                enterprise_page, AiProvider.NVIDIA_NIM,
+                frontier_page, AiProvider.NVIDIA_NIM,
                 "NVIDIA NIM",
                 "NVIDIA Inference Microservices with GPU-accelerated Llama 3.3, Nemotron, and DeepSeek R1",
                 true, true,
@@ -262,143 +120,173 @@ namespace Imladris.UI {
                 "https://build.nvidia.com", "Get API Key ↗", true
             );
 
-            // --- Kimi (Moonshot AI) Group ---
+            // --- GitHub (Models & Copilot OAuth) Group ---
+            var github_group = new Adw.PreferencesGroup () {
+                title = "GitHub (Models &amp; Copilot)",
+                description = "Sign in with GitHub Copilot OAuth or use a GitHub PAT for GitHub Models",
+                header_suffix = new Gtk.Image.from_icon_name (AiProvider.GITHUB.get_icon_name ()) { pixel_size = 28, valign = Gtk.Align.CENTER }
+            };
+
+            var copilot_auth = Imladris.AI.CopilotAuthService.get_default ();
+            var github_settings = config_mgr.get_settings_for (AiProvider.GITHUB);
+
+            var copilot_status_row = new Adw.ActionRow () {
+                title = "GitHub Copilot Account"
+            };
+            var copilot_auth_btn = new Gtk.Button () { valign = Gtk.Align.CENTER };
+            update_copilot_ui (copilot_auth, copilot_status_row, copilot_auth_btn);
+            copilot_auth_hid = copilot_auth.auth_state_changed.connect ((signed_in, uname) => {
+                update_copilot_ui (copilot_auth, copilot_status_row, copilot_auth_btn);
+            });
+            copilot_auth_btn.clicked.connect (() => {
+                if (copilot_auth.is_signed_in ()) {
+                    copilot_auth.sign_out_async.begin ((obj, res) => {
+                        copilot_auth.sign_out_async.end (res);
+                        update_copilot_ui (copilot_auth, copilot_status_row, copilot_auth_btn);
+                        this.add_toast (new Adw.Toast ("Signed out of GitHub Copilot"));
+                    });
+                } else {
+                    github_settings.auth_type = "oauth_token";
+                    github_settings.endpoint = "https://api.githubcopilot.com";
+                    config_mgr.save ();
+                    start_copilot_device_flow_async.begin ();
+                }
+            });
+            copilot_status_row.add_suffix (copilot_auth_btn);
+            github_group.add (copilot_status_row);
+
+            var github_pat_row = new Adw.PasswordEntryRow () {
+                title = "GitHub PAT (for GitHub Models)",
+                text = github_settings.api_key
+            };
+            github_pat_row.notify["text"].connect (() => {
+                github_settings.api_key = github_pat_row.text;
+                if (github_pat_row.text.strip ().length > 0) {
+                    github_settings.auth_type = "api_key";
+                }
+                config_mgr.save ();
+            });
+            github_group.add (github_pat_row);
+
+            var github_model_row = new Adw.EntryRow () {
+                title = "Model Name",
+                text = github_settings.model
+            };
+            github_model_row.notify["text"].connect (() => {
+                github_settings.model = github_model_row.text;
+                config_mgr.save ();
+            });
+            github_group.add (github_model_row);
+            frontier_page.add (github_group);
+
+            // --- Agent Harnesses (Antigravity, Hermes, Pi Agent) ---
             add_provider_config_group (
-                enterprise_page, AiProvider.KIMI,
-                "Kimi (Moonshot AI)",
-                "Ultra-long context window and advanced conversational intelligence",
-                true, true,
-                "Moonshot API Key",
-                "Get Kimi / Moonshot API Key", "Manage API keys in the Moonshot developer console",
-                "https://platform.moonshot.cn/console/api-keys", "Get API Key ↗", true
+                frontier_page, AiProvider.ANTIGRAVITY,
+                "Antigravity (agy Harness)",
+                "Local agy CLI agent harness (~/.local/bin/agy)",
+                false, false, null, "", "", "", "", false
+            );
+            add_provider_config_group (
+                frontier_page, AiProvider.HERMES,
+                "Hermes Agent Harness",
+                "Hermes autonomous coding &amp; research agent CLI (installable in Local AI tab)",
+                false, false, null, "", "", "", "", false
+            );
+            add_provider_config_group (
+                frontier_page, AiProvider.PI_AGENT,
+                "Pi Agent Harness",
+                "Pi terminal coding agent harness (installable in Local AI tab)",
+                false, false, null, "", "", "", "", false
             );
 
-            // --- Qwen (Alibaba DashScope) Group ---
-            add_provider_config_group (
-                enterprise_page, AiProvider.QWEN,
-                "Qwen (Alibaba DashScope)",
-                "Top-tier code generation and scientific modeling (Qwen 2.5 Coder)",
-                true, true,
-                "DashScope API Key",
-                "Get DashScope API Key", "Manage API keys on Alibaba Cloud DashScope Console",
-                "https://dashscope.console.aliyun.com/apiKey", "Get API Key ↗", true
-            );
-
-            this.add (enterprise_page);
+            this.add (frontier_page);
 
             // ==========================================
-            // Page 3: Local & Custom AI (Ollama, LM Studio, Custom)
+            // Page 2: Local AI & Sandboxed Engines
             // ==========================================
             var local_page = new Adw.PreferencesPage () {
-                title = "Local and Custom",
+                title = "Local AI & Engines",
                 icon_name = "computer-symbolic"
             };
 
-            // --- Ollama Group ---
+            // --- One-Click Sandboxed Engine Installer Group ---
+            var installer_group = new Adw.PreferencesGroup () {
+                title = "One-Click Sandboxed Engine Installer",
+                description = "Running in %s. Installs local engines into writable app storage (%s).".printf (
+                    Imladris.AI.LocalEngineInstaller.get_sandbox_label (),
+                    Imladris.AI.LocalEngineInstaller.get_engines_root ()
+                )
+            };
+            var installer = Imladris.AI.LocalEngineInstaller.get_default ();
+            foreach (var spec in Imladris.AI.LocalEngineInstaller.get_specs ()) {
+                bool installed = Imladris.AI.LocalEngineInstaller.is_installed (spec.id);
+                var eng_row = new Adw.ActionRow () {
+                    title = spec.name,
+                    subtitle = installed
+                        ? "%s • Installed".printf (spec.description)
+                        : spec.description
+                };
+                var btn_label = (spec.kind == "builtin") ? "Built-in" : (installed ? "Reinstall" : "Install");
+                var eng_btn = new Gtk.Button.with_label (btn_label) {
+                    valign = Gtk.Align.CENTER,
+                    sensitive = (spec.kind != "builtin")
+                };
+                if (!installed && spec.kind != "builtin") {
+                    eng_btn.add_css_class ("suggested-action");
+                }
+                eng_btn.clicked.connect (() => {
+                    eng_btn.sensitive = false;
+                    eng_btn.label = "Installing…";
+                    installer.install_engine_async.begin (spec.id, null, (obj, res) => {
+                        try {
+                            bool ok = installer.install_engine_async.end (res);
+                            eng_btn.label = ok ? "Installed" : "Not Found";
+                            eng_row.subtitle = ok
+                                ? "%s • Installed".printf (spec.description)
+                                : "%s • Not found on PATH".printf (spec.description);
+                            if (ok) eng_btn.remove_css_class ("suggested-action");
+                        } catch (GLib.Error e) {
+                            eng_btn.label = "Retry";
+                            eng_row.subtitle = "Install failed: %s".printf (e.message);
+                        }
+                        eng_btn.sensitive = true;
+                    });
+                });
+                eng_row.add_suffix (eng_btn);
+                installer_group.add (eng_row);
+            }
+            local_page.add (installer_group);
+
+            // --- Local AI Provider Endpoints ---
             add_provider_config_group (
-                local_page, AiProvider.OLLAMA,
-                "Ollama (Local)",
-                "Run open-weights models locally via Ollama service (no API key required)",
-                false, true,
-                null, "", "", "", "", false
+                local_page, AiProvider.LM_STUDIO,
+                "LM Studio (Local Server)",
+                "Connect to LM Studio OpenAI-compatible server (port 1234)",
+                false, true, null, "", "", "https://lmstudio.ai", "Visit lmstudio.ai ↗", false
             );
-
-            // --- LM Studio (Local Server) Group ---
-            var lm_studio_group = new Adw.PreferencesGroup () {
-                title = "LM Studio (Local Server)",
-                description = "Connect to LM Studio's OpenAI-compatible local inference server (port 1234)",
-                header_suffix = new Gtk.Image.from_icon_name (AiProvider.LM_STUDIO.get_icon_name ()) { pixel_size = 28, valign = Gtk.Align.CENTER }
-            };
-
-            var lm_settings = config_mgr.get_settings_for (AiProvider.LM_STUDIO);
-
-            var lm_endpoint_row = new Adw.EntryRow () {
-                title = "Base Endpoint",
-                text = lm_settings.endpoint
-            };
-            lm_endpoint_row.notify["text"].connect (() => {
-                lm_settings.endpoint = lm_endpoint_row.text;
-                config_mgr.save ();
-            });
-            lm_studio_group.add (lm_endpoint_row);
-
-            var lm_model_row = new Adw.EntryRow () {
-                title = "Model Name",
-                text = lm_settings.model
-            };
-            lm_model_row.notify["text"].connect (() => {
-                lm_settings.model = lm_model_row.text;
-                config_mgr.save ();
-            });
-            lm_studio_group.add (lm_model_row);
-
-            var lm_action_row = new Adw.ActionRow () {
-                title = "LM Studio Website",
-                subtitle = "Discover, download, and run any open-weights GGUF model locally with GPU acceleration"
-            };
-            var lm_btn = new Gtk.Button.with_label ("Visit lmstudio.ai ↗") { valign = Gtk.Align.CENTER };
-            lm_btn.add_css_class ("suggested-action");
-            lm_btn.clicked.connect (() => {
-                AiConfigManager.open_url ("https://lmstudio.ai");
-            });
-            lm_action_row.add_suffix (lm_btn);
-            lm_studio_group.add (lm_action_row);
-
-            var lm_help_row = new Adw.ActionRow () {
-                title = "Local Server Instructions",
-                subtitle = "In LM Studio: click Developer tab (<->) on the left sidebar, load a model, and toggle 'Start Server'."
-            };
-            lm_studio_group.add (lm_help_row);
-
-            local_page.add (lm_studio_group);
-
-            // --- Cherry Studio / LocalAI Group ---
             add_provider_config_group (
-                local_page, AiProvider.CHERRY_STUDIO,
-                "Cherry Studio / LocalAI (Local)",
-                "Connect to Cherry Studio, LocalAI, or local llama.cpp servers (ports 23333 / 8080)",
-                false, true,
-                null, "", "", "", "", false
+                local_page, AiProvider.COLIBRI,
+                "Colibrì Local Engine",
+                "OpenAI-compatible Colibrì local server (port 11435)",
+                false, true, null, "", "", "", "", false
             );
-
-            // --- Antigravity Agent Harness Group ---
-            var agy_group = new Adw.PreferencesGroup () {
-                title = "Antigravity CLI (agy Agent Harness)",
-                description = "Use Google DeepMind's agentic CLI harness (~/.local/bin/agy) for local code tasks",
-                header_suffix = new Gtk.Image.from_icon_name (AiProvider.ANTIGRAVITY.get_icon_name ()) { pixel_size = 28, valign = Gtk.Align.CENTER }
-            };
-
-            var agy_settings = config_mgr.get_settings_for (AiProvider.ANTIGRAVITY);
-
-            var agy_model_row = new Adw.EntryRow () {
-                title = "Preferred Model / Agent Profile",
-                text = agy_settings.model
-            };
-            agy_model_row.notify["text"].connect (() => {
-                agy_settings.model = agy_model_row.text;
-                config_mgr.save ();
-            });
-            agy_group.add (agy_model_row);
-
-            string? detected_agy = Imladris.AI.ElrondEngineController.find_agy_binary ();
-            var agy_status_row = new Adw.ActionRow () {
-                title = "Harness Status",
-                subtitle = (detected_agy != null)
-                    ? "Antigravity CLI detected: %s".printf (detected_agy)
-                    : "Not found in ~/.local/bin or PATH"
-            };
-            agy_group.add (agy_status_row);
-
-            local_page.add (agy_group);
-
-            // --- Custom OpenAI Compatible Group ---
             add_provider_config_group (
-                local_page, AiProvider.CUSTOM,
-                "Custom OpenAI-Compatible Endpoint",
-                "Connect to any provider supporting standard OpenAI /v1/chat/completions",
-                true, true,
-                "API Key (Optional)",
-                "", "", "", "", false
+                local_page, AiProvider.AIRLLM,
+                "AirLLM Local Engine",
+                "Layer-wise memory-frugal inference server (port 11436)",
+                false, true, null, "", "", "", "", false
+            );
+            add_provider_config_group (
+                local_page, AiProvider.UNSLOTH,
+                "Unsloth Local Engine",
+                "Unsloth quantized GGUF/LoRA inference server (port 11437)",
+                false, true, null, "", "", "", "", false
+            );
+            add_provider_config_group (
+                local_page, AiProvider.HUGGINGFACE,
+                "HuggingFace (Local / Inference)",
+                "Local Transformers server (port 11438) or HuggingFace Inference API",
+                true, true, "HF Token (Optional for local)", "", "", "https://huggingface.co/settings/tokens", "Get HF Token ↗", false
             );
 
             var managed_group = new Adw.PreferencesGroup () {
@@ -520,51 +408,6 @@ namespace Imladris.UI {
 
             local_page.add (managed_group);
             this.add (local_page);
-
-            // ==========================================
-            // Page 4: Free-Tier APIs & Automatic Failover
-            // ==========================================
-            var free_page = new Adw.PreferencesPage () {
-                title = "Free & Backup",
-                icon_name = "network-transmit-receive-symbolic"
-            };
-
-            var failover_group = new Adw.PreferencesGroup () {
-                title = "Automatic Quota Failover",
-                description = "Automatically fall back to configured free-tier AI providers when your primary provider hits rate limits (HTTP 429) or quota exhaustion"
-            };
-
-            var auto_failover_row = new Adw.SwitchRow () {
-                title = "Enable Automatic Free-Tier Failover",
-                subtitle = "Tries Groq, Cerebras, OpenRouter Free, GitHub Models, and FreeLLMAPI Local Proxy in order",
-                active = config_mgr.auto_failover_enabled
-            };
-            auto_failover_row.notify["active"].connect (() => {
-                config_mgr.auto_failover_enabled = auto_failover_row.active;
-                config_mgr.save ();
-            });
-            failover_group.add (auto_failover_row);
-
-            var consent_row = new Adw.SwitchRow () {
-                title = "Free Cloud AI Privacy Consent",
-                subtitle = "Allow sending prompts to free-tier cloud APIs when selected or during failover",
-                active = config_mgr.free_api_consent_accepted
-            };
-            consent_row.notify["active"].connect (() => {
-                config_mgr.free_api_consent_accepted = consent_row.active;
-                config_mgr.save ();
-            });
-            failover_group.add (consent_row);
-
-            free_page.add (failover_group);
-
-            add_provider_config_group (free_page, AiProvider.GROQ, "Groq (Free Tier)", "Ultra-fast Llama 3.3 70B & Mixtral inference with permanent free tier", true, false);
-            add_provider_config_group (free_page, AiProvider.CEREBRAS, "Cerebras (Free Tier)", "High-speed wafer-scale inference with generous daily free tokens", true, false);
-            add_provider_config_group (free_page, AiProvider.OPENROUTER_FREE, "OpenRouter (:free Models)", "Access community :free models via OpenRouter", true, false);
-            add_provider_config_group (free_page, AiProvider.GITHUB_MODELS, "GitHub Models (Free Tier)", "Use your GitHub Personal Access Token (models:read) for free inference", true, false);
-            add_provider_config_group (free_page, AiProvider.FREELMAPI_LOCAL, "FreeLLMAPI Local Proxy", "Local OpenAI-compatible free proxy (localhost:8000) — no API key required", false, true);
-
-            this.add (free_page);
         }
 
         private async void download_and_run_local_model (Imladris.AI.LocalModelPreset preset) {
@@ -597,7 +440,7 @@ namespace Imladris.UI {
                 var settings = SettingsManager.get_default ();
                 settings.elrond_enabled = false;
                 settings.managed_model_path = model_path;
-                settings.elrond_mode = use_sulimo ? ElrondMode.SULIMO : ElrondMode.MANAGED_LLAMA;
+                settings.elrond_mode = use_sulimo ? ElrondMode.SULIMO : ElrondMode.CUSTOM;
                 settings.elrond_enabled = true;
                 local_model_status.subtitle = use_sulimo
                     ? "%s downloaded and selected. Starting Sulimo in-process engine...".printf (preset.name)

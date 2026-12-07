@@ -18,6 +18,8 @@ namespace Imladris.Bridges.Elbereth {
         private Gtk.SpinButton param1_spin;
         private Gtk.Label param2_label;
         private Gtk.SpinButton param2_spin;
+        private Gtk.Label alloc_label;
+        private Gtk.SpinButton alloc_spin;
         private Gtk.SpinButton dropout_spin;
 
         private Adw.ActionRow evaluable_n_row;
@@ -140,6 +142,15 @@ namespace Imladris.Bridges.Elbereth {
             };
             grid.attach (dropout_spin, 2, 2, 2, 1);
 
+            alloc_label = new Gtk.Label ("Allocation Ratio (n2/n1):") { xalign = 0, visible = false };
+            grid.attach (alloc_label, 0, 3, 2, 1);
+            alloc_spin = new Gtk.SpinButton.with_range (0.10, 5.00, 0.05) {
+                digits = 2,
+                value = 1.00,
+                visible = false
+            };
+            grid.attach (alloc_spin, 2, 3, 2, 1);
+
             box.append (grid);
 
             var res_group = new Adw.PreferencesGroup () {
@@ -193,6 +204,8 @@ namespace Imladris.Bridges.Elbereth {
 
             endpoint_selector.notify["selected"].connect (() => {
                 uint mode = endpoint_selector.selected;
+                alloc_label.visible = (mode == 2);
+                alloc_spin.visible = (mode == 2);
                 if (mode == 0) {
                     param1_label.label = "Effect Size (d):";
                     param1_spin.set_range (0.05, 5.00);
@@ -222,6 +235,7 @@ namespace Imladris.Bridges.Elbereth {
             power_spin.value_changed.connect (() => recalculate_sample_size ());
             param1_spin.value_changed.connect (() => recalculate_sample_size ());
             param2_spin.value_changed.connect (() => recalculate_sample_size ());
+            alloc_spin.value_changed.connect (() => recalculate_sample_size ());
             dropout_spin.value_changed.connect (() => recalculate_sample_size ());
 
             return box;
@@ -234,7 +248,9 @@ namespace Imladris.Bridges.Elbereth {
                 "CDISC ADSL Table 1 — Baseline Patient Demographics & SMD",
                 "CDISC ADTTE Survival — Kaplan-Meier Curve & Cox PH Model",
                 "Subgroup Forest Plot — Hazard Ratios & 95% CIs",
-                "Multi-Omics Volcano Plot — Differential Expression (FDR & log2FC)"
+                "Multi-Omics Volcano Plot — Differential Expression (FDR & log2FC)",
+                "CDISC ADAE Safety Summary — TEAE Incidence & Risk Difference",
+                "Bayesian Mixed-Effects Triangulation (brms + .imladris-qual.db)"
             });
             box.append (template_selector);
 
@@ -270,6 +286,16 @@ namespace Imladris.Bridges.Elbereth {
                     group_col_entry.text = "log2FoldChange";
                     outcome_col_entry.text = "padj";
                     status_col_entry.text = "gene_symbol";
+                } else if (template_selector.selected == 4) {
+                    dataset_entry.text = "adae_df";
+                    group_col_entry.text = "ARM";
+                    outcome_col_entry.text = "AEDECOD";
+                    status_col_entry.text = "TRTEMFL";
+                } else if (template_selector.selected == 5) {
+                    dataset_entry.text = "quant_df";
+                    group_col_entry.text = "ARM";
+                    outcome_col_entry.text = "AVAL";
+                    status_col_entry.text = "USUBJID";
                 } else {
                     dataset_entry.text = "clinical_df";
                     group_col_entry.text = "ARM";
@@ -411,19 +437,27 @@ namespace Imladris.Bridges.Elbereth {
                     return;
                 }
                 double ev_prob = double.max (0.05, p2);
+                double r = double.max (0.10, alloc_spin.value);
                 double log_hr = GLib.Math.log (hr);
-                double req_events = 4.0 * GLib.Math.pow (z_alpha + z_beta, 2.0) / (log_hr * log_hr);
+                double alloc_factor = ((r + 1.0) * (r + 1.0)) / r;
+                double req_events = alloc_factor * GLib.Math.pow (z_alpha + z_beta, 2.0) / (log_hr * log_hr);
                 calc_events = (int) GLib.Math.ceil (req_events);
-                calc_evaluable_n = (int) GLib.Math.ceil (calc_events / ev_prob);
-                if (calc_evaluable_n % 2 != 0) calc_evaluable_n++;
-                calc_n1 = calc_evaluable_n / 2;
-                calc_n2 = calc_evaluable_n / 2;
-                arm_breakdown_row.subtitle = @"Required Events: $(calc_events) | $(calc_n1) per arm (HR = %.2f)".printf (hr);
+                int total_evaluable = (int) GLib.Math.ceil (calc_events / ev_prob);
+                calc_n1 = (int) GLib.Math.ceil ((double) total_evaluable / (1.0 + r));
+                calc_n2 = (int) GLib.Math.ceil (r * calc_n1);
+                calc_evaluable_n = calc_n1 + calc_n2;
+                arm_breakdown_row.subtitle = @"Required Events: $(calc_events) | Arm 1: $(calc_n1), Arm 2: $(calc_n2) (r = %.2f, HR = %.2f)".printf (r, hr);
             }
 
-            calc_enrolled_n = (int) GLib.Math.ceil (calc_evaluable_n / (1.0 - dropout));
+            if (mode == 2) {
+                // Event probability P(ev) already incorporates maturity/censoring; do not double-divide by (1 - dropout).
+                calc_enrolled_n = calc_evaluable_n;
+                enrolled_n_row.subtitle = @"$(calc_enrolled_n) subjects (P(ev) = %.2f already reflects maturity)".printf (double.max (0.05, p2));
+            } else {
+                calc_enrolled_n = (int) GLib.Math.ceil (calc_evaluable_n / (1.0 - dropout));
+                enrolled_n_row.subtitle = @"$(calc_enrolled_n) subjects (accounting for %.1f%% attrition)".printf (dropout_spin.value);
+            }
             evaluable_n_row.subtitle = @"$(calc_evaluable_n) subjects (α = %.3f, Power = %.0f%%)".printf (alpha, power * 100.0);
-            enrolled_n_row.subtitle = @"$(calc_enrolled_n) subjects (accounting for %.1f%% attrition)".printf (dropout_spin.value);
 
             power_curve_area.queue_draw ();
         }
@@ -456,8 +490,9 @@ namespace Imladris.Bridges.Elbereth {
             } else {
                 double hr = get_effective_hr ();
                 double ev_prob = double.max (0.05, p2);
+                double r = double.max (0.10, alloc_spin.value);
                 double events = total_n * ev_prob;
-                double z = 0.5 * GLib.Math.fabs (GLib.Math.log (hr)) * GLib.Math.sqrt (events) - z_alpha;
+                double z = (GLib.Math.sqrt (r) / (1.0 + r)) * GLib.Math.fabs (GLib.Math.log (hr)) * GLib.Math.sqrt (events) - z_alpha;
                 return normal_cdf (z);
             }
         }
@@ -571,15 +606,19 @@ cat(sprintf("Fleiss CC n/arm: %%d | Total Evaluable N: %%d\n", n_cc, 2 * n_cc))
 ```
 """.printf (alpha, power, param1_spin.value, param2_spin.value);
             } else {
+                double r = double.max (0.10, alloc_spin.value);
                 return """```{r elbereth-power-survival}
-# ELBERETH ICH E9 POWER VERIFICATION: Schoenfeld (1983) Log-Rank Survival Formula
-alpha <- %.3f; power <- %.2f; hr <- %.2f; p_event <- %.2f
+# ELBERETH ICH E9 POWER VERIFICATION: Schoenfeld (1983) Log-Rank Survival Formula (r = n2/n1 = %.2f)
+alpha <- %.3f; power <- %.2f; hr <- %.2f; p_event <- %.2f; r <- %.2f
 z_alpha <- qnorm(1 - alpha / 2); z_beta <- qnorm(power)
-req_events <- ceiling(4 * (z_alpha + z_beta)^2 / (log(hr)^2))
-n_evaluable <- ceiling(req_events / p_event)
-cat(sprintf("Required Events: %%d | Evaluable Sample Size: %%d\n", req_events, n_evaluable))
+alloc_factor <- ((r + 1)^2) / r
+req_events <- ceiling(alloc_factor * (z_alpha + z_beta)^2 / (log(hr)^2))
+# p_event already reflects event maturity; do not double-divide by (1 - dropout)
+n_total <- ceiling(req_events / p_event)
+n1 <- ceiling(n_total / (1 + r)); n2 <- ceiling(r * n1)
+cat(sprintf("Required Events: %%d | Arm 1: %%d | Arm 2: %%d | Total N: %%d\n", req_events, n1, n2, n1 + n2))
 ```
-""".printf (alpha, power, get_effective_hr (), param2_spin.value);
+""".printf (r, alpha, power, get_effective_hr (), param2_spin.value, r);
             }
         }
 
@@ -623,19 +662,23 @@ print(f"Fleiss CC n/arm = {n_per_arm} | Evaluable N = {n_eval} | Enrolled N = {n
 ```
 """.printf (alpha, power, param1_spin.value, param2_spin.value, attrition);
             }
+            double r = double.max (0.10, alloc_spin.value);
             return """```{python elbereth-power-verify}
-# ELBERETH ICH E9 SCHOENFELD SURVIVAL POWER & SAMPLE SIZE
+# ELBERETH ICH E9 SCHOENFELD SURVIVAL POWER & SAMPLE SIZE (r = n2/n1 = %.2f)
 import math
 from scipy.stats import norm
 
-alpha, power, hr, p_event, attrition = %.3f, %.2f, %.3f, %.3f, %.2f
+alpha, power, hr, p_event, r = %.3f, %.2f, %.3f, %.3f, %.2f
 z_alpha, z_beta = norm.ppf(1 - alpha / 2), norm.ppf(power)
-req_events = math.ceil(4.0 * ((z_alpha + z_beta) ** 2) / max(math.log(hr) ** 2, 1e-12))
-n_eval = math.ceil(req_events / max(p_event, 0.01))
-n_enr = math.ceil(n_eval / max(1.0 - attrition, 0.01))
-print(f"Required Events = {req_events} | Evaluable N = {n_eval} | Enrolled N = {n_enr}")
+alloc_factor = ((r + 1.0) ** 2) / r
+req_events = math.ceil(alloc_factor * ((z_alpha + z_beta) ** 2) / max(math.log(hr) ** 2, 1e-12))
+# p_event already reflects event maturity; do not double-divide by (1 - attrition)
+n_total = math.ceil(req_events / max(p_event, 0.01))
+n1 = math.ceil(n_total / (1.0 + r))
+n2 = math.ceil(r * n1)
+print(f"Required Events = {req_events} | Arm 1 = {n1} | Arm 2 = {n2} | Total N = {n1 + n2}")
 ```
-""".printf (alpha, power, get_effective_hr (), param2_spin.value, attrition);
+""".printf (r, alpha, power, get_effective_hr (), param2_spin.value, r);
         }
 
         private string build_clinical_r_template () {
@@ -663,6 +706,10 @@ if (requireNamespace("gtsummary", quietly = TRUE)) {
                     return """```{r cdisc-adtte-survival, message=FALSE, warning=FALSE}
 # CDISC ADTTE SURVIVAL ANALYSIS: Kaplan-Meier & Cox Proportional Hazards
 library(survival)
+# CDISC ADTTE convention: CNSR == 0 denotes an event; CNSR > 0 denotes censoring.
+if ("CNSR" %%in%% names(%s) && !("%s" %%in%% names(%s))) {
+  %s[["%s"]] <- 1L - as.integer(%s$CNSR != 0)
+}
 km_fit <- survfit(Surv(%s, %s) ~ %s, data = %s)
 cox_fit <- coxph(Surv(%s, %s) ~ %s, data = %s)
 print(summary(cox_fit))
@@ -670,21 +717,22 @@ plot(km_fit, col = c("#2563eb", "#dc2626"), lwd = 2,
      xlab = "Time", ylab = "Survival Probability",
      main = "Kaplan-Meier Survival Curve by %s")
 ```
-""".printf (aval, ev, arm, df, aval, ev, arm, df, arm);
+""".printf (df, ev, df, df, ev, df, aval, ev, arm, df, aval, ev, arm, df, arm);
                 case 2:
                     return """```{r clinical-forest-plot, message=FALSE, warning=FALSE}
-# SUBGROUP HAZARD RATIO / ODDS RATIO FOREST PLOT (95%% CI)
+# SUBGROUP HAZARD RATIO / ODDS RATIO FOREST PLOT (95%% CI, log10 scale)
 # Expects explicit CI bound columns: ci_lower, ci_upper
 library(ggplot2)
 ggplot(%s, aes(x = .data[["%s"]], y = .data[["%s"]])) +
   geom_vline(xintercept = 1.0, linetype = "dashed", color = "#64748b") +
   geom_errorbarh(aes(xmin = ci_lower, xmax = ci_upper), height = 0.2, color = "#475569") +
   geom_point(size = 3, color = "#2563eb") +
+  scale_x_log10() +
   theme_minimal() +
-  labs(title = "Subgroup Forest Plot", x = "Hazard Ratio (95%% CI)", y = "Subgroup")
+  labs(title = "Subgroup Forest Plot", x = "Hazard Ratio (95%% CI, log scale)", y = "Subgroup")
 ```
 """.printf (df, aval, arm);
-                default:
+                case 3:
                     return """```{r omics-volcano-plot, message=FALSE, warning=FALSE}
 # MULTI-OMICS DIFFERENTIAL EXPRESSION VOLCANO PLOT (FDR < 0.05, |log2FC| > 1.0)
 library(ggplot2)
@@ -699,6 +747,67 @@ ggplot(%s, aes(x = .data[["%s"]], y = neg_log10_padj, color = sig_status)) +
   labs(title = "Differential Expression Volcano Plot", x = "log2 Fold Change", y = "-log10(Adjusted P-Value)")
 ```
 """.printf (df, df, aval, df, df, aval, df, arm, df, arm);
+                case 4:
+                    return """```{r cdisc-adae-safety, message=FALSE, warning=FALSE}
+# CDISC ADAE SAFETY SUMMARY: TEAE Incidence & Risk Difference by Preferred Term
+library(dplyr)
+library(tidyr)
+
+teae_df <- %s |>
+  filter(.data[["%s"]] == "Y")
+
+arm_totals <- teae_df |>
+  distinct(USUBJID, .data[["%s"]]) |>
+  count(.data[["%s"]], name = "N_arm")
+
+pt_summary <- teae_df |>
+  distinct(USUBJID, .data[["%s"]], .data[["%s"]]) |>
+  count(.data[["%s"]], .data[["%s"]], name = "n_subj") |>
+  left_join(arm_totals, by = "%s") |>
+  mutate(pct = 100 * n_subj / N_arm) |>
+  pivot_wider(
+    id_cols = all_of("%s"),
+    names_from = all_of("%s"),
+    values_from = c(n_subj, pct),
+    values_fill = list(n_subj = 0L, pct = 0.0)
+  )
+
+pct_cols <- grep("^pct_", names(pt_summary), value = TRUE)
+if (length(pct_cols) >= 2) {
+  pt_summary$risk_diff_pct <- pt_summary[[pct_cols[2]]] - pt_summary[[pct_cols[1]]]
+}
+print(pt_summary)
+```
+""".printf (df, ev, arm, arm, arm, aval, arm, aval, arm, aval, arm);
+                default:
+                    return """```{r bayesian-triangulation-brms, message=FALSE, warning=FALSE}
+# BAYESIAN MIXED-EFFECTS TRIANGULATION (brms + .imladris-qual.db)
+library(DBI)
+library(RSQLite)
+library(dplyr)
+library(brms)
+
+qual_con <- dbConnect(RSQLite::SQLite(), path.expand("~/.imladris-qual.db"))
+qual_codes <- dbReadTable(qual_con, "codings")
+dbDisconnect(qual_con)
+
+qual_summary <- qual_codes |>
+  group_by(document_id) |>
+  summarise(qual_theme_count = n(), .groups = "drop")
+
+triang_df <- %s |>
+  left_join(qual_summary, by = c("%s" = "document_id")) |>
+  mutate(qual_theme_count = coalesce(qual_theme_count, 0L))
+
+fit_brms <- brm(
+  formula = %s ~ %s + qual_theme_count + (1 | %s),
+  data = triang_df,
+  family = gaussian(),
+  chains = 4, iter = 2000, cores = 4
+)
+print(summary(fit_brms))
+```
+""".printf (df, ev, aval, arm, ev);
             }
         }
 
@@ -726,8 +835,13 @@ if len(groups) == 2:
                 case 1:
                     return """```{python cdisc-adtte-survival-py}
 # CDISC ADTTE SURVIVAL ANALYSIS (lifelines Kaplan-Meier & Cox PH)
+import pandas as pd
 from lifelines import KaplanMeierFitter, CoxPHFitter
 import matplotlib.pyplot as plt
+
+# CDISC ADTTE convention: CNSR == 0 denotes an event; CNSR > 0 denotes censoring.
+if "CNSR" in %s.columns and "%s" not in %s.columns:
+    %s["%s"] = 1 - (%s["CNSR"] != 0).astype(int)
 
 kmf = KaplanMeierFitter()
 fig, ax = plt.subplots(figsize=(7, 5))
@@ -738,15 +852,15 @@ ax.set_xlabel("Time"); ax.set_ylabel("Survival Probability")
 ax.set_title("Kaplan-Meier Survival Curve by %s")
 plt.tight_layout(); plt.show()
 
-cph_df = pd.get_dummies(%s[["%s", "%s", "%s"]], columns=["%s"], drop_first=True)
+cph_df = pd.get_dummies(%s[["%s", "%s", "%s"]], columns=["%s"], drop_first=True).astype(float).dropna()
 cph = CoxPHFitter()
 cph.fit(cph_df, duration_col="%s", event_col="%s")
 cph.print_summary()
 ```
-""".printf (df, arm, aval, ev, arm, df, aval, ev, arm, arm, aval, ev);
+""".printf (df, ev, df, df, ev, df, df, arm, aval, ev, arm, df, aval, ev, arm, arm, aval, ev);
                 case 2:
                     return """```{python clinical-forest-py}
-# SUBGROUP HAZARD RATIO / ODDS RATIO FOREST PLOT (95%% CI)
+# SUBGROUP HAZARD RATIO / ODDS RATIO FOREST PLOT (95%% CI, log10 scale)
 import matplotlib.pyplot as plt
 
 fig, ax = plt.subplots(figsize=(7, 5))
@@ -755,12 +869,13 @@ xerr_low = %s["%s"] - %s["ci_lower"]
 xerr_high = %s["ci_upper"] - %s["%s"]
 ax.errorbar(%s["%s"], y_pos, xerr=[xerr_low, xerr_high], fmt="o", color="#2563eb", ecolor="#475569", capsize=4)
 ax.axvline(1.0, ls="--", color="#64748b")
+ax.set_xscale("log")
 ax.set_yticks(list(y_pos)); ax.set_yticklabels(%s["%s"].astype(str))
-ax.set_xlabel("Hazard Ratio (95%% CI)"); ax.set_title("Subgroup Forest Plot")
+ax.set_xlabel("Hazard Ratio (95%% CI, log scale)"); ax.set_title("Subgroup Forest Plot")
 plt.tight_layout(); plt.show()
 ```
 """.printf (df, df, aval, df, df, df, aval, df, aval, df, arm);
-                default:
+                case 3:
                     return """```{python omics-volcano-py}
 # MULTI-OMICS VOLCANO PLOT (Python / Matplotlib)
 import numpy as np
@@ -785,6 +900,39 @@ plt.title("Differential Expression Volcano Plot"); plt.legend()
 plt.tight_layout(); plt.show()
 ```
 """.printf (df, arm, df, aval, ev, df, df, ev);
+                case 4:
+                    return """```{python cdisc-adae-safety-py}
+# CDISC ADAE SAFETY SUMMARY: TEAE Incidence & Risk Difference by Preferred Term
+import pandas as pd
+
+teae = %s[%s["%s"] == "Y"]
+arm_n = teae.groupby("%s")["USUBJID"].nunique()
+pt_counts = teae.groupby(["%s", "%s"])["USUBJID"].nunique().unstack(fill_value=0)
+pt_pct = pt_counts.div(arm_n, axis=1) * 100.0
+if pt_pct.shape[1] >= 2:
+    cols = list(pt_pct.columns)
+    pt_pct["Risk_Diff_Pct"] = pt_pct[cols[1]] - pt_pct[cols[0]]
+print(pt_pct.round(2))
+```
+""".printf (df, df, ev, arm, aval, arm);
+                default:
+                    return """```{python bayesian-triangulation-py}
+# BAYESIAN / MIXED-EFFECTS TRIANGULATION (.imladris-qual.db + Quantitative Data)
+import os
+import sqlite3
+import pandas as pd
+import statsmodels.formula.api as smf
+
+with sqlite3.connect(os.path.expanduser("~/.imladris-qual.db")) as con:
+    qual_df = pd.read_sql_query("SELECT document_id, COUNT(*) AS qual_theme_count FROM codings GROUP BY document_id", con)
+
+triang_df = %s.merge(qual_df, left_on="%s", right_on="document_id", how="left")
+triang_df["qual_theme_count"] = triang_df["qual_theme_count"].fillna(0)
+
+model = smf.mixedlm("%s ~ C(%s) + qual_theme_count", triang_df, groups=triang_df["%s"]).fit()
+print(model.summary())
+```
+""".printf (df, ev, aval, arm, ev);
             }
         }
     }

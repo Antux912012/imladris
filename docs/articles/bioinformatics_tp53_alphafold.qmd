@@ -1,0 +1,119 @@
+---
+title: "Integrating Differential Gene Expression and AlphaFold Structural Confidence for TP53 Stress-Response Annotation"
+author: "Senior Bioinformatician"
+date: "2026-12-07"
+format:
+  html:
+    toc: true
+    code-fold: true
+    theme: cosmo
+  pdf:
+    toc: true
+execute:
+  warning: false
+  message: false
+---
+
+## Study Overview
+
+This reproducible manuscript demonstrates an end-to-end **Imladris** workflow combining:
+
+1. **Arekyer (Galaxy Bridge)** for authenticated retrieval of upstream DESeq2 differential expression tables from `usegalaxy.eu` (credentials injected via OS Keyring into `GALAXY_API_KEY`).
+2. **Yavanna (Bio-Entity & Oligo Inspector)** for verified Ensembl/UniProtKB gene provenance and RT-qPCR validation primer design.
+3. **Taniquetil (AlphaFold Bridge)** for per-residue pLDDT structural confidence mapping onto differentially expressed targets.
+
+## Target Provenance & RT-qPCR Validation Design (Yavanna)
+
+Our primary DNA-damage response candidate is [**TP53** (Ensembl:ENSG00000141510 | Chr 17:7661779-7687538 (-) (GRCh38) | Verified: 2026-12-07)](https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=ENSG00000141510), corresponding to UniProtKB [**Cellular tumor antigen p53** (UniProtKB:P04637 | Length: 393 aa | Mass: 43653 Da)](https://www.uniprot.org/uniprotkb/P04637/entry).
+
+Validation primers designed in Yavanna's RT-qPCR Oligo Inspector:
+
+| Oligo Parameter | Specification |
+| :--- | :--- |
+| **Forward Sequence (5' → 3')** | `5'-CAGCACATGACGGAGGTTGT-3'` |
+| **Reverse Complement (5' → 3')** | `5'-ACAACCTCCGTCATGTGCTG-3'` |
+| **Length ($N$)** | 20 nt |
+| **GC Content** | 55.0% |
+| **Estimated $T_m$ (50 mM Na⁺)** | 55.9 °C |
+| **Molecular Weight (ssDNA)** | 6164.0 Da |
+
+## Upstream RNA-Seq Differential Expression (Arekyer / Galaxy)
+
+```{r}
+#| label: arekyer-galaxy-14
+#| message: false
+galaxy_url <- "https://usegalaxy.eu/api/histories/f597429621d6eb2b/contents/f2db41e1fa331b3e/display"
+if (!nzchar(Sys.getenv("GALAXY_API_KEY"))) stop("Set GALAXY_API_KEY in your environment or Imladris workbench.")
+req <- httr2::request(galaxy_url) |>
+  httr2::req_headers("x-api-key" = Sys.getenv("GALAXY_API_KEY")) |>
+  httr2::req_timeout(300)
+dir.create("./data/galaxy", recursive = TRUE, showWarnings = FALSE)
+dest_path <- file.path("./data/galaxy", "f2db41e1fa331b3e_deseq2_results.tabular")
+if (!file.exists(dest_path)) {
+  tmp_path <- paste0(dest_path, ".part")
+  httr2::req_perform(req, path = tmp_path)
+  file.rename(tmp_path, dest_path)
+}
+galaxy_df_14 <- readr::read_tsv(dest_path, show_col_types = FALSE)
+```
+
+```{r}
+#| label: deg-summary
+library(dplyr)
+library(ggplot2)
+
+deg_sig <- galaxy_df_14 |>
+  filter(!is.na(padj)) |>
+  mutate(
+    significant = padj < 0.05 & abs(log2FoldChange) >= 1.0,
+    direction = case_when(
+      significant & log2FoldChange > 0 ~ "Up-regulated",
+      significant & log2FoldChange < 0 ~ "Down-regulated",
+      TRUE ~ "NS"
+    )
+  )
+
+ggplot(deg_sig, aes(x = log2FoldChange, y = -log10(padj), color = direction)) +
+  geom_point(alpha = 0.65, size = 1.6) +
+  geom_vline(xintercept = c(-1, 1), linetype = "dashed", color = "grey50") +
+  geom_hline(yintercept = -log10(0.05), linetype = "dashed", color = "grey50") +
+  scale_color_manual(values = c("Up-regulated" = "#BF616A", "Down-regulated" = "#5E81AC", "NS" = "grey70")) +
+  theme_minimal(base_size = 12) +
+  labs(
+    title = "Differential Expression Volcano Plot",
+    x = expression(log[2]("Fold Change")),
+    y = expression(-log[10]("adjusted p-value")),
+    color = NULL
+  )
+```
+
+## Structural Confidence Mapping (Taniquetil / AlphaFold DB)
+
+```{r}
+#| label: taniquetil-AF-P04637-F1
+#| message: false
+af_pdb_url <- "https://alphafold.ebi.ac.uk/files/AF-P04637-F1-model_v4.pdb"
+af_pdb_file <- tempfile(fileext = ".pdb")
+utils::download.file(af_pdb_url, af_pdb_file, quiet = TRUE)
+pdb_model <- bio3d::read.pdb(af_pdb_file)
+
+ca_atoms <- pdb_model$atom[pdb_model$calpha, ]
+plddt_df <- data.frame(
+  residue = ca_atoms$resno,
+  aa = ca_atoms$resid,
+  plddt = ca_atoms$b,
+  domain = ifelse(ca_atoms$resno >= 102 & ca_atoms$resno <= 292, "DNA-Binding Domain", "Termini / IDR")
+)
+
+ggplot(plddt_df, aes(x = residue, y = plddt, color = domain)) +
+  geom_line(linewidth = 0.8) +
+  geom_hline(yintercept = c(50, 70, 90), linetype = "dotted", color = "grey45") +
+  scale_color_manual(values = c("DNA-Binding Domain" = "#0053D6", "Termini / IDR" = "#FF7D45")) +
+  theme_minimal(base_size = 12) +
+  labs(
+    title = "AlphaFold Per-Residue Confidence (AF-P04637-F1)",
+    x = "Residue Index",
+    y = "pLDDT Score",
+    color = "Region"
+  )
+```

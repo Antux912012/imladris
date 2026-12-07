@@ -56,12 +56,20 @@ namespace Imladris.AI {
             var presets = new Gee.ArrayList<LocalModelPreset> ();
             presets.add (new LocalModelPreset (
                 "elrond-mini-test-llm",
-                "Elrond-mini-test-llm (LFM2.5-2.6B Sulimo)",
+                "Elrond Mini (LFM2.5-2.6B Sulimo)",
                 "https://github.com/Antux912012/Sulimo/releases/download/elrond-models-v0.1/Elrond-mini-test-llm.Q4_K_M.sulimo.gguf",
                 { "Q4_K_M" },
                 "1.61 GB",
                 "Sulimo-optimized 2.6B specialist for R, Python, HTML, CSS, Markdown, TypeScript, Quarto, Rmd, ipynb, RTF, and scientific writing.",
                 true
+            ));
+            presets.add (new LocalModelPreset (
+                "elrond-standard",
+                "Elrond Standard (LFM2.5-8B-A1B Sulimo)",
+                "https://github.com/Antux912012/Sulimo/releases/download/elrond-models-v0.1/Elrond-test-llm.Q4_K_M.sulimo.gguf",
+                { "Q4_K_M" },
+                "4.8 GB",
+                "Sulimo-optimized 8B MoE standard model for deep scientific reasoning, LaTeX, Python, R, and multi-file code synthesis."
             ));
             presets.add (new LocalModelPreset ("qwen25-coder-7b", "Qwen2.5-Coder-7B-Instruct",
                 "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF", { "Q4_K_M", "Q4_0", "Q3_K_M" }, "5.0-5.5 GB",

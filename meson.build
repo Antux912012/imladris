@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 project('imladris', 'vala', 'c',
-  version: '0.47.0',
+  version: '0.47.1',
   default_options: ['warning_level=1']
 )
 
@@ -67,6 +67,7 @@ sources = files(
   'src/ai/ElrondHardwareProbe.vala',
   'src/ai/ElrondOptimizer.vala',
   'src/ai/LocalModelManager.vala',
+  'src/ai/LocalEngineInstaller.vala',
   'src/ai/AiCompletionProvider.vala',
   'src/ai/CopilotAuthService.vala',
   'src/McpServer.vala',
@@ -94,8 +95,10 @@ sources = files(
   'src/services/HistoryManager.vala',
   'src/services/ZoteroService.vala',
   'src/services/DoiBibService.vala',
+  'src/services/DatabaseService.vala',
   'src/services/ShinyService.vala',
   'src/editor/CitationCompletionProvider.vala',
+  'src/editor/SqlCompletionProvider.vala',
   'src/services/ExportService.vala',
   'src/core/export_native.c',
   'src/services/MediaHelper.vala',
@@ -113,11 +116,13 @@ sources = files(
   'src/bridges/taniquetil/Structure3DWindow.vala',
   'src/core/pty_native.c',
   'src/services/GitService.vala',
+  'src/services/GitHubService.vala',
   'src/services/RemoteSshService.vala',
   'src/lsp/LspClient.vala',
   'src/lsp/LspCompletionProvider.vala',
   'src/ui/TerminalPanel.vala',
   'src/ui/GitPanel.vala',
+  'src/ui/GitHubPublishDialog.vala',
   'src/ui/RemoteSshDialog.vala',
   'src/bridges/elbereth/ClinicalBiostatsPopover.vala',
   'src/core/ProvenanceAttestationService.vala',
@@ -156,6 +161,7 @@ sources = files(
   'src/ui/PaletteSelectorWidget.vala',
   'src/ui/AiSettingsDialog.vala',
   'src/ui/ToolchainSetupDialog.vala',
+  'src/ui/DatabaseManagerWindow.vala',
   'src/ui/DoiBibDialog.vala',
   'src/core/SettingsManager.vala',
   'src/core/ThemePalettes.vala',
@@ -292,6 +298,8 @@ ai_test_sources = files(
   'src/core/EnvDiscovery.vala',
   'src/core/ExecutionRouter.vala',
   'src/core/ToolchainManager.vala',
+  'src/core/SettingsManager.vala',
+  'src/core/ThemePalettes.vala',
   'src/core/toolchain_native.c',
   'src/core/NativeCore.vala',
   'src/core/ChunkParser.vala',
@@ -302,6 +310,7 @@ ai_test_sources = files(
   'src/ai/ElrondHardwareProbe.vala',
   'src/ai/ElrondOptimizer.vala',
   'src/ai/LocalModelManager.vala',
+  'src/ai/LocalEngineInstaller.vala',
   'src/editor/AiBufferEditHelper.vala',
 )
 
@@ -402,11 +411,14 @@ zotero_test_sources = files(
   'tests/test_zotero_service.vala',
   'src/services/ZoteroService.vala',
   'src/services/DoiBibService.vala',
+  'src/services/DatabaseService.vala',
   'src/core/PlatformUtils.vala',
   'src/core/HostBridge.vala',
   'src/core/EnvDiscovery.vala',
   'src/core/ExecutionRouter.vala',
   'src/core/ToolchainManager.vala',
+  'src/core/SettingsManager.vala',
+  'src/core/ThemePalettes.vala',
   'src/core/toolchain_native.c',
 )
 
@@ -433,6 +445,8 @@ shiny_test_sources = files(
   'src/core/EnvDiscovery.vala',
   'src/core/ExecutionRouter.vala',
   'src/core/ToolchainManager.vala',
+  'src/core/SettingsManager.vala',
+  'src/core/ThemePalettes.vala',
   'src/core/toolchain_native.c',
   'src/services/SandboxController.vala',
   'src/services/PersistentSessionManager.vala',
@@ -467,6 +481,8 @@ galaxy_test_sources = files(
   'src/core/EnvDiscovery.vala',
   'src/core/ExecutionRouter.vala',
   'src/core/ToolchainManager.vala',
+  'src/core/SettingsManager.vala',
+  'src/core/ThemePalettes.vala',
   'src/core/toolchain_native.c',
 )
 
@@ -524,6 +540,8 @@ native_rendering_test_exe = executable('test_native_rendering',
   'src/core/EnvDiscovery.vala',
   'src/core/ExecutionRouter.vala',
     'src/core/ToolchainManager.vala',
+  'src/core/SettingsManager.vala',
+  'src/core/ThemePalettes.vala',
   'src/core/toolchain_native.c',
     'src/services/SandboxController.vala',
     'src/core/ChunkParser.vala',

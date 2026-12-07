@@ -8,251 +8,224 @@ using Gee;
 namespace Imladris.Core {
 
     public enum AiProvider {
-        GEMINI,
+        OPENAI_COMPATIBLE,
         CLAUDE,
-        OPENAI,
-        DEEPSEEK,
-        KIMI,
-        QWEN,
-        CURSOR,
         NVIDIA_NIM,
-        GROQ,
-        CEREBRAS,
-        OPENROUTER_FREE,
-        GITHUB_MODELS,
-        GITHUB_COPILOT,
-        FREELMAPI_LOCAL,
-        OLLAMA,
-        LM_STUDIO,
-        CHERRY_STUDIO,
+        GITHUB,
         ANTIGRAVITY,
-        CUSTOM;
+        HERMES,
+        PI_AGENT,
+        SULIMO,
+        LM_STUDIO,
+        COLIBRI,
+        AIRLLM,
+        UNSLOTH,
+        HUGGINGFACE;
 
         public string to_string_id () {
             switch (this) {
-                case GEMINI: return "gemini";
+                case OPENAI_COMPATIBLE: return "openai_compatible";
                 case CLAUDE: return "claude";
-                case OPENAI: return "openai";
-                case DEEPSEEK: return "deepseek";
-                case KIMI: return "kimi";
-                case QWEN: return "qwen";
-                case CURSOR: return "cursor";
                 case NVIDIA_NIM: return "nvidia_nim";
-                case GROQ: return "groq";
-                case CEREBRAS: return "cerebras";
-                case OPENROUTER_FREE: return "openrouter_free";
-                case GITHUB_MODELS: return "github_models";
-                case GITHUB_COPILOT: return "github_copilot";
-                case FREELMAPI_LOCAL: return "freellmapi_local";
-                case OLLAMA: return "ollama";
-                case LM_STUDIO: return "lm_studio";
-                case CHERRY_STUDIO: return "cherry_studio";
+                case GITHUB: return "github";
                 case ANTIGRAVITY: return "antigravity";
-                case CUSTOM: return "custom";
-                default: return "gemini";
+                case HERMES: return "hermes";
+                case PI_AGENT: return "pi_agent";
+                case SULIMO: return "sulimo";
+                case LM_STUDIO: return "lm_studio";
+                case COLIBRI: return "colibri";
+                case AIRLLM: return "airllm";
+                case UNSLOTH: return "unsloth";
+                case HUGGINGFACE: return "huggingface";
+                default: return "sulimo";
             }
         }
 
         public static AiProvider from_string_id (string id) {
             switch (id.down ()) {
-                case "gemini": return GEMINI;
-                case "claude":
-                case "anthropic": return CLAUDE;
+                case "openai_compatible":
                 case "openai":
-                case "chatgpt": return OPENAI;
-                case "deepseek": return DEEPSEEK;
-                case "kimi": return KIMI;
-                case "qwen": return QWEN;
-                case "cursor": return CURSOR;
+                case "chatgpt":
+                case "gemini":
+                case "deepseek":
+                case "kimi":
+                case "qwen":
+                case "cursor":
+                case "groq":
+                case "cerebras":
+                case "openrouter":
+                case "openrouter_free":
+                case "freellmapi":
+                case "freellmapi_local":
+                case "custom":
+                    return OPENAI_COMPATIBLE;
+                case "claude":
+                case "anthropic":
+                    return CLAUDE;
                 case "nvidia":
                 case "nvidia_nim":
-                case "nim": return NVIDIA_NIM;
-                case "groq": return GROQ;
-                case "cerebras": return CEREBRAS;
-                case "openrouter":
-                case "openrouter_free": return OPENROUTER_FREE;
-                case "github_models": return GITHUB_MODELS;
+                case "nim":
+                    return NVIDIA_NIM;
+                case "github":
+                case "github_models":
+                case "github_copilot":
                 case "copilot":
-                case "github_copilot": return GITHUB_COPILOT;
-                case "freellmapi":
-                case "freellmapi_local": return FREELMAPI_LOCAL;
-                case "ollama": return OLLAMA;
-                case "lm_studio":
-                case "local_llama": return LM_STUDIO;
-                case "cherry":
-                case "cherry_studio": return CHERRY_STUDIO;
+                    return GITHUB;
                 case "antigravity":
-                case "agy": return ANTIGRAVITY;
-                case "custom": return CUSTOM;
-                default: return GEMINI;
+                case "agy":
+                    return ANTIGRAVITY;
+                case "hermes":
+                    return HERMES;
+                case "pi_agent":
+                case "piagent":
+                case "pi":
+                    return PI_AGENT;
+                case "sulimo":
+                case "elrond":
+                    return SULIMO;
+                case "lm_studio":
+                case "local_llama":
+                case "ollama":
+                case "cherry":
+                case "cherry_studio":
+                    return LM_STUDIO;
+                case "colibri":
+                    return COLIBRI;
+                case "airllm":
+                    return AIRLLM;
+                case "unsloth":
+                    return UNSLOTH;
+                case "huggingface":
+                case "hf":
+                    return HUGGINGFACE;
+                default:
+                    return SULIMO;
             }
         }
 
         public string get_display_name () {
             switch (this) {
-                case GEMINI: return "Google Gemini (Google AI Studio)";
+                case OPENAI_COMPATIBLE: return "OpenAI-Compatible API (OpenAI / Gemini / DeepSeek / Custom)";
                 case CLAUDE: return "Claude (Anthropic API)";
-                case OPENAI: return "OpenAI (GPT-4o / o1 / o3)";
-                case DEEPSEEK: return "DeepSeek (deepseek-chat / R1)";
-                case KIMI: return "Kimi (Moonshot AI)";
-                case QWEN: return "Qwen (Alibaba DashScope)";
-                case CURSOR: return "Cursor API (Cursor Compatibility)";
                 case NVIDIA_NIM: return "NVIDIA NIM (integrate.api.nvidia.com)";
-                case GROQ: return "Groq Free Tier (api.groq.com)";
-                case CEREBRAS: return "Cerebras Free Tier (api.cerebras.ai)";
-                case OPENROUTER_FREE: return "OpenRouter Free Models (openrouter.ai)";
-                case GITHUB_MODELS: return "GitHub Models Free Tier (models.inference.ai.azure.com)";
-                case GITHUB_COPILOT: return "GitHub Copilot (OAuth Login)";
-                case FREELMAPI_LOCAL: return "FreeLLMAPI Local Proxy (localhost:8080)";
-                case OLLAMA: return "Ollama (localhost:11434)";
-                case LM_STUDIO: return "LM Studio (localhost:1234)";
-                case CHERRY_STUDIO: return "Cherry Studio / LocalAI (localhost:23333 / 8080)";
+                case GITHUB: return "GitHub (Models & Copilot)";
                 case ANTIGRAVITY: return "Antigravity (agy Agent Harness)";
-                case CUSTOM: return "Custom OpenAI-Compatible API";
+                case HERMES: return "Hermes Agent Harness";
+                case PI_AGENT: return "Pi Agent Harness";
+                case SULIMO: return "Sulimo Engine (Elrond Mini & Standard)";
+                case LM_STUDIO: return "LM Studio (localhost:1234)";
+                case COLIBRI: return "Colibrì Local Engine (localhost:11435)";
+                case AIRLLM: return "AirLLM Local Engine (localhost:11436)";
+                case UNSLOTH: return "Unsloth Local Engine (localhost:11437)";
+                case HUGGINGFACE: return "HuggingFace (Local / Inference API)";
                 default: return "Unknown";
             }
         }
 
         public string get_short_name () {
             switch (this) {
-                case GEMINI: return "Gemini";
+                case OPENAI_COMPATIBLE: return "OpenAI-Compatible";
                 case CLAUDE: return "Claude";
-                case OPENAI: return "OpenAI";
-                case DEEPSEEK: return "DeepSeek";
-                case KIMI: return "Kimi";
-                case QWEN: return "Qwen";
-                case CURSOR: return "Cursor";
                 case NVIDIA_NIM: return "NVIDIA NIM";
-                case GROQ: return "Groq (Free)";
-                case CEREBRAS: return "Cerebras (Free)";
-                case OPENROUTER_FREE: return "OpenRouter (Free)";
-                case GITHUB_MODELS: return "GitHub Models";
-                case GITHUB_COPILOT: return "GitHub Copilot";
-                case FREELMAPI_LOCAL: return "FreeLLMAPI Proxy";
-                case OLLAMA: return "Ollama";
-                case LM_STUDIO: return "LM Studio";
-                case CHERRY_STUDIO: return "Cherry Studio";
+                case GITHUB: return "GitHub";
                 case ANTIGRAVITY: return "Antigravity";
-                case CUSTOM: return "Custom";
+                case HERMES: return "Hermes";
+                case PI_AGENT: return "Pi Agent";
+                case SULIMO: return "Sulimo (Elrond)";
+                case LM_STUDIO: return "LM Studio";
+                case COLIBRI: return "Colibrì";
+                case AIRLLM: return "AirLLM";
+                case UNSLOTH: return "Unsloth";
+                case HUGGINGFACE: return "HuggingFace";
                 default: return "AI";
             }
         }
 
         public string get_icon_name () {
             switch (this) {
-                case GEMINI: return "ai-gemini";
+                case OPENAI_COMPATIBLE: return "ai-openai";
                 case CLAUDE: return "ai-claude";
-                case OPENAI: return "ai-openai";
-                case DEEPSEEK: return "ai-deepseek";
-                case KIMI: return "ai-kimi";
-                case QWEN: return "ai-qwen";
-                case CURSOR: return "ai-cursor";
                 case NVIDIA_NIM: return "ai-nvidia";
-                case GROQ:
-                case CEREBRAS:
-                case OPENROUTER_FREE: return "ai-openai";
-                case GITHUB_MODELS:
-                case GITHUB_COPILOT: return "accessories-text-editor-symbolic";
-                case FREELMAPI_LOCAL: return "network-server-symbolic";
-                case OLLAMA: return "ai-ollama";
-                case LM_STUDIO: return "ai-lmstudio";
-                case CHERRY_STUDIO: return "ai-custom";
+                case GITHUB: return "accessories-text-editor-symbolic";
                 case ANTIGRAVITY: return "ai-elrond";
-                case CUSTOM: return "ai-custom";
+                case HERMES: return "utilities-terminal-symbolic";
+                case PI_AGENT: return "utilities-terminal-symbolic";
+                case SULIMO: return "ai-elrond";
+                case LM_STUDIO: return "ai-lmstudio";
+                case COLIBRI: return "ai-custom";
+                case AIRLLM: return "ai-custom";
+                case UNSLOTH: return "ai-custom";
+                case HUGGINGFACE: return "ai-custom";
                 default: return "system-run-symbolic";
             }
         }
 
         public string get_default_endpoint () {
             switch (this) {
-                case GEMINI: return "https://generativelanguage.googleapis.com/v1beta/openai";
+                case OPENAI_COMPATIBLE: return "https://api.openai.com/v1";
                 case CLAUDE: return "https://api.anthropic.com/v1";
-                case OPENAI: return "https://api.openai.com/v1";
-                case DEEPSEEK: return "https://api.deepseek.com/v1";
-                case KIMI: return "https://api.moonshot.cn/v1";
-                case QWEN: return "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
-                case CURSOR: return "https://api.cursor.sh/v1";
                 case NVIDIA_NIM: return "https://integrate.api.nvidia.com/v1";
-                case GROQ: return "https://api.groq.com/openai/v1";
-                case CEREBRAS: return "https://api.cerebras.ai/v1";
-                case OPENROUTER_FREE: return "https://openrouter.ai/api/v1";
-                case GITHUB_MODELS: return "https://models.inference.ai.azure.com";
-                case GITHUB_COPILOT: return "https://api.githubcopilot.com";
-                case FREELMAPI_LOCAL: return "http://localhost:8080/v1";
-                case OLLAMA: return "http://localhost:11434/v1";
-                case LM_STUDIO: return "http://localhost:1234/v1";
-                case CHERRY_STUDIO: return "http://localhost:23333/v1";
+                case GITHUB: return "https://models.inference.ai.azure.com";
                 case ANTIGRAVITY: return "local://agy";
-                case CUSTOM: return "https://api.openai.com/v1";
+                case HERMES: return "local://hermes";
+                case PI_AGENT: return "local://pi";
+                case SULIMO: return "local://sulimo";
+                case LM_STUDIO: return "http://localhost:1234/v1";
+                case COLIBRI: return "http://localhost:11435/v1";
+                case AIRLLM: return "http://localhost:11436/v1";
+                case UNSLOTH: return "http://localhost:11437/v1";
+                case HUGGINGFACE: return "http://localhost:11438/v1";
                 default: return "";
             }
         }
 
         public string get_default_model () {
             switch (this) {
-                case GEMINI: return "gemini-3.6-flash";
-                case CLAUDE: return "claude-3-5-sonnet-20241022";
-                case OPENAI: return "gpt-4o";
-                case DEEPSEEK: return "deepseek-chat";
-                case KIMI: return "moonshot-v1-8k";
-                case QWEN: return "qwen2.5-coder-32b-instruct";
-                case CURSOR: return "cursor-small";
+                case OPENAI_COMPATIBLE: return "gpt-4o";
+                case CLAUDE: return "claude-sonnet-4-20250514";
                 case NVIDIA_NIM: return "meta/llama-3.3-70b-instruct";
-                case GROQ: return "llama-3.3-70b-versatile";
-                case CEREBRAS: return "llama-3.3-70b";
-                case OPENROUTER_FREE: return "meta-llama/llama-3.3-70b-instruct:free";
-                case GITHUB_MODELS: return "gpt-4o-mini";
-                case GITHUB_COPILOT: return "gpt-4o";
-                case FREELMAPI_LOCAL: return "auto";
-                case OLLAMA: return "qwen2.5-coder:latest";
-                case LM_STUDIO: return "default";
-                case CHERRY_STUDIO: return "default";
+                case GITHUB: return "gpt-4o-mini";
                 case ANTIGRAVITY: return "gemini-2.5-pro";
-                case CUSTOM: return "gpt-4o";
+                case HERMES: return "default";
+                case PI_AGENT: return "default";
+                case SULIMO: return "elrond-mini-test-llm";
+                case LM_STUDIO: return "default";
+                case COLIBRI: return "default";
+                case AIRLLM: return "default";
+                case UNSLOTH: return "default";
+                case HUGGINGFACE: return "Qwen/Qwen2.5-Coder-7B-Instruct";
                 default: return "";
             }
         }
 
         public string[] get_recommended_models () {
             switch (this) {
-                case GEMINI:
-                    return { "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-4-argon", "gemini-4-carbon" };
+                case OPENAI_COMPATIBLE:
+                    return { "gpt-4o", "gpt-4o-mini", "gemini-2.5-pro", "deepseek-chat", "qwen2.5-coder-32b-instruct" };
                 case CLAUDE:
-                    return { "claude-3-5-sonnet-20241022", "claude-3-7-sonnet-20250219", "claude-3-5-haiku-20241022", "claude-3-opus-20240229" };
-                case OPENAI:
-                    return { "gpt-4o", "gpt-4o-mini", "o1", "o3-mini", "gpt-4-turbo" };
-                case DEEPSEEK:
-                    return { "deepseek-chat", "deepseek-reasoner" };
-                case KIMI:
-                    return { "moonshot-v1-8k", "moonshot-v1-32k", "moonshot-v1-128k", "kimi-latest" };
-                case QWEN:
-                    return { "qwen2.5-coder-32b-instruct", "qwen2.5-coder-7b-instruct", "qwen-plus", "qwen-turbo", "qwen-max" };
-                case CURSOR:
-                    return { "cursor-small", "claude-3-5-sonnet", "gpt-4o", "cursor-fast" };
+                    return { "claude-sonnet-4-20250514", "claude-3-7-sonnet-20250219", "claude-3-5-haiku-20241022" };
                 case NVIDIA_NIM:
                     return { "meta/llama-3.3-70b-instruct", "deepseek-ai/deepseek-r1", "nvidia/llama-3.1-nemotron-70b-instruct", "qwen/qwen2.5-coder-32b-instruct" };
-                case GROQ:
-                    return { "llama-3.3-70b-versatile", "llama-3.1-8b-instant", "qwen-2.5-coder-32b" };
-                case CEREBRAS:
-                    return { "llama-3.3-70b", "llama3.1-8b" };
-                case OPENROUTER_FREE:
-                    return { "meta-llama/llama-3.3-70b-instruct:free", "google/gemini-2.0-flash-exp:free", "qwen/qwen-2.5-coder-32b-instruct:free" };
-                case GITHUB_MODELS:
-                    return { "gpt-4o-mini", "gpt-4o", "Meta-Llama-3.1-70B-Instruct" };
-                case GITHUB_COPILOT:
-                    return { "gpt-4o", "claude-3.5-sonnet", "o3-mini" };
-                case FREELMAPI_LOCAL:
-                    return { "auto", "gpt-4o-mini", "llama-3.3-70b-versatile" };
-                case OLLAMA:
-                    return { "qwen2.5-coder:latest", "deepseek-r1:latest", "llama3.2:latest", "codellama:latest" };
-                case LM_STUDIO:
-                    return { "default", "loaded-model", "qwen2.5-coder-7b", "deepseek-r1-distill-qwen-7b", "llama-3.2-3b" };
-                case CHERRY_STUDIO:
-                    return { "default", "loaded-model", "qwen2.5-coder", "deepseek-r1" };
+                case GITHUB:
+                    return { "gpt-4o-mini", "gpt-4o", "claude-3.5-sonnet", "Meta-Llama-3.1-70B-Instruct" };
                 case ANTIGRAVITY:
                     return { "gemini-2.5-pro", "gemini-2.5-flash", "auto" };
-                case CUSTOM:
-                    return { "gpt-4o", "gpt-4o-mini", "claude-3-5-sonnet", "deepseek-chat" };
+                case HERMES:
+                    return { "default", "auto" };
+                case PI_AGENT:
+                    return { "default", "auto" };
+                case SULIMO:
+                    return { "elrond-mini-test-llm", "elrond-standard" };
+                case LM_STUDIO:
+                    return { "default", "loaded-model", "qwen2.5-coder-7b", "deepseek-r1-distill-qwen-7b" };
+                case COLIBRI:
+                    return { "default", "qwen2.5-coder-7b", "llama-3.2-3b" };
+                case AIRLLM:
+                    return { "default", "Qwen/Qwen2.5-Coder-7B-Instruct", "meta-llama/Llama-3.2-3B-Instruct" };
+                case UNSLOTH:
+                    return { "default", "unsloth/Qwen3.5-4B-GGUF", "unsloth/Qwen3.5-2B-GGUF" };
+                case HUGGINGFACE:
+                    return { "Qwen/Qwen2.5-Coder-7B-Instruct", "Qwen/Qwen2.5-Coder-1.5B-Instruct", "LiquidAI/LFM2.5-1.2B-Instruct" };
                 default:
                     return {};
             }
@@ -260,55 +233,39 @@ namespace Imladris.Core {
 
         public string? get_api_key_help_url () {
             switch (this) {
-                case GEMINI: return "https://aistudio.google.com/app/apikey";
+                case OPENAI_COMPATIBLE: return "https://platform.openai.com/api-keys";
                 case CLAUDE: return "https://console.anthropic.com/settings/keys";
-                case OPENAI: return "https://platform.openai.com/api-keys";
-                case DEEPSEEK: return "https://platform.deepseek.com/api_keys";
-                case KIMI: return "https://platform.moonshot.cn/console/api-keys";
-                case QWEN: return "https://dashscope.console.aliyun.com/apiKey";
-                case CURSOR: return "https://cursor.com";
                 case NVIDIA_NIM: return "https://build.nvidia.com";
-                case GROQ: return "https://console.groq.com/keys";
-                case CEREBRAS: return "https://cloud.cerebras.ai";
-                case OPENROUTER_FREE: return "https://openrouter.ai/keys";
-                case GITHUB_MODELS: return "https://github.com/marketplace/models";
-                case GITHUB_COPILOT: return "https://github.com/settings/copilot";
-                case FREELMAPI_LOCAL: return "https://github.com/tashfeenahmed/freellmapi";
+                case GITHUB: return "https://github.com/marketplace/models";
                 case LM_STUDIO: return "https://lmstudio.ai";
-                case CHERRY_STUDIO: return "https://cherry-ai.com";
-                case CUSTOM: return "https://platform.openai.com/api-keys";
+                case HUGGINGFACE: return "https://huggingface.co/settings/tokens";
+                case SULIMO: return "https://github.com/Antux912012/Sulimo";
                 default: return null;
             }
         }
 
         public string? get_env_var_name () {
             switch (this) {
-                case GEMINI: return "GEMINI_API_KEY";
+                case OPENAI_COMPATIBLE: return "OPENAI_API_KEY";
                 case CLAUDE: return "ANTHROPIC_API_KEY";
-                case OPENAI: return "OPENAI_API_KEY";
-                case DEEPSEEK: return "DEEPSEEK_API_KEY";
-                case KIMI: return "MOONSHOT_API_KEY";
-                case QWEN: return "DASHSCOPE_API_KEY";
-                case CURSOR: return "CURSOR_API_KEY";
                 case NVIDIA_NIM: return "NVIDIA_API_KEY";
-                case GROQ: return "GROQ_API_KEY";
-                case CEREBRAS: return "CEREBRAS_API_KEY";
-                case OPENROUTER_FREE: return "OPENROUTER_API_KEY";
-                case GITHUB_MODELS:
-                case GITHUB_COPILOT: return "GITHUB_TOKEN";
-                case CUSTOM: return "OPENAI_API_KEY";
+                case GITHUB: return "GITHUB_TOKEN";
+                case HUGGINGFACE: return "HF_TOKEN";
                 default: return null;
             }
         }
 
         public bool requires_api_key () {
             switch (this) {
-                case OLLAMA:
+                case SULIMO:
                 case LM_STUDIO:
-                case CHERRY_STUDIO:
+                case COLIBRI:
+                case AIRLLM:
+                case UNSLOTH:
+                case HUGGINGFACE:
                 case ANTIGRAVITY:
-                case GITHUB_COPILOT:
-                case FREELMAPI_LOCAL:
+                case HERMES:
+                case PI_AGENT:
                     return false;
                 default:
                     return true;
@@ -317,13 +274,8 @@ namespace Imladris.Core {
 
         public bool is_free_tier () {
             switch (this) {
-                case GEMINI:
                 case NVIDIA_NIM:
-                case GROQ:
-                case CEREBRAS:
-                case OPENROUTER_FREE:
-                case GITHUB_MODELS:
-                case FREELMAPI_LOCAL:
+                case GITHUB:
                     return true;
                 default:
                     return false;
@@ -332,10 +284,23 @@ namespace Imladris.Core {
 
         public bool is_local () {
             switch (this) {
-                case OLLAMA:
+                case SULIMO:
                 case LM_STUDIO:
-                case CHERRY_STUDIO:
-                case FREELMAPI_LOCAL:
+                case COLIBRI:
+                case AIRLLM:
+                case UNSLOTH:
+                case HUGGINGFACE:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        public bool is_agent_harness () {
+            switch (this) {
+                case ANTIGRAVITY:
+                case HERMES:
+                case PI_AGENT:
                     return true;
                 default:
                     return false;
@@ -403,7 +368,7 @@ namespace Imladris.Core {
     public class AiConfigManager : GLib.Object {
         private static AiConfigManager? _instance = null;
 
-        private AiProvider _active_provider = AiProvider.OLLAMA;
+        private AiProvider _active_provider = AiProvider.SULIMO;
         public AiProvider active_provider {
             get { return _active_provider; }
             set {
@@ -464,25 +429,19 @@ namespace Imladris.Core {
 
         private void init_defaults () {
             AiProvider[] all = {
-                AiProvider.GEMINI,
+                AiProvider.OPENAI_COMPATIBLE,
                 AiProvider.CLAUDE,
-                AiProvider.OPENAI,
-                AiProvider.DEEPSEEK,
-                AiProvider.KIMI,
-                AiProvider.QWEN,
-                AiProvider.CURSOR,
                 AiProvider.NVIDIA_NIM,
-                AiProvider.GROQ,
-                AiProvider.CEREBRAS,
-                AiProvider.OPENROUTER_FREE,
-                AiProvider.GITHUB_MODELS,
-                AiProvider.GITHUB_COPILOT,
-                AiProvider.FREELMAPI_LOCAL,
-                AiProvider.OLLAMA,
-                AiProvider.LM_STUDIO,
-                AiProvider.CHERRY_STUDIO,
+                AiProvider.GITHUB,
                 AiProvider.ANTIGRAVITY,
-                AiProvider.CUSTOM
+                AiProvider.HERMES,
+                AiProvider.PI_AGENT,
+                AiProvider.SULIMO,
+                AiProvider.LM_STUDIO,
+                AiProvider.COLIBRI,
+                AiProvider.AIRLLM,
+                AiProvider.UNSLOTH,
+                AiProvider.HUGGINGFACE
             };
 
             foreach (var prov in all) {
@@ -501,19 +460,11 @@ namespace Imladris.Core {
         private void auto_detect_env_keys () {
             // Check if user has environment variables set and use them if config has no key
             AiProvider[] check_order = {
-                AiProvider.GEMINI,
+                AiProvider.OPENAI_COMPATIBLE,
                 AiProvider.CLAUDE,
-                AiProvider.OPENAI,
-                AiProvider.DEEPSEEK,
-                AiProvider.KIMI,
-                AiProvider.QWEN,
-                AiProvider.CURSOR,
                 AiProvider.NVIDIA_NIM,
-                AiProvider.GROQ,
-                AiProvider.CEREBRAS,
-                AiProvider.OPENROUTER_FREE,
-                AiProvider.GITHUB_MODELS,
-                AiProvider.CUSTOM
+                AiProvider.GITHUB,
+                AiProvider.HUGGINGFACE
             };
 
             foreach (var prov in check_order) {
@@ -522,17 +473,8 @@ namespace Imladris.Core {
                 if (env_var != null) {
                     env_val = GLib.Environment.get_variable (env_var);
                 }
-                if (prov == AiProvider.GEMINI && (env_val == null || env_val == "")) {
-                    env_val = GLib.Environment.get_variable ("GOOGLE_API_KEY");
-                }
                 if (prov == AiProvider.CLAUDE && (env_val == null || env_val == "")) {
                     env_val = GLib.Environment.get_variable ("CLAUDE_API_KEY");
-                }
-                if (prov == AiProvider.KIMI && (env_val == null || env_val == "")) {
-                    env_val = GLib.Environment.get_variable ("KIMI_API_KEY");
-                }
-                if (prov == AiProvider.QWEN && (env_val == null || env_val == "")) {
-                    env_val = GLib.Environment.get_variable ("QWEN_API_KEY");
                 }
                 if (prov == AiProvider.NVIDIA_NIM && (env_val == null || env_val == "")) {
                     env_val = GLib.Environment.get_variable ("NIM_API_KEY");
@@ -583,25 +525,10 @@ namespace Imladris.Core {
                 }
             }
 
-            if (provider == AiProvider.GEMINI) {
-                string? g_key = GLib.Environment.get_variable ("GOOGLE_API_KEY");
-                if (g_key != null && g_key.strip ().length > 0) {
-                    return g_key.strip ();
-                }
-            } else if (provider == AiProvider.CLAUDE) {
+            if (provider == AiProvider.CLAUDE) {
                 string? c_key = GLib.Environment.get_variable ("CLAUDE_API_KEY");
                 if (c_key != null && c_key.strip ().length > 0) {
                     return c_key.strip ();
-                }
-            } else if (provider == AiProvider.KIMI) {
-                string? k_key = GLib.Environment.get_variable ("KIMI_API_KEY");
-                if (k_key != null && k_key.strip ().length > 0) {
-                    return k_key.strip ();
-                }
-            } else if (provider == AiProvider.QWEN) {
-                string? q_key = GLib.Environment.get_variable ("QWEN_API_KEY");
-                if (q_key != null && q_key.strip ().length > 0) {
-                    return q_key.strip ();
                 }
             } else if (provider == AiProvider.NVIDIA_NIM) {
                 string? n_key = GLib.Environment.get_variable ("NIM_API_KEY");
@@ -651,17 +578,12 @@ namespace Imladris.Core {
         public Gee.ArrayList<AiProvider> get_free_fallback_candidates (AiProvider primary) {
             var list = new Gee.ArrayList<AiProvider> ();
             AiProvider[] order = {
-                AiProvider.GROQ,
-                AiProvider.CEREBRAS,
-                AiProvider.GEMINI,
-                AiProvider.OPENROUTER_FREE,
-                AiProvider.GITHUB_MODELS,
                 AiProvider.NVIDIA_NIM,
-                AiProvider.FREELMAPI_LOCAL
+                AiProvider.GITHUB
             };
             foreach (var prov in order) {
                 if (prov == primary) continue;
-                if (prov == AiProvider.FREELMAPI_LOCAL || get_api_key_for (prov).length > 0) {
+                if (get_api_key_for (prov).length > 0) {
                     list.add (prov);
                 }
             }

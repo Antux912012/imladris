@@ -72,7 +72,8 @@ namespace Imladris.UI {
         }
 
         public void set_output (string text_output, string? plot_path, int execution_count = 1, double elapsed_ms = -1.0) {
-            var title_label = ((Gtk.Box) expander.label_widget).get_first_child () as Gtk.Label;
+            var label_box = expander.label_widget as Gtk.Box;
+            var title_label = (label_box != null) ? (label_box.get_first_child () as Gtk.Label) : null;
             if (title_label != null) {
                 title_label.label = @"Out [$execution_count]:";
             }
@@ -90,9 +91,11 @@ namespace Imladris.UI {
             log_scroller.set_visible (text_output.strip ().length > 0);
 
             if (plot_path != null && GLib.FileUtils.test (plot_path, GLib.FileTest.EXISTS)) {
+                plot_picture.paintable = null;
                 plot_picture.set_filename (plot_path);
                 plot_picture.set_visible (true);
             } else {
+                plot_picture.paintable = null;
                 plot_picture.set_visible (false);
             }
         }

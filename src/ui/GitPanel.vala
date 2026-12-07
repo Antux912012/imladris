@@ -90,14 +90,25 @@ namespace Imladris.UI {
                 title = "Not a Git Repository",
                 description = "Initialize a Git repository in this directory to track changes."
             };
-            var init_btn = new Gtk.Button.with_label ("Initialize Repository") {
-                css_classes = { "suggested-action", "pill" },
+            var empty_btn_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8) {
                 halign = Gtk.Align.CENTER
+            };
+            var init_btn = new Gtk.Button.with_label ("Initialize Repository") {
+                css_classes = { "suggested-action", "pill" }
             };
             init_btn.clicked.connect (() => {
                 run_init_repo.begin ();
             });
-            empty_status.set_child (init_btn);
+            var gh_pub_empty_btn = new Gtk.Button.with_label ("Publish to GitHub") {
+                css_classes = { "pill" }
+            };
+            gh_pub_empty_btn.clicked.connect (() => {
+                var dlg = new GitHubPublishDialog (current_dir, null, "");
+                dlg.present (this.get_root () as Gtk.Window);
+            });
+            empty_btn_box.append (init_btn);
+            empty_btn_box.append (gh_pub_empty_btn);
+            empty_status.set_child (empty_btn_box);
             root_stack.add_named (empty_status, "empty");
 
             // 2. Repository View
@@ -164,6 +175,16 @@ namespace Imladris.UI {
                 visible = false
             };
             top_bar.append (busy_spinner);
+
+            var btn_gh_publish = new Gtk.Button.from_icon_name ("network-server-symbolic") {
+                css_classes = { "flat" },
+                tooltip_text = "Publish to GitHub / Pages / Wiki"
+            };
+            btn_gh_publish.clicked.connect (() => {
+                var dlg = new GitHubPublishDialog (current_dir, null, "");
+                dlg.present (this.get_root () as Gtk.Window);
+            });
+            top_bar.append (btn_gh_publish);
 
             btn_pull = new Gtk.Button.from_icon_name ("go-down-symbolic") {
                 css_classes = { "flat" },

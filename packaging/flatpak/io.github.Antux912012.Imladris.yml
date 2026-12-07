@@ -2,12 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 id: io.github.Antux912012.Imladris
 runtime: org.gnome.Platform
-runtime-version: '51'
+runtime-version: '50'
 sdk: org.gnome.Sdk
-sdk-extensions:
-  - org.freedesktop.Sdk.Extension.vala
-build-options:
-  append-path: /usr/lib/sdk/vala/bin
 command: imladris
 finish-args:
   - --share=ipc

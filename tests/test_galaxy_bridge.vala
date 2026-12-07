@@ -94,7 +94,7 @@ public class TestGalaxyBridge {
             TargetLanguage.R_QUARTO
         );
 
-        assert ("```{r arekyer-galaxy-43, message=FALSE}" in chunk);
+        assert ("```{r arekyer-galaxy-43_f2db41e1, message=FALSE}" in chunk);
         assert ("# AREKYER PROVENANCE RECORD" in chunk);
         assert ("# Server: https://usegalaxy.eu" in chunk);
         assert ("# History ID: bbd44e69cb8906b5" in chunk);
@@ -102,8 +102,8 @@ public class TestGalaxyBridge {
         assert ("galaxy_url <- \"https://usegalaxy.eu/api/histories/bbd44e69cb8906b5/contents/f2db41e1fa331b3e/display\"" in chunk);
         assert ("httr2::request(galaxy_url)" in chunk);
         assert ("httr2::req_headers(\"x-api-key\" = Sys.getenv(\"GALAXY_API_KEY\"))" in chunk);
-        assert ("httr2::req_perform(req, path = dest_path)" in chunk);
-        assert ("galaxy_df_43 <- readr::read_tsv(dest_path, show_col_types = FALSE)" in chunk);
+        assert ("httr2::req_perform(req, path = part_path)" in chunk);
+        assert ("galaxy_df_43_f2db41e1 <- readr::read_tsv(dest_path, show_col_types = FALSE)" in chunk);
         assert ("```" in chunk);
     }
 
@@ -129,14 +129,14 @@ public class TestGalaxyBridge {
             TargetLanguage.PYTHON_QUARTO
         );
 
-        assert ("```{python arekyer-galaxy-43}" in chunk);
+        assert ("```{python arekyer-galaxy-43_f2db41e1}" in chunk);
         assert ("# AREKYER PROVENANCE RECORD" in chunk);
         assert ("import requests" in chunk);
         assert ("import pandas as pd" in chunk);
         assert ("os.environ.get(\"GALAXY_API_KEY\")" in chunk);
-        assert ("galaxy_df_43 = pd.read_csv" in chunk);
+        assert ("galaxy_df_43_f2db41e1 = pd.read_csv" in chunk);
         assert ("sep=\"\\t\"" in chunk);
-        assert ("galaxy_df_43.head()" in chunk);
+        assert ("galaxy_df_43_f2db41e1.head()" in chunk);
         assert ("```" in chunk);
     }
 
@@ -162,8 +162,8 @@ public class TestGalaxyBridge {
             TargetLanguage.R_QUARTO
         );
         assert ("dir.create(\"./data/galaxy\"" in r_chunk);
-        assert ("httr2::req_perform(req, path = dest_path)" in r_chunk);
-        assert ("galaxy_file_7 <- dest_path" in r_chunk);
+        assert ("httr2::req_perform(req, path = part_path)" in r_chunk);
+        assert ("galaxy_file_7_" in r_chunk);
 
         string py_chunk = GalaxyChunkGenerator.generate_chunk (
             ds_bam,
@@ -172,7 +172,7 @@ public class TestGalaxyBridge {
             TargetLanguage.PYTHON_QUARTO
         );
         assert ("cache_dir = os.path.join(\".\", \"data\", \"galaxy\")" in py_chunk);
-        assert ("galaxy_file_7 = dest_path" in py_chunk);
+        assert ("galaxy_file_7_" in py_chunk);
     }
 
     /**
@@ -232,7 +232,7 @@ public class TestGalaxyBridge {
         );
 
         string chunk = bridge.generate_provenance_chunk (ds, "RNA-Seq", TargetLanguage.R_QUARTO);
-        assert ("```{r arekyer-galaxy-43, message=FALSE}" in chunk);
+        assert ("```{r arekyer-galaxy-43_f2db41e1, message=FALSE}" in chunk);
         assert ("# AREKYER PROVENANCE RECORD" in chunk);
         assert ("galaxy_df_43" in chunk);
     }

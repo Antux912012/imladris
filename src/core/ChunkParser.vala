@@ -59,7 +59,7 @@ namespace Imladris.Core {
             CodeChunk? current = null;
 
             for (int i = 0; i < lines.length; i++) {
-                string raw = lines[i];
+                string raw = lines[i].has_suffix ("\r") ? lines[i].substring (0, lines[i].length - 1) : lines[i];
                 string trimmed = raw.strip ();
 
                 if (!inside_chunk) {

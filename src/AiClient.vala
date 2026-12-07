@@ -21,19 +21,18 @@ namespace Imladris {
 
         private Soup.Session session;
         private AiConfigManager config_mgr;
-        private Cancellable? active_cancellable = null;
+        private Gee.HashSet<Cancellable> active_cancellables = new Gee.HashSet<Cancellable> ();
 
         public signal void provider_failover_triggered (AiProvider from_provider, AiProvider to_provider);
 
         public static ProviderLocality get_provider_locality (AiProvider provider, string endpoint) {
-            if (provider == AiProvider.GITHUB_COPILOT || provider == AiProvider.ANTIGRAVITY) {
+            if (provider == AiProvider.GITHUB || provider.is_agent_harness ()) {
                 return ProviderLocality.CLOUD_EXTERNAL;
             }
-            if (SettingsManager.is_local_url (endpoint)) {
+            if (provider == AiProvider.SULIMO || SettingsManager.is_local_url (endpoint)) {
                 return ProviderLocality.LOCAL_LOOPBACK;
             }
-            if (provider == AiProvider.OLLAMA || provider == AiProvider.LM_STUDIO ||
-                provider == AiProvider.CHERRY_STUDIO || provider == AiProvider.FREELMAPI_LOCAL) {
+            if (provider.is_local ()) {
                 return ProviderLocality.LAN_SELF_HOSTED;
             }
             return ProviderLocality.CLOUD_EXTERNAL;
@@ -45,7 +44,7 @@ namespace Imladris {
             }
             set {
                 if (!value) {
-                    config_mgr.active_provider = AiProvider.LM_STUDIO;
+                    config_mgr.active_provider = AiProvider.SULIMO;
                 }
             }
         }
@@ -99,26 +98,26 @@ namespace Imladris {
         public static void validate_provider_egress (AiProvider provider, string endpoint) throws GLib.Error {
             var settings = SettingsManager.get_default ();
             if (settings.is_airgapped ()) {
-                if (provider == AiProvider.GITHUB_COPILOT || provider == AiProvider.ANTIGRAVITY) {
+                if (provider == AiProvider.GITHUB || provider.is_agent_harness ()) {
                     throw new GLib.IOError.PERMISSION_DENIED (
                         @"Air-Gapped Mode blocks $(provider.get_display_name ()). Only localhost AI servers are permitted."
                     );
                 }
-                if (!SettingsManager.is_local_url (endpoint)) {
+                if (provider != AiProvider.SULIMO && !SettingsManager.is_local_url (endpoint)) {
                     throw new GLib.IOError.PERMISSION_DENIED (
                         @"Air-Gapped Mode blocks outbound AI requests to '$endpoint'. Only localhost/127.0.0.1/::1 endpoints are permitted."
                     );
                 }
             }
             if (settings.phi_data_lock) {
-                if (provider == AiProvider.GITHUB_COPILOT || provider == AiProvider.ANTIGRAVITY ||
-                    !SettingsManager.is_local_url (endpoint)) {
+                if (provider == AiProvider.GITHUB || provider.is_agent_harness () ||
+                    (provider != AiProvider.SULIMO && !SettingsManager.is_local_url (endpoint))) {
                     throw new GLib.IOError.PERMISSION_DENIED (
                         @"PHI Data Lock blocks sending clinical/patient data to non-local AI provider '$(provider.get_display_name ())'."
                     );
                 }
             }
-            if (!SettingsManager.is_local_url (endpoint) && !endpoint.down ().has_prefix ("https://")) {
+            if (provider != AiProvider.SULIMO && !SettingsManager.is_local_url (endpoint) && !endpoint.down ().has_prefix ("https://")) {
                 throw new GLib.IOError.PERMISSION_DENIED (
                     @"Refusing to send API credentials over unencrypted HTTP to non-local endpoint '$endpoint'. Use https://."
                 );
@@ -130,50 +129,62 @@ namespace Imladris {
         private static GLib.Regex? cached_mrn_rx = null;
         private static GLib.Regex? cached_iban_rx = null;
         private static GLib.Regex? cached_eu_id_rx = null;
+        private static GLib.Regex? cached_doi_rx = null;
+        private static GLib.Regex? cached_phone_rx = null;
+        private static GLib.Regex? cached_ipv4_rx = null;
+        private static GLib.Regex? cached_date_rx = null;
 
         public static string redact_phi_pii (string text) {
             if (text.length == 0) return text;
             try {
                 if (cached_ssn_rx == null) cached_ssn_rx = new GLib.Regex ("\\b\\d{3}-\\d{2}-\\d{4}\\b");
                 if (cached_email_rx == null) cached_email_rx = new GLib.Regex ("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
-                if (cached_mrn_rx == null) cached_mrn_rx = new GLib.Regex ("(?i)\\b(MRN|PATIENT[_ ]?ID|SUBJID|HH[_ ]?ID|PERS[_ ]?ID|ENT[_ ]?ID|VAT|TIN)\\s*[:=]\\s*[A-Za-z0-9_-]{3,}");
+                if (cached_mrn_rx == null) cached_mrn_rx = new GLib.Regex ("(?i)\\b(MRN|PATIENT[_ ]?ID|U?SUBJID|HH[_ ]?ID|PERS[_ ]?ID|ENT[_ ]?ID|VAT|TIN)\\s*[:=]\\s*[A-Za-z0-9_-]{3,}");
                 if (cached_iban_rx == null) cached_iban_rx = new GLib.Regex ("\\b[A-Z]{2}\\d{2}[A-Z0-9]{11,30}\\b");
                 if (cached_eu_id_rx == null) cached_eu_id_rx = new GLib.Regex ("(?i)\\b(NUTS|LAU)[ _:-]?[A-Z]{2}[A-Z0-9]{2,6}\\b");
-                string out_text = text;
+                if (cached_doi_rx == null) cached_doi_rx = new GLib.Regex ("\\b10\\.\\d{4,9}/[-._;()/:A-Za-z0-9]+");
+                if (cached_phone_rx == null) cached_phone_rx = new GLib.Regex ("(?:(?:\\+?1[-.\\s]?)?(?:\\(\\d{3}\\)[-.\\s]?|\\b\\d{3}[-.\\s])\\d{3}[-.\\s]\\d{4})\\b");
+                if (cached_ipv4_rx == null) cached_ipv4_rx = new GLib.Regex ("\\b(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\b");
+                if (cached_date_rx == null) cached_date_rx = new GLib.Regex ("(?i)\\b(DOB|(?:BIRTH|VISIT|ADMIT|DISCHARGE)(?:[_ ]?DATE)?)\\s*[:=]\\s*(?:\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}|\\d{1,2}[-/]\\d{1,2}[-/]\\d{2,4})\\b");
+
+                // Preserve DOIs before phone/IPv4 redaction
+                var saved_dois = new Gee.ArrayList<string> ();
+                string out_text = cached_doi_rx.replace_eval (text, -1, 0, 0, (mi, res) => {
+                    int idx = saved_dois.size;
+                    saved_dois.add (mi.fetch (0));
+                    res.append (@"__IMLADRIS_DOI_$(idx)__");
+                    return false;
+                });
+
                 out_text = cached_ssn_rx.replace (out_text, -1, 0, "[REDACTED-SSN]");
                 out_text = cached_email_rx.replace (out_text, -1, 0, "[REDACTED-EMAIL]");
                 out_text = cached_mrn_rx.replace (out_text, -1, 0, "\\1: [REDACTED-ID]");
                 out_text = cached_iban_rx.replace (out_text, -1, 0, "[REDACTED-IBAN]");
                 out_text = cached_eu_id_rx.replace (out_text, -1, 0, "[REDACTED-REGION]");
+                out_text = cached_date_rx.replace (out_text, -1, 0, "\\1: [REDACTED-DATE]");
+                out_text = cached_phone_rx.replace (out_text, -1, 0, "[REDACTED-PHONE]");
+                out_text = cached_ipv4_rx.replace (out_text, -1, 0, "[REDACTED-IP]");
+
+                for (int i = 0; i < saved_dois.size; i++) {
+                    out_text = out_text.replace (@"__IMLADRIS_DOI_$(i)__", saved_dois[i]);
+                }
                 return out_text;
             } catch (GLib.RegexError e) {
-                return text;
+                return "[PHI-REDACTION-ERROR: CONTENT WITHHELD]";
             }
         }
 
         public async string[] list_models_async (AiProvider provider, Cancellable? cancellable = null) throws GLib.Error {
+            if (provider == AiProvider.SULIMO) {
+                return provider.get_recommended_models ();
+            }
             string endpoint = config_mgr.get_endpoint_for (provider);
             validate_provider_egress (provider, endpoint);
-            string models_url;
-            if (provider == AiProvider.GEMINI) {
-                while (endpoint.has_suffix ("/")) {
-                    endpoint = endpoint.substring (0, endpoint.length - 1);
-                }
-                if (endpoint.has_suffix ("/openai")) {
-                    endpoint = endpoint.substring (0, endpoint.length - "/openai".length);
-                }
-                models_url = AiConfigManager.normalize_endpoint (endpoint, "/models");
-            } else {
-                models_url = AiConfigManager.normalize_endpoint (endpoint, "/models");
-            }
+            string models_url = AiConfigManager.normalize_endpoint (endpoint, "/models");
 
             var msg = new Soup.Message ("GET", models_url);
             string key = config_mgr.get_api_key_for (provider);
-            if (provider == AiProvider.GEMINI) {
-                if (key.length > 0) {
-                    msg.request_headers.append ("x-goog-api-key", key);
-                }
-            } else if (key.length > 0) {
+            if (key.length > 0) {
                 msg.request_headers.append ("Authorization", @"Bearer $key");
             }
 
@@ -200,28 +211,34 @@ namespace Imladris {
 
             var result = new Gee.ArrayList<string> ();
             var root_obj = root.get_object ();
-            if (provider == AiProvider.GEMINI) {
-                if (!root_obj.has_member ("models")) {
+            if (root_obj.has_member ("models") && !root_obj.has_member ("data")) {
+                var models_node = root_obj.get_member ("models");
+                if (models_node == null || models_node.is_null () || models_node.get_node_type () != Json.NodeType.ARRAY) {
                     throw new GLib.IOError.INVALID_DATA ("Gemini model list does not contain a models array.");
                 }
-                var models = root_obj.get_array_member ("models");
+                var models = models_node.get_array ();
                 for (uint i = 0; i < models.get_length (); i++) {
-                    var model = models.get_object_element (i);
-                    if (!model.has_member ("name")) {
+                    var el = models.get_element (i);
+                    if (el == null || el.is_null () || el.get_node_type () != Json.NodeType.OBJECT) {
+                        continue;
+                    }
+                    var model = el.get_object ();
+                    if (!model.has_member ("name") || model.get_member ("name").is_null () || model.get_member ("name").get_node_type () != Json.NodeType.VALUE) {
                         continue;
                     }
                     bool can_generate = true;
-                    if (model.has_member ("supportedGenerationMethods")) {
+                    if (model.has_member ("supportedGenerationMethods") && !model.get_member ("supportedGenerationMethods").is_null () && model.get_member ("supportedGenerationMethods").get_node_type () == Json.NodeType.ARRAY) {
                         can_generate = false;
                         var methods = model.get_array_member ("supportedGenerationMethods");
                         for (uint j = 0; j < methods.get_length (); j++) {
-                            if (methods.get_string_element (j) == "generateContent") {
+                            var m_el = methods.get_element (j);
+                            if (m_el != null && !m_el.is_null () && m_el.get_node_type () == Json.NodeType.VALUE && (m_el.get_string () ?? "") == "generateContent") {
                                 can_generate = true;
                                 break;
                             }
                         }
                     }
-                    string id = model.get_string_member ("name");
+                    string id = model.get_string_member ("name") ?? "";
                     if (id.has_prefix ("models/")) {
                         id = id.substring ("models/".length);
                     }
@@ -230,11 +247,19 @@ namespace Imladris {
                     }
                 }
             } else if (root_obj.has_member ("data")) {
-                var models = root_obj.get_array_member ("data");
+                var data_node = root_obj.get_member ("data");
+                if (data_node == null || data_node.is_null () || data_node.get_node_type () != Json.NodeType.ARRAY) {
+                    throw new GLib.IOError.INVALID_DATA ("Model list response does not contain a data array.");
+                }
+                var models = data_node.get_array ();
                 for (uint i = 0; i < models.get_length (); i++) {
-                    var model = models.get_object_element (i);
-                    if (model.has_member ("id")) {
-                        string id = model.get_string_member ("id").strip ();
+                    var el = models.get_element (i);
+                    if (el == null || el.is_null () || el.get_node_type () != Json.NodeType.OBJECT) {
+                        continue;
+                    }
+                    var model = el.get_object ();
+                    if (model.has_member ("id") && !model.get_member ("id").is_null () && model.get_member ("id").get_node_type () == Json.NodeType.VALUE) {
+                        string id = (model.get_string_member ("id") ?? "").strip ();
                         if (id.length > 0 && !result.contains (id)) {
                             result.add (id);
                         }
@@ -251,9 +276,15 @@ namespace Imladris {
         }
 
         public void cancel_current_request () {
-            if (active_cancellable != null && !active_cancellable.is_cancelled ()) {
-                active_cancellable.cancel ();
-                active_cancellable = null;
+            var to_cancel = new Gee.ArrayList<Cancellable> ();
+            foreach (var c in active_cancellables) {
+                to_cancel.add (c);
+            }
+            active_cancellables.clear ();
+            foreach (var c in to_cancel) {
+                if (!c.is_cancelled ()) {
+                    c.cancel ();
+                }
             }
         }
 
@@ -286,7 +317,7 @@ namespace Imladris {
                     if (attempted.contains (fallback_prov)) {
                         continue;
                     }
-                    if (fallback_prov.is_free_tier () && fallback_prov != AiProvider.FREELMAPI_LOCAL && !config_mgr.free_api_consent_accepted) {
+                    if (fallback_prov.is_free_tier () && !config_mgr.free_api_consent_accepted) {
                         continue;
                     }
                     attempted.add (fallback_prov);
@@ -320,9 +351,13 @@ namespace Imladris {
             string safe_system_prompt = SettingsManager.get_default ().phi_data_lock
                 ? redact_phi_pii (system_prompt) : system_prompt;
 
-            // 1. Validation
-            if (provider == AiProvider.GITHUB_COPILOT) {
+            // 1. Validation & GitHub Copilot OAuth vs GitHub Models PAT
+            var prov_settings = config_mgr.get_settings_for (provider);
+            bool use_copilot_oauth = (provider == AiProvider.GITHUB &&
+                (prov_settings.auth_type == "oauth_token" || base_endpoint.contains ("githubcopilot.com")));
+            if (use_copilot_oauth) {
                 key = yield Imladris.AI.CopilotAuthService.get_default ().get_copilot_session_token_async (false, req_cancellable);
+                base_endpoint = "https://api.githubcopilot.com";
             } else if (provider.requires_api_key () && key.length == 0) {
                 string help_url = provider.get_api_key_help_url () ?? "";
                 string url_hint = help_url.length > 0 ? @"\nGet your key at: $help_url" : "";
@@ -331,10 +366,25 @@ namespace Imladris {
                 );
             }
 
-            // Antigravity (agy Agent Harness)
+            // Branded Sulimo In-Process Engine
+            if (provider == AiProvider.SULIMO) {
+                return yield Imladris.AI.ElrondEngineController.get_default ().write_with_elrond (
+                    "text", safe_user_prompt, "", safe_system_prompt
+                );
+            }
+
+            // Agent Harnesses (Antigravity agy, Hermes, Pi Agent)
             if (provider == AiProvider.ANTIGRAVITY) {
                 string full_p = safe_system_prompt.length > 0 ? (safe_system_prompt + "\n\n" + safe_user_prompt) : safe_user_prompt;
                 return yield Imladris.AI.ElrondEngineController.run_agy_prompt_async (full_p, req_cancellable);
+            }
+            if (provider == AiProvider.HERMES) {
+                string full_p = safe_system_prompt.length > 0 ? (safe_system_prompt + "\n\n" + safe_user_prompt) : safe_user_prompt;
+                return yield Imladris.AI.ElrondEngineController.run_cli_harness_prompt_async ("hermes", full_p, req_cancellable);
+            }
+            if (provider == AiProvider.PI_AGENT) {
+                string full_p = safe_system_prompt.length > 0 ? (safe_system_prompt + "\n\n" + safe_user_prompt) : safe_user_prompt;
+                return yield Imladris.AI.ElrondEngineController.run_cli_harness_prompt_async ("pi", full_p, req_cancellable);
             }
 
             // Claude / Anthropic uses /v1/messages API with custom headers and body format
@@ -391,27 +441,22 @@ namespace Imladris {
             }
 
             // Specific header adjustments for providers
-            if (provider == AiProvider.GEMINI) {
-                // Google AI Studio OpenAI endpoint accepts standard Bearer token
-                msg.request_headers.append ("User-Agent", "Imladris-IDE/1.0");
-            } else if (provider == AiProvider.QWEN) {
-                msg.request_headers.append ("X-DashScope-Client", "Imladris-IDE");
-            } else if (provider == AiProvider.GITHUB_COPILOT) {
+            if (use_copilot_oauth) {
                 msg.request_headers.append ("Editor-Version", Imladris.AI.CopilotAuthService.EDITOR_VERSION);
                 msg.request_headers.append ("Editor-Plugin-Version", Imladris.AI.CopilotAuthService.EDITOR_PLUGIN_VERSION);
                 msg.request_headers.append ("Openai-Organization", "github-copilot");
+            } else {
+                msg.request_headers.append ("User-Agent", "Imladris-IDE/1.0");
             }
 
             // Manage Cancellable
-            active_cancellable = req_cancellable;
+            active_cancellables.add (req_cancellable);
 
             GLib.Bytes? bytes = null;
             try {
                 bytes = yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, req_cancellable);
             } finally {
-                if (active_cancellable == req_cancellable) {
-                    active_cancellable = null;
-                }
+                active_cancellables.remove (req_cancellable);
             }
 
             if (bytes == null) {
@@ -454,17 +499,17 @@ namespace Imladris {
             }
 
             var first_choice = choices.get_object_element (0);
-            if (first_choice.has_member ("message")) {
+            if (first_choice.has_member ("message") && !first_choice.get_member ("message").is_null () && first_choice.get_member ("message").get_node_type () == Json.NodeType.OBJECT) {
                 var message_obj = first_choice.get_object_member ("message");
 
                 string reasoning = "";
-                if (message_obj.has_member ("reasoning_content") && !message_obj.get_null_member ("reasoning_content")) {
-                    reasoning = message_obj.get_string_member ("reasoning_content");
+                if (message_obj.has_member ("reasoning_content") && !message_obj.get_member ("reasoning_content").is_null () && message_obj.get_member ("reasoning_content").get_node_type () == Json.NodeType.VALUE) {
+                    reasoning = message_obj.get_string_member ("reasoning_content") ?? "";
                 }
 
                 string content = "";
-                if (message_obj.has_member ("content") && !message_obj.get_null_member ("content")) {
-                    content = message_obj.get_string_member ("content");
+                if (message_obj.has_member ("content") && !message_obj.get_member ("content").is_null () && message_obj.get_member ("content").get_node_type () == Json.NodeType.VALUE) {
+                    content = message_obj.get_string_member ("content") ?? "";
                 }
 
                 if (reasoning.strip ().length > 0) {
@@ -484,7 +529,7 @@ namespace Imladris {
                 }
 
                 return content;
-            } else if (first_choice.has_member ("text") && !first_choice.get_null_member ("text")) {
+            } else if (first_choice.has_member ("text") && !first_choice.get_member ("text").is_null () && first_choice.get_member ("text").get_node_type () == Json.NodeType.VALUE) {
                 return first_choice.get_string_member ("text") ?? "";
             }
 
@@ -530,14 +575,12 @@ namespace Imladris {
             msg.request_headers.append ("x-api-key", key);
             msg.request_headers.append ("anthropic-version", "2023-06-01");
 
-            active_cancellable = cancellable;
+            active_cancellables.add (cancellable);
             GLib.Bytes? bytes = null;
             try {
                 bytes = yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, cancellable);
             } finally {
-                if (active_cancellable == cancellable) {
-                    active_cancellable = null;
-                }
+                active_cancellables.remove (cancellable);
             }
 
             if (bytes == null) {
@@ -577,12 +620,17 @@ namespace Imladris {
             var full_thinking_sb = new GLib.StringBuilder ();
 
             for (uint i = 0; i < content_arr.get_length (); i++) {
-                var block = content_arr.get_object_element (i);
-                string type_str = block.has_member ("type") ? block.get_string_member ("type") : "";
-                if (type_str == "text" && block.has_member ("text")) {
-                    full_text_sb.append (block.get_string_member ("text"));
-                } else if (type_str == "thinking" && block.has_member ("thinking")) {
-                    full_thinking_sb.append (block.get_string_member ("thinking"));
+                var block_node = content_arr.get_element (i);
+                if (block_node == null || block_node.is_null () || block_node.get_node_type () != Json.NodeType.OBJECT) {
+                    continue;
+                }
+                var block = block_node.get_object ();
+                string type_str = (block.has_member ("type") && !block.get_member ("type").is_null () && block.get_member ("type").get_node_type () == Json.NodeType.VALUE)
+                    ? (block.get_string_member ("type") ?? "") : "";
+                if (type_str == "text" && block.has_member ("text") && !block.get_member ("text").is_null () && block.get_member ("text").get_node_type () == Json.NodeType.VALUE) {
+                    full_text_sb.append (block.get_string_member ("text") ?? "");
+                } else if (type_str == "thinking" && block.has_member ("thinking") && !block.get_member ("thinking").is_null () && block.get_member ("thinking").get_node_type () == Json.NodeType.VALUE) {
+                    full_thinking_sb.append (block.get_string_member ("thinking") ?? "");
                 }
             }
 
@@ -607,8 +655,8 @@ namespace Imladris {
                         } else if (err_node.get_node_type () == Json.NodeType.VALUE) {
                             detail = err_node.get_string ();
                         }
-                    } else if (obj.has_member ("message")) {
-                        detail = obj.get_string_member ("message");
+                    } else if (obj.has_member ("message") && !obj.get_member ("message").is_null () && obj.get_member ("message").get_node_type () == Json.NodeType.VALUE) {
+                        detail = obj.get_string_member ("message") ?? "";
                     }
                 }
             } catch (GLib.Error e) {

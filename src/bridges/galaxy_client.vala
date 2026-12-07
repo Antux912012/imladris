@@ -327,6 +327,34 @@ namespace Imladris {
             return bytes;
         }
 
+        private static string json_get_string (Json.Object obj, string key, string fallback = "") {
+            if (obj.has_member (key) && !obj.get_member (key).is_null ()) {
+                return obj.get_string_member (key) ?? fallback;
+            }
+            return fallback;
+        }
+
+        private static int64 json_get_int (Json.Object obj, string key, int64 fallback = 0) {
+            if (obj.has_member (key) && !obj.get_member (key).is_null ()) {
+                return obj.get_int_member (key);
+            }
+            return fallback;
+        }
+
+        private static double json_get_double (Json.Object obj, string key, double fallback = 0.0) {
+            if (obj.has_member (key) && !obj.get_member (key).is_null ()) {
+                return obj.get_double_member (key);
+            }
+            return fallback;
+        }
+
+        private static bool json_get_bool (Json.Object obj, string key, bool fallback = false) {
+            if (obj.has_member (key) && !obj.get_member (key).is_null ()) {
+                return obj.get_boolean_member (key);
+            }
+            return fallback;
+        }
+
         /**
          * Validates authentication against /api/whoami and returns user identity string.
          *
@@ -347,8 +375,8 @@ namespace Imladris {
             }
 
             var obj = root.get_object ();
-            string username = obj.has_member ("username") ? obj.get_string_member ("username") : "";
-            string email = obj.has_member ("email") ? obj.get_string_member ("email") : "";
+            string username = json_get_string (obj, "username");
+            string email = json_get_string (obj, "email");
 
             string identity = (username.length > 0) ? username : email;
             if (identity.length == 0) {
@@ -387,10 +415,10 @@ namespace Imladris {
             }
 
             var obj = root.get_object ();
-            string u_id = obj.has_member ("id") ? obj.get_string_member ("id") : "";
-            string username = obj.has_member ("username") ? obj.get_string_member ("username") : "";
-            string email = obj.has_member ("email") ? obj.get_string_member ("email") : "";
-            double usage = obj.has_member ("total_disk_usage") ? obj.get_double_member ("total_disk_usage") : 0.0;
+            string u_id = json_get_string (obj, "id");
+            string username = json_get_string (obj, "username");
+            string email = json_get_string (obj, "email");
+            double usage = json_get_double (obj, "total_disk_usage", 0.0);
 
             this.current_user_identity = (username.length > 0) ? username : email;
             this.is_authenticated = true;
@@ -431,10 +459,10 @@ namespace Imladris {
                 if (node.get_node_type () != Json.NodeType.OBJECT) continue;
 
                 var obj = node.get_object ();
-                string h_id = obj.has_member ("id") ? obj.get_string_member ("id") : "";
-                string h_name = obj.has_member ("name") ? obj.get_string_member ("name") : "Unnamed History";
-                string u_time = obj.has_member ("update_time") ? obj.get_string_member ("update_time") : "";
-                bool deleted = obj.has_member ("deleted") ? obj.get_boolean_member ("deleted") : false;
+                string h_id = json_get_string (obj, "id");
+                string h_name = json_get_string (obj, "name", "Unnamed History");
+                string u_time = json_get_string (obj, "update_time");
+                bool deleted = json_get_bool (obj, "deleted", false);
 
                 if (!deleted && h_id.length > 0) {
                     result.add (new GalaxyHistory (h_id, h_name, u_time, deleted));
@@ -458,7 +486,7 @@ namespace Imladris {
             GLib.Cancellable? cancellable = null
         ) throws GLib.Error {
             var result = new GLib.GenericArray<GalaxyDataset> ();
-            string endpoint = @"/api/histories/$(history_id)/contents?type=file&deleted=false&visible=true";
+            string endpoint = @"/api/histories/$(history_id)/contents?deleted=false&visible=true";
 
             var bytes = yield send_galaxy_get_async (endpoint, cancellable);
             string json_text = Core.PlatformUtils.bytes_to_string (bytes);
@@ -481,28 +509,45 @@ namespace Imladris {
 
                 var obj = node.get_object ();
 
-                // Check content type
-                string content_type = obj.has_member ("history_content_type")
-                    ? obj.get_string_member ("history_content_type")
-                    : (obj.has_member ("type") ? obj.get_string_member ("type") : "dataset");
-                if (content_type != "dataset" && content_type != "file") continue;
-
-                string d_id = obj.has_member ("id") ? obj.get_string_member ("id") : "";
-                if (d_id.length == 0) continue;
-
-                int hid = (int) (obj.has_member ("hid") ? obj.get_int_member ("hid") : (i + 1));
-                string d_name = obj.has_member ("name") ? obj.get_string_member ("name") : "Unnamed Dataset";
-
-                string d_ext = "tabular";
-                if (obj.has_member ("extension")) {
-                    d_ext = obj.get_string_member ("extension");
-                } else if (obj.has_member ("file_ext")) {
-                    d_ext = obj.get_string_member ("file_ext");
+                // Check content type (support both individual datasets and dataset collections)
+                string content_type = json_get_string (obj, "history_content_type");
+                if (content_type.length == 0) {
+                    content_type = json_get_string (obj, "type", "dataset");
+                }
+                if (content_type != "dataset" && content_type != "file" && content_type != "dataset_collection") {
+                    continue;
                 }
 
-                string d_state = obj.has_member ("state") ? obj.get_string_member ("state") : "ok";
-                int64 d_size = obj.has_member ("file_size") ? obj.get_int_member ("file_size") : 0;
-                string d_url = @"$(_server_url)/api/histories/$(history_id)/contents/$(d_id)/display";
+                string d_id = json_get_string (obj, "id");
+                if (d_id.length == 0) continue;
+
+                int hid = (int) json_get_int (obj, "hid", (int64) (i + 1));
+                string d_name = json_get_string (obj, "name", "Unnamed Dataset");
+
+                string d_ext = json_get_string (obj, "extension");
+                if (d_ext.length == 0) {
+                    d_ext = json_get_string (obj, "file_ext");
+                }
+                if (d_ext.length == 0 && content_type == "dataset_collection") {
+                    string coll_type = json_get_string (obj, "collection_type");
+                    d_ext = coll_type.length > 0 ? @"collection:$(coll_type)" : "collection";
+                }
+                if (d_ext.length == 0) {
+                    d_ext = "tabular";
+                }
+
+                string d_state = json_get_string (obj, "state");
+                if (d_state.length == 0 && content_type == "dataset_collection") {
+                    d_state = json_get_string (obj, "populated_state", "ok");
+                }
+                if (d_state.length == 0) {
+                    d_state = "ok";
+                }
+
+                int64 d_size = json_get_int (obj, "file_size", 0);
+                string d_url = (content_type == "dataset_collection")
+                    ? @"$(_server_url)/api/histories/$(history_id)/contents/dataset_collections/$(d_id)/download"
+                    : @"$(_server_url)/api/histories/$(history_id)/contents/$(d_id)/display";
 
                 result.add (new GalaxyDataset (
                     d_id,

@@ -1717,6 +1717,9 @@ Start writing formatted text here.\par
             var citation_provider = new Editor.CitationCompletionProvider (this);
             completion.add_provider (citation_provider);
 
+            var sql_provider = new Editor.SqlCompletionProvider ();
+            completion.add_provider (sql_provider);
+
             var ai_provider = new AI.AiCompletionProvider ();
             completion.add_provider (ai_provider);
 

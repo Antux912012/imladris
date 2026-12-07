@@ -427,7 +427,7 @@ window.eye-friendly,
     border-bottom-color: #dcd0c2;
 }
 
-.eye-friendly GtkSourceView {
+.eye-friendly textview {
     background-color: #faf5ee;
     color: #2b2826;
 }

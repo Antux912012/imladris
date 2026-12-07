@@ -160,42 +160,58 @@ namespace Imladris.AI {
             bool connected = false;
 
             if (mode == ElrondMode.AUTO_DETECT) {
-                // Priority 1: Ollama
-                connected = yield probe_ollama_async ();
+                // Priority 1: Sulimo In-Process Engine (Elrond Mini / Standard)
+                connected = yield probe_sulimo_async ();
 
-                // Priority 2: LM Studio
+                // Priority 2: LM Studio (localhost:1234)
                 if (!connected) {
-                    connected = yield probe_lm_studio_async ();
+                    connected = yield probe_local_port_async (ElrondMode.LM_STUDIO, "LM Studio", 1234, "default");
                 }
 
-                // Priority 3: Cherry Studio / LocalAI (ports 23333 and 8080)
+                // Priority 3: Colibri / AirLLM / Unsloth / HuggingFace local servers
                 if (!connected) {
-                    connected = yield probe_cherry_or_localai_async ();
+                    connected = yield probe_local_port_async (ElrondMode.COLIBRI, "Colibrì", 11435, "default");
+                }
+                if (!connected) {
+                    connected = yield probe_local_port_async (ElrondMode.AIRLLM, "AirLLM", 11436, "default");
+                }
+                if (!connected) {
+                    connected = yield probe_local_port_async (ElrondMode.UNSLOTH, "Unsloth", 11437, "default");
+                }
+                if (!connected) {
+                    connected = yield probe_local_port_async (ElrondMode.HUGGINGFACE, "HuggingFace", 11438, "default");
                 }
 
-                // Priority 4: Antigravity CLI (agy agent harness)
+                // Priority 4: Agent Harnesses (Antigravity agy, Hermes, Pi)
                 if (!connected) {
                     connected = yield probe_antigravity_async ();
                 }
-
-                // Priority 5: Sulimo In-Process Engine (Elrond-mini-test-llm)
                 if (!connected) {
-                    connected = yield probe_sulimo_async ();
+                    connected = yield probe_cli_harness_async (ElrondMode.HERMES, "Hermes Agent", "hermes");
                 }
-            } else if (mode == ElrondMode.OLLAMA) {
-                connected = yield probe_ollama_async ();
-            } else if (mode == ElrondMode.LM_STUDIO) {
-                connected = yield probe_lm_studio_async ();
-            } else if (mode == ElrondMode.CHERRY_STUDIO) {
-                connected = yield probe_cherry_or_localai_async ();
-            } else if (mode == ElrondMode.ANTIGRAVITY) {
-                connected = yield probe_antigravity_async ();
-            } else if (mode == ElrondMode.CUSTOM) {
-                connected = yield probe_custom_async (settings.custom_local_endpoint);
-            } else if (mode == ElrondMode.MANAGED_LLAMA) {
-                connected = yield probe_managed_llama_async ();
+                if (!connected) {
+                    connected = yield probe_cli_harness_async (ElrondMode.PI_AGENT, "Pi Agent", "pi");
+                }
             } else if (mode == ElrondMode.SULIMO) {
                 connected = yield probe_sulimo_async ();
+            } else if (mode == ElrondMode.LM_STUDIO) {
+                connected = yield probe_local_port_async (ElrondMode.LM_STUDIO, "LM Studio", 1234, "default");
+            } else if (mode == ElrondMode.COLIBRI) {
+                connected = yield probe_local_port_async (ElrondMode.COLIBRI, "Colibrì", 11435, "default");
+            } else if (mode == ElrondMode.AIRLLM) {
+                connected = yield probe_local_port_async (ElrondMode.AIRLLM, "AirLLM", 11436, "default");
+            } else if (mode == ElrondMode.UNSLOTH) {
+                connected = yield probe_local_port_async (ElrondMode.UNSLOTH, "Unsloth", 11437, "default");
+            } else if (mode == ElrondMode.HUGGINGFACE) {
+                connected = yield probe_local_port_async (ElrondMode.HUGGINGFACE, "HuggingFace", 11438, "default");
+            } else if (mode == ElrondMode.ANTIGRAVITY) {
+                connected = yield probe_antigravity_async ();
+            } else if (mode == ElrondMode.HERMES) {
+                connected = yield probe_cli_harness_async (ElrondMode.HERMES, "Hermes Agent", "hermes");
+            } else if (mode == ElrondMode.PI_AGENT) {
+                connected = yield probe_cli_harness_async (ElrondMode.PI_AGENT, "Pi Agent", "pi");
+            } else if (mode == ElrondMode.CUSTOM) {
+                connected = yield probe_custom_async (settings.custom_local_endpoint);
             }
 
             if (connected) {
@@ -206,12 +222,10 @@ namespace Imladris.AI {
             } else {
                 is_ready = false;
                 string message;
-                if (mode == ElrondMode.MANAGED_LLAMA) {
-                    message = "Managed llama.cpp is not ready. Select a downloaded model and install the llama.cpp engine.";
-                } else if (mode == ElrondMode.SULIMO) {
-                    message = "Sulimo in-process engine is not ready. Download Elrond-mini-test-llm in AI Settings.";
+                if (mode == ElrondMode.SULIMO) {
+                    message = "Sulimo in-process engine is not ready. Download Elrond Mini or Elrond Standard in AI Settings.";
                 } else {
-                    message = "No local AI server found. Start Ollama, LM Studio, Cherry Studio, or Antigravity (agy).";
+                    message = "No local AI engine found. Install/start Sulimo, LM Studio, Colibrì, AirLLM, Unsloth, HuggingFace, or an Agent Harness.";
                 }
                 status_updated (message, false, 0.0);
                 statusbar_telemetry_updated ("Elrond: Offline (No local AI server)", false);
@@ -297,7 +311,7 @@ namespace Imladris.AI {
             string detected_model = "";
             if (yield probe_http_status_ok_async ("http://127.0.0.1:8081/health")) {
                 yield probe_http_endpoint_async ("http://127.0.0.1:8081/v1/models", out detected_model);
-                active_mode = ElrondMode.MANAGED_LLAMA;
+                active_mode = ElrondMode.CUSTOM;
                 active_display_name = "Imladris Managed llama.cpp";
                 active_endpoint = "http://127.0.0.1:8081/v1";
                 active_model_name = detected_model.length > 0
@@ -373,7 +387,7 @@ namespace Imladris.AI {
                 if (yield probe_http_status_ok_async ("http://127.0.0.1:8081/health")) {
                     string detected_model = "";
                     yield probe_http_endpoint_async ("http://127.0.0.1:8081/v1/models", out detected_model);
-                    active_mode = ElrondMode.MANAGED_LLAMA;
+                    active_mode = ElrondMode.CUSTOM;
                     active_display_name = "Imladris Managed llama.cpp";
                     active_endpoint = "http://127.0.0.1:8081/v1";
                     active_model_name = detected_model.length > 0
@@ -540,54 +554,31 @@ namespace Imladris.AI {
             return null;
         }
 
-        private async bool probe_ollama_async () {
+        private async bool probe_local_port_async (ElrondMode target_mode, string display_name, int port, string default_model) {
             string detected_model = "";
-            bool ok = yield probe_http_endpoint_async ("http://127.0.0.1:11434/api/tags", out detected_model);
-            if (!ok) {
-                ok = yield probe_http_endpoint_async ("http://127.0.0.1:11434/v1/models", out detected_model);
-            }
+            string ep = "http://127.0.0.1:%d/v1".printf (port);
+            bool ok = yield probe_http_endpoint_async (ep + "/models", out detected_model);
             if (ok) {
-                active_mode = ElrondMode.OLLAMA;
-                active_display_name = "Ollama";
-                active_endpoint = "http://127.0.0.1:11434/v1";
-                active_model_name = (detected_model.length > 0) ? detected_model : "qwen2.5-coder:latest";
+                active_mode = target_mode;
+                active_display_name = display_name;
+                active_endpoint = ep;
+                active_model_name = (detected_model.length > 0) ? detected_model : default_model;
                 return true;
             }
             return false;
         }
 
-        private async bool probe_lm_studio_async () {
-            string detected_model = "";
-            bool ok = yield probe_http_endpoint_async ("http://127.0.0.1:1234/v1/models", out detected_model);
-            if (ok) {
-                active_mode = ElrondMode.LM_STUDIO;
-                active_display_name = "LM Studio";
-                active_endpoint = "http://127.0.0.1:1234/v1";
-                active_model_name = (detected_model.length > 0) ? detected_model : "default";
-                return true;
+        private async bool probe_cli_harness_async (ElrondMode target_mode, string display_name, string binary_name) {
+            string engine_id = (binary_name == "pi") ? "pi_agent" : binary_name;
+            string? bin = LocalEngineInstaller.find_installed_binary (engine_id);
+            if (bin == null) {
+                bin = GLib.Environment.find_program_in_path (binary_name);
             }
-            return false;
-        }
-
-        private async bool probe_cherry_or_localai_async () {
-            string detected_model = "";
-            // Check Cherry Studio default port 23333
-            bool ok = yield probe_http_endpoint_async ("http://127.0.0.1:23333/v1/models", out detected_model);
-            if (ok) {
-                active_mode = ElrondMode.CHERRY_STUDIO;
-                active_display_name = "Cherry Studio";
-                active_endpoint = "http://127.0.0.1:23333/v1";
-                active_model_name = (detected_model.length > 0) ? detected_model : "default";
-                return true;
-            }
-
-            // Check LocalAI / standard llama-server port 8080
-            ok = yield probe_http_endpoint_async ("http://127.0.0.1:8080/v1/models", out detected_model);
-            if (ok) {
-                active_mode = ElrondMode.CHERRY_STUDIO;
-                active_display_name = "LocalAI / llama-server";
-                active_endpoint = "http://127.0.0.1:8080/v1";
-                active_model_name = (detected_model.length > 0) ? detected_model : "default";
+            if (bin != null) {
+                active_mode = target_mode;
+                active_display_name = display_name;
+                active_endpoint = "local://" + binary_name;
+                active_model_name = binary_name;
                 return true;
             }
             return false;
@@ -758,6 +749,28 @@ namespace Imladris.AI {
                 throw new GLib.IOError.FAILED ("Antigravity (agy) error: %s", err_msg);
             }
 
+            return stdout_buf.strip ();
+        }
+
+        public static async string run_cli_harness_prompt_async (string binary_name, string prompt, Cancellable? cancellable = null) throws GLib.Error {
+            string engine_id = (binary_name == "pi") ? "pi_agent" : binary_name;
+            string? bin = LocalEngineInstaller.find_installed_binary (engine_id);
+            if (bin == null) {
+                bin = GLib.Environment.find_program_in_path (binary_name);
+            }
+            if (bin == null) {
+                throw new GLib.IOError.NOT_FOUND ("%s CLI was not found. Install it in AI Settings -> Local Engines.".printf (binary_name));
+            }
+            string[] argv = HostBridge.wrap_command ({ bin, "-p", prompt });
+            var launcher = new SubprocessLauncher (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
+            var proc = launcher.spawnv (argv);
+            string stdout_buf;
+            string stderr_buf;
+            yield proc.communicate_utf8_async (null, cancellable, out stdout_buf, out stderr_buf);
+            if (!proc.get_if_exited () || proc.get_exit_status () != 0) {
+                string err_msg = stderr_buf.strip ().length > 0 ? stderr_buf.strip () : "Process exited with code %d".printf (proc.get_exit_status ());
+                throw new GLib.IOError.FAILED ("%s error: %s", binary_name, err_msg);
+            }
             return stdout_buf.strip ();
         }
 
@@ -937,6 +950,22 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
                 }
                 return agy_out;
             }
+            if (active_mode == ElrondMode.HERMES) {
+                string full_prompt = system_prompt + "\n\n" + user_context;
+                string h_out = yield run_cli_harness_prompt_async ("hermes", full_prompt, cancellable);
+                if (on_token != null && h_out.length > 0) {
+                    on_token (h_out);
+                }
+                return h_out;
+            }
+            if (active_mode == ElrondMode.PI_AGENT) {
+                string full_prompt = system_prompt + "\n\n" + user_context;
+                string p_out = yield run_cli_harness_prompt_async ("pi", full_prompt, cancellable);
+                if (on_token != null && p_out.length > 0) {
+                    on_token (p_out);
+                }
+                return p_out;
+            }
 
             bool use_stream = (on_token != null);
             string payload = build_chat_payload (
@@ -1085,6 +1114,18 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
                 );
                 string res = yield run_agy_prompt_async (p, cancellable);
                 return clean_completion_output (res);
+            }
+            if (active_mode == ElrondMode.HERMES) {
+                string p = "Return ONLY the code continuation for %s.\n[PREFIX]\n%s\n[CURSOR]\n%s\n[COMPLETION]".printf (
+                    language.length > 0 ? language : "code", prefix, suffix
+                );
+                return clean_completion_output (yield run_cli_harness_prompt_async ("hermes", p, cancellable));
+            }
+            if (active_mode == ElrondMode.PI_AGENT) {
+                string p = "Return ONLY the code continuation for %s.\n[PREFIX]\n%s\n[CURSOR]\n%s\n[COMPLETION]".printf (
+                    language.length > 0 ? language : "code", prefix, suffix
+                );
+                return clean_completion_output (yield run_cli_harness_prompt_async ("pi", p, cancellable));
             }
 
             string system_prompt = "You are an expert AI code completion engine for %s. Return ONLY the code continuation to fill at the cursor. Do not wrap in markdown quotes, backticks, or conversational text.".printf (language.length > 0 ? language : "R, Python, and SQL");

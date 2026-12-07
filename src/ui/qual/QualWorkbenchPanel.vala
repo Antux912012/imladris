@@ -467,6 +467,10 @@ namespace Imladris.UI.Qual {
                         if (main_window != null) main_window.show_toast ("Resolution note is required for ALCOA+ CRA workflow");
                         return;
                     }
+                    if (service.db == null) {
+                        if (main_window != null) main_window.show_toast ("Qualitative database is unavailable");
+                        return;
+                    }
                     q.status = next_status;
                     q.resolution_note = note;
                     try {

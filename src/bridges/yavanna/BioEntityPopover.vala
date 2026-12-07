@@ -82,6 +82,39 @@ namespace Imladris.Bridges.Yavanna {
         private double oligo_tm = 0.0;
         private double oligo_mw = 0.0;
         private bool oligo_is_rna = false;
+        private bool oligo_is_mixed = false;
+
+        private static bool json_has_value (Json.Object obj, string key) {
+            return obj.has_member (key) && !obj.get_member (key).is_null ();
+        }
+
+        private static Json.Object? json_get_object (Json.Object obj, string key) {
+            if (json_has_value (obj, key) && obj.get_member (key).get_node_type () == Json.NodeType.OBJECT) {
+                return obj.get_object_member (key);
+            }
+            return null;
+        }
+
+        private static Json.Array? json_get_array (Json.Object obj, string key) {
+            if (json_has_value (obj, key) && obj.get_member (key).get_node_type () == Json.NodeType.ARRAY) {
+                return obj.get_array_member (key);
+            }
+            return null;
+        }
+
+        private static string json_get_string (Json.Object obj, string key, string fallback = "") {
+            if (json_has_value (obj, key)) {
+                return obj.get_string_member (key) ?? fallback;
+            }
+            return fallback;
+        }
+
+        private static int64 json_get_int (Json.Object obj, string key, int64 fallback = 0) {
+            if (json_has_value (obj, key)) {
+                return obj.get_int_member (key);
+            }
+            return fallback;
+        }
 
         public BioEntityPopover () {
             GLib.Object ();
@@ -291,14 +324,19 @@ namespace Imladris.Bridges.Yavanna {
                         var sroot = sp.get_root ();
                         if (sroot != null && sroot.get_node_type () == Json.NodeType.OBJECT) {
                             var sobj = sroot.get_object ();
-                            if (sobj.has_member ("results") && sobj.get_array_member ("results").get_length () > 0) {
-                                var first_hit = sobj.get_array_member ("results").get_object_element (0);
-                                if (first_hit.has_member ("primaryAccession")) {
-                                    clean_acc = first_hit.get_string_member ("primaryAccession");
-                                    url = @"https://rest.uniprot.org/uniprotkb/$(GLib.Uri.escape_string (clean_acc, null, false)).json";
-                                    msg = new Soup.Message ("GET", url);
-                                    msg.request_headers.append ("Accept", "application/json");
-                                    bytes = yield http_session.send_and_read_async (msg, GLib.Priority.DEFAULT, cancellable);
+                            var results_arr = json_get_array (sobj, "results");
+                            if (results_arr != null && results_arr.get_length () > 0) {
+                                var first_node = results_arr.get_element (0);
+                                if (first_node.get_node_type () == Json.NodeType.OBJECT) {
+                                    var first_hit = first_node.get_object ();
+                                    string hit_acc = json_get_string (first_hit, "primaryAccession");
+                                    if (hit_acc.length > 0) {
+                                        clean_acc = hit_acc;
+                                        url = @"https://rest.uniprot.org/uniprotkb/$(GLib.Uri.escape_string (clean_acc, null, false)).json";
+                                        msg = new Soup.Message ("GET", url);
+                                        msg.request_headers.append ("Accept", "application/json");
+                                        bytes = yield http_session.send_and_read_async (msg, GLib.Priority.DEFAULT, cancellable);
+                                    }
                                 }
                             }
                         }
@@ -317,25 +355,23 @@ namespace Imladris.Bridges.Yavanna {
                 }
                 var obj = root.get_object ();
 
-                string prim_acc = obj.has_member ("primaryAccession") ? obj.get_string_member ("primaryAccession") : accession;
+                string prim_acc = json_get_string (obj, "primaryAccession", accession);
 
                 string full_name = "Protein";
-                if (obj.has_member ("proteinDescription")) {
-                    var pd = obj.get_object_member ("proteinDescription");
-                    if (pd.has_member ("recommendedName")) {
-                        var rn = pd.get_object_member ("recommendedName");
-                        if (rn.has_member ("fullName")) {
-                            var fn = rn.get_object_member ("fullName");
-                            if (fn.has_member ("value")) {
-                                full_name = fn.get_string_member ("value");
-                            }
+                var pd = json_get_object (obj, "proteinDescription");
+                if (pd != null) {
+                    var rn = json_get_object (pd, "recommendedName");
+                    if (rn != null) {
+                        var fn = json_get_object (rn, "fullName");
+                        if (fn != null) {
+                            full_name = json_get_string (fn, "value", full_name);
                         }
-                    } else if (pd.has_member ("submissionNames") && pd.get_member ("submissionNames").get_node_type () == Json.NodeType.ARRAY) {
-                        var sn_arr = pd.get_array_member ("submissionNames");
-                        if (sn_arr.get_length () > 0 && sn_arr.get_object_element (0).has_member ("fullName")) {
-                            var fn = sn_arr.get_object_element (0).get_object_member ("fullName");
-                            if (fn.has_member ("value")) {
-                                full_name = fn.get_string_member ("value");
+                    } else {
+                        var sn_arr = json_get_array (pd, "submissionNames");
+                        if (sn_arr != null && sn_arr.get_length () > 0 && sn_arr.get_element (0).get_node_type () == Json.NodeType.OBJECT) {
+                            var fn = json_get_object (sn_arr.get_object_element (0), "fullName");
+                            if (fn != null) {
+                                full_name = json_get_string (fn, "value", full_name);
                             }
                         }
                     }
@@ -343,22 +379,18 @@ namespace Imladris.Bridges.Yavanna {
 
                 string org_name = "Unknown organism";
                 int64 taxon_id = 0;
-                if (obj.has_member ("organism")) {
-                    var org = obj.get_object_member ("organism");
-                    if (org.has_member ("scientificName")) {
-                        org_name = org.get_string_member ("scientificName");
-                    }
-                    if (org.has_member ("taxonId")) {
-                        taxon_id = org.get_int_member ("taxonId");
-                    }
+                var org = json_get_object (obj, "organism");
+                if (org != null) {
+                    org_name = json_get_string (org, "scientificName", org_name);
+                    taxon_id = json_get_int (org, "taxonId", 0);
                 }
 
                 int64 seq_len = 0;
                 int64 mol_wt = 0;
-                if (obj.has_member ("sequence")) {
-                    var seq = obj.get_object_member ("sequence");
-                    if (seq.has_member ("length")) seq_len = seq.get_int_member ("length");
-                    if (seq.has_member ("molWeight")) mol_wt = seq.get_int_member ("molWeight");
+                var seq = json_get_object (obj, "sequence");
+                if (seq != null) {
+                    seq_len = json_get_int (seq, "length", 0);
+                    mol_wt = json_get_int (seq, "molWeight", 0);
                 }
 
                 // Cache resolved metadata
@@ -425,15 +457,15 @@ namespace Imladris.Bridges.Yavanna {
                 }
                 var obj = root.get_object ();
 
-                string gene_id = obj.has_member ("id") ? obj.get_string_member ("id") : query;
-                string display_name = obj.has_member ("display_name") ? obj.get_string_member ("display_name") : query;
-                string assembly = obj.has_member ("assembly_name") ? obj.get_string_member ("assembly_name") : "GRCh38";
-                string seq_region = obj.has_member ("seq_region_name") ? obj.get_string_member ("seq_region_name") : "1";
-                int64 start_pos = obj.has_member ("start") ? obj.get_int_member ("start") : 0;
-                int64 end_pos = obj.has_member ("end") ? obj.get_int_member ("end") : 0;
-                int64 strand = obj.has_member ("strand") ? obj.get_int_member ("strand") : 1;
+                string gene_id = json_get_string (obj, "id", query);
+                string display_name = json_get_string (obj, "display_name", query);
+                string assembly = json_get_string (obj, "assembly_name", "GRCh38");
+                string seq_region = json_get_string (obj, "seq_region_name", "1");
+                int64 start_pos = json_get_int (obj, "start", 0);
+                int64 end_pos = json_get_int (obj, "end", 0);
+                int64 strand = json_get_int (obj, "strand", 1);
                 string strand_sym = (strand >= 0) ? "(+)" : "(-)";
-                string raw_species = obj.has_member ("species") ? obj.get_string_member ("species") : "homo_sapiens";
+                string raw_species = json_get_string (obj, "species", "homo_sapiens");
                 string species_display = format_ensembl_species (raw_species);
                 string species_url_seg = raw_species.length > 0
                     ? (raw_species.substring (0, 1).up () + raw_species.substring (1))
@@ -621,7 +653,7 @@ entity_data = resp.json()
 
             for (int i = 0; i < clean.length; i++) {
                 char c = clean[i];
-                if (c == 'A' || c == 'T' || c == 'G' || c == 'C' || c == 'U') {
+                if (is_iupac_base (c)) {
                     valid_builder.append_c (c);
                 } else {
                     had_invalid = true;
@@ -639,59 +671,118 @@ entity_data = resp.json()
                 lbl_mw_val.label = "0.0 Da";
                 lbl_rev_comp_val.label = "—";
                 btn_inject_oligo.sensitive = false;
-                oligo_validation_label.label = had_invalid ? "⚠ Invalid characters detected (allowed: A, T, G, C, U)" : "Enter forward primer sequence (5' → 3')";
+                oligo_validation_label.label = had_invalid
+                    ? "⚠ Invalid characters detected (allowed: A, T, U, G, C, and IUPAC N/R/Y/S/W/K/M/B/D/H/V)"
+                    : "Enter forward primer sequence (5' → 3')";
                 return;
             }
 
-            // 2. Count bases
-            int count_a = 0;
-            int count_t = 0;
-            int count_g = 0;
-            int count_c = 0;
+            // 2. Detect nucleic acid type (handles pure DNA, pure RNA, and mixed T/U oligos)
+            bool has_t = clean_sequence.contains ("T");
+            bool has_u = clean_sequence.contains ("U");
+            oligo_is_rna = has_u && !has_t;
+            oligo_is_mixed = has_u && has_t;
+
+            double mw_a = oligo_is_rna ? 329.21 : (oligo_is_mixed ? 321.21 : 313.21);
+            double mw_tu = oligo_is_rna ? 306.17 : (oligo_is_mixed ? 305.19 : 304.20);
+            double mw_g = oligo_is_rna ? 345.21 : (oligo_is_mixed ? 337.21 : 329.21);
+            double mw_c = oligo_is_rna ? 305.18 : (oligo_is_mixed ? 297.18 : 289.18);
+
+            // 3. Fractional AT/GC counting and per-base MW across standard + IUPAC degenerate bases
+            double frac_at = 0.0;
+            double frac_gc = 0.0;
+            double total_mw = 0.0;
 
             for (int i = 0; i < n; i++) {
                 char c = clean_sequence[i];
-                if (c == 'A') count_a++;
-                else if (c == 'T' || c == 'U') count_t++;
-                else if (c == 'G') count_g++;
-                else if (c == 'C') count_c++;
+                switch (c) {
+                    case 'A':
+                        frac_at += 1.0;
+                        total_mw += mw_a;
+                        break;
+                    case 'T':
+                        frac_at += 1.0;
+                        total_mw += 304.20;
+                        break;
+                    case 'U':
+                        frac_at += 1.0;
+                        total_mw += 306.17;
+                        break;
+                    case 'G':
+                        frac_gc += 1.0;
+                        total_mw += mw_g;
+                        break;
+                    case 'C':
+                        frac_gc += 1.0;
+                        total_mw += mw_c;
+                        break;
+                    case 'R': // A or G
+                        frac_at += 0.5; frac_gc += 0.5;
+                        total_mw += 0.5 * (mw_a + mw_g);
+                        break;
+                    case 'Y': // C or T/U
+                        frac_at += 0.5; frac_gc += 0.5;
+                        total_mw += 0.5 * (mw_c + mw_tu);
+                        break;
+                    case 'S': // G or C
+                        frac_gc += 1.0;
+                        total_mw += 0.5 * (mw_g + mw_c);
+                        break;
+                    case 'W': // A or T/U
+                        frac_at += 1.0;
+                        total_mw += 0.5 * (mw_a + mw_tu);
+                        break;
+                    case 'K': // G or T/U
+                        frac_at += 0.5; frac_gc += 0.5;
+                        total_mw += 0.5 * (mw_g + mw_tu);
+                        break;
+                    case 'M': // A or C
+                        frac_at += 0.5; frac_gc += 0.5;
+                        total_mw += 0.5 * (mw_a + mw_c);
+                        break;
+                    case 'B': // C, G, or T/U
+                        frac_at += 1.0 / 3.0; frac_gc += 2.0 / 3.0;
+                        total_mw += (mw_c + mw_g + mw_tu) / 3.0;
+                        break;
+                    case 'D': // A, G, or T/U
+                        frac_at += 2.0 / 3.0; frac_gc += 1.0 / 3.0;
+                        total_mw += (mw_a + mw_g + mw_tu) / 3.0;
+                        break;
+                    case 'H': // A, C, or T/U
+                        frac_at += 2.0 / 3.0; frac_gc += 1.0 / 3.0;
+                        total_mw += (mw_a + mw_c + mw_tu) / 3.0;
+                        break;
+                    case 'V': // A, C, or G
+                        frac_at += 1.0 / 3.0; frac_gc += 2.0 / 3.0;
+                        total_mw += (mw_a + mw_c + mw_g) / 3.0;
+                        break;
+                    case 'N': // A, C, G, or T/U
+                        frac_at += 0.5; frac_gc += 0.5;
+                        total_mw += (mw_a + mw_c + mw_g + mw_tu) / 4.0;
+                        break;
+                }
             }
 
-            // 3. GC Content
-            oligo_gc_percent = ((double) (count_g + count_c) / (double) n) * 100.0;
+            // 4. GC Content
+            oligo_gc_percent = (frac_gc / (double) n) * 100.0;
 
-            // 4. Melting Temperature (Tm)
+            // 5. Melting Temperature (Tm)
             if (n < 14) {
                 // Wallace Rule
-                oligo_tm = 2.0 * (count_a + count_t) + 4.0 * (count_g + count_c);
+                oligo_tm = 2.0 * frac_at + 4.0 * frac_gc;
             } else {
                 // Standard Salt-Adjusted Marmur-Doty Approximation for 50 mM Na+
-                oligo_tm = 64.9 + 41.0 * (((double) (count_g + count_c) - 16.4) / (double) n);
+                oligo_tm = 64.9 + 41.0 * ((frac_gc - 16.4) / (double) n);
             }
 
-            // 5. Approximate Single-Stranded DNA or RNA Molecular Weight
-            oligo_is_rna = clean_sequence.contains ("U");
-            if (oligo_is_rna) {
-                oligo_mw = ((double) count_a * 329.21) +
-                           ((double) count_t * 306.17) +
-                           ((double) count_g * 345.21) +
-                           ((double) count_c * 305.18) - 61.96;
-            } else {
-                oligo_mw = ((double) count_a * 313.21) +
-                           ((double) count_t * 304.20) +
-                           ((double) count_g * 329.21) +
-                           ((double) count_c * 289.18) - 61.96;
-            }
+            // 6. Molecular Weight
+            oligo_mw = total_mw - 61.96;
             if (oligo_mw < 0.0) oligo_mw = 0.0;
 
-            // 6. 5' -> 3' Reverse Complement (A<->U for RNA, A<->T for DNA)
+            // 7. 5' -> 3' Reverse Complement (IUPAC-aware; A->U only for pure RNA)
             var rev_comp_sb = new StringBuilder ();
             for (int i = n - 1; i >= 0; i--) {
-                char c = clean_sequence[i];
-                if (c == 'A') rev_comp_sb.append_c (oligo_is_rna ? 'U' : 'T');
-                else if (c == 'T' || c == 'U') rev_comp_sb.append_c ('A');
-                else if (c == 'G') rev_comp_sb.append_c ('C');
-                else if (c == 'C') rev_comp_sb.append_c ('G');
+                rev_comp_sb.append_c (iupac_complement (clean_sequence[i], oligo_is_rna));
             }
             reverse_complement = rev_comp_sb.str;
 
@@ -733,12 +824,45 @@ entity_data = resp.json()
                 oligo_length,
                 oligo_gc_percent,
                 oligo_tm,
-                oligo_is_rna ? "ssRNA" : "ssDNA",
+                oligo_is_mixed ? "Mixed DNA/RNA" : (oligo_is_rna ? "ssRNA" : "ssDNA"),
                 oligo_mw
             );
 
             insert_snippet_requested (table_snippet);
             this.popdown ();
+        }
+
+        private static bool is_iupac_base (char c) {
+            switch (c) {
+                case 'A': case 'T': case 'U': case 'G': case 'C':
+                case 'N': case 'R': case 'Y': case 'S': case 'W':
+                case 'K': case 'M': case 'B': case 'D': case 'H': case 'V':
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static char iupac_complement (char c, bool is_rna) {
+            switch (c) {
+                case 'A': return is_rna ? 'U' : 'T';
+                case 'T': return 'A';
+                case 'U': return 'A';
+                case 'G': return 'C';
+                case 'C': return 'G';
+                case 'R': return 'Y';
+                case 'Y': return 'R';
+                case 'S': return 'S';
+                case 'W': return 'W';
+                case 'K': return 'M';
+                case 'M': return 'K';
+                case 'B': return 'V';
+                case 'V': return 'B';
+                case 'D': return 'H';
+                case 'H': return 'D';
+                case 'N': return 'N';
+                default: return c;
+            }
         }
     }
 }

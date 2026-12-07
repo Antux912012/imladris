@@ -11,7 +11,9 @@ namespace Imladris.AI {
      */
     public class SulimoEngineBridge : GLib.Object {
         private const string ELROND_MINI_FILENAME = "Elrond-mini-test-llm.Q4_K_M.sulimo.gguf";
+        private const string ELROND_STANDARD_FILENAME = "Elrond-test-llm.Q4_K_M.sulimo.gguf";
         private const string DEVDISK_ELROND_PATH = "/run/media/antonio/DevDisk/Models/Elrond/Elrond-mini-test-llm.Q4_K_M.sulimo.gguf";
+        private const string DEVDISK_ELROND_STD_PATH = "/run/media/antonio/DevDisk/Models/Elrond/Elrond-test-llm.Q4_K_M.sulimo.gguf";
 
         private Sulimo.Engine? _engine = null;
         private GLib.Mutex _engine_mutex = GLib.Mutex ();
@@ -42,28 +44,33 @@ namespace Imladris.AI {
                 return managed_model_path;
             }
 
-            string preset_dir = GLib.Path.build_filename (
-                LocalModelManager.get_models_directory (), "elrond-mini-test-llm"
-            );
-            string preset_canonical = GLib.Path.build_filename (preset_dir, ELROND_MINI_FILENAME);
-            if (GLib.FileUtils.test (preset_canonical, GLib.FileTest.IS_REGULAR)) {
-                return preset_canonical;
-            }
-
-            if (GLib.FileUtils.test (preset_dir, GLib.FileTest.IS_DIR)) {
-                try {
-                    var dir = GLib.Dir.open (preset_dir, 0);
-                    string? entry = null;
-                    while ((entry = dir.read_name ()) != null) {
-                        if (entry.down ().has_suffix (".gguf")) {
-                            string candidate = GLib.Path.build_filename (preset_dir, entry);
-                            if (GLib.FileUtils.test (candidate, GLib.FileTest.IS_REGULAR)) {
-                                return candidate;
+            string[] preset_ids = { "elrond-standard", "elrond-mini-test-llm" };
+            foreach (string pid in preset_ids) {
+                string preset_dir = GLib.Path.build_filename (
+                    LocalModelManager.get_models_directory (), pid
+                );
+                string[] fnames = { ELROND_STANDARD_FILENAME, ELROND_MINI_FILENAME };
+                foreach (string fn in fnames) {
+                    string preset_canonical = GLib.Path.build_filename (preset_dir, fn);
+                    if (GLib.FileUtils.test (preset_canonical, GLib.FileTest.IS_REGULAR)) {
+                        return preset_canonical;
+                    }
+                }
+                if (GLib.FileUtils.test (preset_dir, GLib.FileTest.IS_DIR)) {
+                    try {
+                        var dir = GLib.Dir.open (preset_dir, 0);
+                        string? entry = null;
+                        while ((entry = dir.read_name ()) != null) {
+                            if (entry.down ().has_suffix (".gguf")) {
+                                string candidate = GLib.Path.build_filename (preset_dir, entry);
+                                if (GLib.FileUtils.test (candidate, GLib.FileTest.IS_REGULAR)) {
+                                    return candidate;
+                                }
                             }
                         }
+                    } catch (GLib.FileError e) {
+                        GLib.debug ("Could not scan %s: %s", preset_dir, e.message);
                     }
-                } catch (GLib.FileError e) {
-                    GLib.debug ("Could not scan %s: %s", preset_dir, e.message);
                 }
             }
 
@@ -75,6 +82,7 @@ namespace Imladris.AI {
                 GLib.Path.build_filename (eff_home, "Models", "Elrond", ELROND_MINI_FILENAME),
                 GLib.Path.build_filename (home, "Models", ELROND_MINI_FILENAME),
                 GLib.Path.build_filename (home, "Models", "Elrond", ELROND_MINI_FILENAME),
+                DEVDISK_ELROND_STD_PATH,
                 DEVDISK_ELROND_PATH
             };
             foreach (string candidate in candidates) {

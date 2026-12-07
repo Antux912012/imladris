@@ -2322,6 +2322,26 @@ namespace Imladris {
             return @"$stem.$out_ext";
         }
 
+        private void generate_provenance_for_document (DocumentPage doc, string s_path, string clean_source) {
+            if (doc.file_location == null) {
+                return;
+            }
+            string pdir = (current_project_dir != "") ? current_project_dir : GLib.Path.get_dirname (s_path);
+            Core.ProvenanceAttestationService.generate_attestation_async.begin (
+                s_path,
+                clean_source,
+                pdir,
+                (obj, att_res) => {
+                    try {
+                        string manifest_path = Core.ProvenanceAttestationService.generate_attestation_async.end (att_res);
+                        doc.append_console_log (@"🔒 [GxP Provenance Lockfile Generated: $(GLib.Path.get_basename (manifest_path))]");
+                    } catch (GLib.Error err) {
+                        doc.append_console_log (@"⚠ Provenance generation notice: $(err.message)");
+                    }
+                }
+            );
+        }
+
         private async void render_via_export_service_async (DocumentPage doc, string s_path, string clean_source, string target_ext) {
             string out_path = compute_output_path_for_ext (s_path, target_ext);
             doc.append_console_log (@"▶ Rendering $(GLib.Path.get_basename (s_path)) to $(target_ext.up ())...");
@@ -2339,6 +2359,7 @@ namespace Imladris {
             }
             doc.append_console_log (@"✔ Rendered $(GLib.Path.get_basename (out_path))");
             show_toast (@"Rendered $(GLib.Path.get_basename (out_path))");
+            generate_provenance_for_document (doc, s_path, clean_source);
             if (target_ext == "html") {
                 string uri = GLib.File.new_for_path (out_path).get_uri ();
                 doc.show_live_preview (uri);
@@ -2445,6 +2466,7 @@ namespace Imladris {
                 }
                 if (tex_res.success && tex_res.pdf_path != "" && GLib.FileUtils.test (tex_res.pdf_path, GLib.FileTest.EXISTS)) {
                     show_toast (@"Built $(GLib.Path.get_basename (tex_res.pdf_path)) ($(tex_res.engine_used))");
+                    generate_provenance_for_document (doc, s_path, clean_source);
                     var pdf_file = GLib.File.new_for_path (tex_res.pdf_path);
                     var launcher = new Gtk.FileLauncher (pdf_file);
                     launcher.launch.begin (this, null, null);
@@ -2473,6 +2495,7 @@ namespace Imladris {
                 }
                 if (ts_res.success) {
                     show_toast (@"Executed $(GLib.Path.get_basename (s_path)) ($(ts_res.runtime_used))");
+                    generate_provenance_for_document (doc, s_path, clean_source);
                 } else {
                     string err = ts_res.stderr_text.strip ().length > 0
                         ? ts_res.stderr_text.strip ()
@@ -2496,6 +2519,7 @@ namespace Imladris {
                 try {
                     string out_path = yield engine.render_document_async (s_path, format);
                     show_toast (@"Rendered $(GLib.Path.get_basename (out_path))");
+                    generate_provenance_for_document (doc, s_path, clean_source);
 
                     if (format == Core.ScientificOutputFormat.HTML_MANUSCRIPT || format == Core.ScientificOutputFormat.REVEALJS_SLIDES) {
                         string uri = GLib.Filename.to_uri (out_path);
@@ -3230,6 +3254,41 @@ namespace Imladris {
         // =====================================================================
         // 3. COMPUTATION RIBBON (Polyglot R, Python & Quarto)
         // =====================================================================
+        private UI.DatabaseManagerWindow? db_manager_window = null;
+
+        public void open_database_manager () {
+            if (db_manager_window == null) {
+                db_manager_window = new UI.DatabaseManagerWindow (this);
+                db_manager_window.insert_chunk_requested.connect ((chunk_text) => {
+                    var doc = get_active_document ();
+                    if (doc != null) {
+                        doc.source_buffer.insert_at_cursor ("\n" + chunk_text + "\n", -1);
+                    }
+                });
+                db_manager_window.close_request.connect (() => {
+                    db_manager_window = null;
+                    return false;
+                });
+            }
+            db_manager_window.present ();
+        }
+
+        public void open_github_publish_dialog () {
+            var doc = get_active_document ();
+            string proj_dir = Environment.get_current_dir ();
+            string? doc_path = null;
+            string doc_text = "";
+            if (doc != null) {
+                doc_text = doc.get_clean_source_text ();
+                if (doc.file_location != null && doc.file_location.get_path () != null) {
+                    doc_path = doc.file_location.get_path ();
+                    proj_dir = GLib.Path.get_dirname (doc_path);
+                }
+            }
+            var dlg = new UI.GitHubPublishDialog (proj_dir, doc_path, doc_text);
+            dlg.present (this);
+        }
+
         private Gtk.Widget build_computation_ribbon () {
             var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
 
@@ -3318,7 +3377,17 @@ namespace Imladris {
                 show_toolchain_setup_dialog ();
             });
 
-            box.append (RibbonFactory.create_linked_group ({ btn_restart_kernel, btn_package_installer, btn_snapshot_env, btn_restore_env, btn_toolchains }));
+            var btn_db_manager = RibbonFactory.create_tool_button ("drive-harddisk-symbolic", "Database", "Open Database Manager & SQL Studio");
+            ((Gtk.Button) btn_db_manager).clicked.connect (() => {
+                open_database_manager ();
+            });
+
+            var btn_gh_publish = RibbonFactory.create_tool_button ("network-server-symbolic", "GitHub", "Publish Repo, Pages, Wiki & Copilot Fusion");
+            ((Gtk.Button) btn_gh_publish).clicked.connect (() => {
+                open_github_publish_dialog ();
+            });
+
+            box.append (RibbonFactory.create_linked_group ({ btn_restart_kernel, btn_package_installer, btn_snapshot_env, btn_restore_env, btn_toolchains, btn_db_manager, btn_gh_publish }));
             box.append (RibbonFactory.create_vseparator ());
             // Group 4 removed: Elrond Assistance is in the top tab bar and Ctrl+Shift+E
 

@@ -12,11 +12,19 @@ website: https://antux912012.github.io/imladris/
 platforms:
   amd64:
 
+slots:
+  dbus-imladris:
+    interface: dbus
+    bus: session
+    name: io.github.Antux912012.Imladris
+
 apps:
   imladris:
     command: usr/bin/imladris
     common-id: io.github.Antux912012.Imladris
     extensions: [gnome]
+    slots:
+      - dbus-imladris
     plugs:
       - home
       - network

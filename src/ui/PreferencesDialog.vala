@@ -662,16 +662,19 @@ namespace Imladris.UI {
             });
             elrond_group.add (inline_autocomplete_row);
 
-            // Local AI Server Mode Selector (Auto-detect, Ollama, LM Studio, Cherry Studio, Antigravity, Custom)
+            // Local AI Server Mode Selector
             var mode_strings = new Gtk.StringList (null);
-            mode_strings.append ("⚡ Auto-Detect Local AI (Recommended)");
-            mode_strings.append ("🦙 Ollama (localhost:11434)");
-            mode_strings.append ("🧪 LM Studio (localhost:1234)");
-            mode_strings.append ("🍒 Cherry Studio / LocalAI (localhost:23333 / 8080)");
-            mode_strings.append ("🚀 Antigravity CLI (agy Agent Harness)");
-            mode_strings.append ("⚙️ Custom Local Server");
-            mode_strings.append ("📦 Imladris Managed llama.cpp (downloaded GGUF models)");
-            mode_strings.append ("🔥 Sulimo In-Process Engine (Elrond-mini)");
+            mode_strings.append ("Auto-Detect Local AI (Recommended)");
+            mode_strings.append ("Sulimo In-Process Engine (Elrond Mini & Standard)");
+            mode_strings.append ("LM Studio (localhost:1234)");
+            mode_strings.append ("Colibrì Local Engine (localhost:11435)");
+            mode_strings.append ("AirLLM Local Engine (localhost:11436)");
+            mode_strings.append ("Unsloth Local Engine (localhost:11437)");
+            mode_strings.append ("HuggingFace Local Engine (localhost:11438)");
+            mode_strings.append ("Antigravity CLI (agy Agent Harness)");
+            mode_strings.append ("Hermes Agent Harness");
+            mode_strings.append ("Pi Agent Harness");
+            mode_strings.append ("Custom Local Server");
 
             var mode_row = new Adw.ComboRow () {
                 title = "Local AI Server and Harness Bridge",
@@ -722,36 +725,36 @@ namespace Imladris.UI {
             // Local AI Ecosystem Setup Guide
             var guide_expander = new Adw.ExpanderRow () {
                 title = "Local AI and Agent Harness Setup Guide",
-                subtitle = "Supported local engines: Ollama, LM Studio, Cherry Studio, and Antigravity"
+                subtitle = "Supported: Sulimo, LM Studio, Colibrì, AirLLM, Unsloth, HuggingFace, Antigravity, Hermes, Pi"
             };
             guide_expander.add_prefix (new Gtk.Image.from_icon_name ("dialog-information-symbolic"));
 
-            var guide_ollama_row = new Adw.ActionRow () {
-                title = "Ollama (Port 11434)",
-                subtitle = "Terminal command: ollama run qwen2.5-coder  (or deepseek-r1 / llama3.2)"
+            var guide_sulimo_row = new Adw.ActionRow () {
+                title = "Sulimo Engine (Elrond Mini &amp; Standard)",
+                subtitle = "Built-in in-process AVX2/Vulkan engine — download Elrond models in AI Settings"
             };
-            guide_ollama_row.add_prefix (new Gtk.Image.from_icon_name ("ai-ollama") { pixel_size = 22 });
-            guide_expander.add_row (guide_ollama_row);
+            guide_sulimo_row.add_prefix (new Gtk.Image.from_icon_name ("ai-elrond") { pixel_size = 22 });
+            guide_expander.add_row (guide_sulimo_row);
 
             var guide_lm_row = new Adw.ActionRow () {
                 title = "LM Studio (Port 1234)",
-                subtitle = "Open LM Studio → Developer tab (↔) → Select model and click 'Start Server'"
+                subtitle = "Open LM Studio → Developer tab → Select model and click 'Start Server'"
             };
             guide_lm_row.add_prefix (new Gtk.Image.from_icon_name ("ai-lmstudio") { pixel_size = 22 });
             guide_expander.add_row (guide_lm_row);
 
-            var guide_cherry_row = new Adw.ActionRow () {
-                title = "Cherry Studio and LocalAI (Port 23333 or 8080)",
-                subtitle = "Runs local OpenAI-compatible inference servers across multiple backends"
+            var guide_local_row = new Adw.ActionRow () {
+                title = "Colibrì, AirLLM, Unsloth, HuggingFace",
+                subtitle = "Install in one click inside the Flatpak/Snap sandbox via AI Settings → Local AI"
             };
-            guide_cherry_row.add_prefix (new Gtk.Image.from_icon_name ("ai-custom") { pixel_size = 22 });
-            guide_expander.add_row (guide_cherry_row);
+            guide_local_row.add_prefix (new Gtk.Image.from_icon_name ("ai-custom") { pixel_size = 22 });
+            guide_expander.add_row (guide_local_row);
 
             var guide_agy_row = new Adw.ActionRow () {
-                title = "Antigravity Agent Harness (agy)",
-                subtitle = "Google DeepMind's agentic CLI harness (~/.local/bin/agy) for local code tasks"
+                title = "Agent Harnesses (Antigravity, Hermes, Pi)",
+                subtitle = "Run agy, hermes, or pi locally — install Hermes &amp; Pi in AI Settings → Local AI"
             };
-            guide_agy_row.add_prefix (new Gtk.Image.from_icon_name ("ai-elrond") { pixel_size = 22 });
+            guide_agy_row.add_prefix (new Gtk.Image.from_icon_name ("utilities-terminal-symbolic") { pixel_size = 22 });
             guide_expander.add_row (guide_agy_row);
 
             elrond_group.add (guide_expander);
@@ -764,29 +767,23 @@ namespace Imladris.UI {
 
             var provider_dropdown_row = new Adw.ComboRow () {
                 title = "Active Provider",
-                subtitle = "Choose from 19 cloud, free-tier, local, and custom AI providers"
+                subtitle = "Choose from cloud, agent harness, and local AI providers"
             };
 
             Core.AiProvider[] provider_order = {
-                Core.AiProvider.GEMINI,
+                Core.AiProvider.OPENAI_COMPATIBLE,
                 Core.AiProvider.CLAUDE,
-                Core.AiProvider.OPENAI,
-                Core.AiProvider.DEEPSEEK,
-                Core.AiProvider.KIMI,
-                Core.AiProvider.QWEN,
-                Core.AiProvider.CURSOR,
                 Core.AiProvider.NVIDIA_NIM,
-                Core.AiProvider.GROQ,
-                Core.AiProvider.CEREBRAS,
-                Core.AiProvider.OPENROUTER_FREE,
-                Core.AiProvider.GITHUB_MODELS,
-                Core.AiProvider.GITHUB_COPILOT,
-                Core.AiProvider.FREELMAPI_LOCAL,
-                Core.AiProvider.OLLAMA,
-                Core.AiProvider.LM_STUDIO,
-                Core.AiProvider.CHERRY_STUDIO,
+                Core.AiProvider.GITHUB,
                 Core.AiProvider.ANTIGRAVITY,
-                Core.AiProvider.CUSTOM
+                Core.AiProvider.HERMES,
+                Core.AiProvider.PI_AGENT,
+                Core.AiProvider.SULIMO,
+                Core.AiProvider.LM_STUDIO,
+                Core.AiProvider.COLIBRI,
+                Core.AiProvider.AIRLLM,
+                Core.AiProvider.UNSLOTH,
+                Core.AiProvider.HUGGINGFACE
             };
 
             var provider_list = new Gtk.StringList (null);
