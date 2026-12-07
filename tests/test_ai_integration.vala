@@ -236,7 +236,9 @@ namespace Imladris.Tests {
 
     private static void test_local_model_catalog () {
         var catalog = Imladris.AI.LocalModelManager.get_catalog ();
-        assert (catalog.size == 10);
+        assert (catalog.size == 11);
+        assert (catalog[0].id == "elrond-mini-test-llm");
+        assert (catalog[0].fits_2gb_profile);
         string tree_json = """
         [
           {"path": "model-Q4_K_M-00001-of-00002.gguf", "size": 600},
@@ -259,9 +261,9 @@ namespace Imladris.Tests {
             assert (shard_selection.length == 2);
             assert (shard_selection[0] == "split-Q4_K_M-00001-of-00002.gguf");
             assert (shard_selection[1] == "split-Q4_K_M-00002-of-00002.gguf");
-            assert (catalog[7].repository == "bartowski/Qwen_Qwen3-1.7B-GGUF");
+            assert (catalog[8].repository == "bartowski/Qwen_Qwen3-1.7B-GGUF");
 
-            var compact_model = catalog[5];
+            var compact_model = catalog[6];
             string[] standard_args = Imladris.AI.ElrondEngineController.build_managed_server_argv (
                 "llama-server", "/tmp/model.gguf", compact_model
             );
@@ -277,7 +279,7 @@ namespace Imladris.Tests {
             assert (!contains_value (standard_args, "--mlock"));
 
             string[] tight_args = Imladris.AI.ElrondEngineController.build_managed_server_argv (
-                "llama-server", "/tmp/model.gguf", catalog[6]
+                "llama-server", "/tmp/model.gguf", catalog[7]
             );
             assert (contains_pair (tight_args, "-c", "2048"));
             assert (contains_pair (tight_args, "-ctk", "q4_0"));
@@ -803,8 +805,10 @@ namespace Imladris.Tests {
 
         // 3. LocalModelManager lfm25-1.2b naming fix
         var catalog = Imladris.AI.LocalModelManager.get_catalog ();
-        assert (catalog.size == 10);
-        assert (catalog[9].id == "lfm25-1.2b");
+        assert (catalog.size == 11);
+        assert (catalog[0].id == "elrond-mini-test-llm");
+        assert (catalog[0].fits_2gb_profile);
+        assert (catalog[10].id == "lfm25-1.2b");
     }
 
     private static void test_elrond_hardware_auto_optimizer () {

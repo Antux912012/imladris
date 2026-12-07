@@ -49,8 +49,20 @@ namespace Imladris.AI {
             };
         }
 
+        private const string ELROND_MINI_FILENAME = "Elrond-mini-test-llm.Q4_K_M.sulimo.gguf";
+        private const string ELROND_MINI_SHA256 = "19fdfa607d2b4aa22b04adc1369eced8578275e49895c00a86f18adf7a1f8c06";
+
         public static Gee.ArrayList<LocalModelPreset> get_catalog () {
             var presets = new Gee.ArrayList<LocalModelPreset> ();
+            presets.add (new LocalModelPreset (
+                "elrond-mini-test-llm",
+                "Elrond-mini-test-llm (LFM2.5-2.6B Sulimo)",
+                "https://github.com/Antux912012/Sulimo/releases/download/elrond-models-v0.1/Elrond-mini-test-llm.Q4_K_M.sulimo.gguf",
+                { "Q4_K_M" },
+                "1.61 GB",
+                "Sulimo-optimized 2.6B specialist for R, Python, HTML, CSS, Markdown, TypeScript, Quarto, Rmd, ipynb, RTF, and scientific writing.",
+                true
+            ));
             presets.add (new LocalModelPreset ("qwen25-coder-7b", "Qwen2.5-Coder-7B-Instruct",
                 "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF", { "Q4_K_M", "Q4_0", "Q3_K_M" }, "5.0-5.5 GB",
                 "Code generation for Python, R, TypeScript, HTML, CSS, and Markdown."));
@@ -180,8 +192,11 @@ namespace Imladris.AI {
         public async string download_model_async (LocalModelPreset preset, Cancellable? cancellable = null) throws GLib.Error {
             if (SettingsManager.get_default ().is_airgapped ()) {
                 throw new GLib.IOError.PERMISSION_DENIED (
-                    "Air-Gapped Mode is enabled: model downloads from Hugging Face are blocked."
+                    "Air-Gapped Mode is enabled: model downloads are blocked."
                 );
+            }
+            if (preset.repository.has_prefix ("https://")) {
+                return yield download_direct_gguf_async (preset, cancellable);
             }
             string tree_url = "https://huggingface.co/api/models/%s/tree/main?recursive=true&expand=true".printf (preset.repository);
             string tree_json = yield get_text_async (tree_url, cancellable);
@@ -324,6 +339,105 @@ namespace Imladris.AI {
 
             download_progress (preset.id, 1.0, "Download complete");
             return model_path;
+        }
+
+        private async string download_direct_gguf_async (LocalModelPreset preset, Cancellable? cancellable) throws GLib.Error {
+            string clean_url = preset.repository;
+            int q_idx = clean_url.index_of ("?");
+            string url_path = (q_idx >= 0) ? clean_url.substring (0, q_idx) : clean_url;
+            string local_name = GLib.Path.get_basename (url_path);
+            if (local_name == "" || !local_name.down ().has_suffix (".gguf")) {
+                local_name = preset.id + ".gguf";
+            }
+
+            string model_dir = get_model_directory (preset);
+            DirUtils.create_with_parents (model_dir, 0755);
+            string destination = GLib.Path.build_filename (model_dir, local_name);
+            string? expected_sha256 = (local_name == ELROND_MINI_FILENAME) ? ELROND_MINI_SHA256 : null;
+
+            if (FileUtils.test (destination, FileTest.IS_REGULAR)) {
+                if (expected_sha256 == null) {
+                    download_progress (preset.id, 1.0, local_name);
+                    return destination;
+                }
+                string existing_sha256 = yield checksum_file_async (destination, cancellable);
+                if (existing_sha256 == expected_sha256) {
+                    download_progress (preset.id, 1.0, local_name);
+                    return destination;
+                }
+            }
+
+            string part_path = destination + ".part";
+            var part_file = File.new_for_path (part_path);
+            var dest_file = File.new_for_path (destination);
+            var checksum = new GLib.Checksum (GLib.ChecksumType.SHA256);
+            InputStream? input = null;
+            FileOutputStream? output = null;
+
+            try {
+                var message = new Soup.Message ("GET", preset.repository);
+                input = yield session.send_async (message, Priority.DEFAULT, cancellable);
+                if (message.status_code < 200 || message.status_code >= 300) {
+                    throw new GLib.IOError.FAILED (
+                        "Direct model download failed (HTTP %u %s).".printf (message.status_code, message.reason_phrase)
+                    );
+                }
+
+                int64 content_len = message.get_response_headers ().get_content_length ();
+                output = part_file.replace (null, false, FileCreateFlags.PRIVATE, cancellable);
+                uint64 file_downloaded = 0;
+
+                while (true) {
+                    Bytes chunk = yield input.read_bytes_async (262144, Priority.DEFAULT, cancellable);
+                    if (chunk.get_size () == 0) {
+                        break;
+                    }
+                    size_t written = 0;
+                    if (!output.write_all (chunk.get_data (), out written, cancellable)) {
+                        throw new GLib.IOError.FAILED ("Could not write downloaded model data.");
+                    }
+                    checksum.update (chunk.get_data (), (ssize_t) written);
+                    file_downloaded += written;
+                    double fraction = (content_len > 0)
+                        ? ((double) file_downloaded / (double) content_len).clamp (0.0, 1.0)
+                        : 0.5;
+                    download_progress (preset.id, fraction, local_name);
+                }
+
+                input.close (cancellable);
+                input = null;
+                output.close (cancellable);
+                output = null;
+
+                if (expected_sha256 != null && checksum.get_string () != expected_sha256) {
+                    throw new GLib.IOError.INVALID_DATA (
+                        "SHA-256 verification failed for %s.".printf (local_name)
+                    );
+                }
+
+                part_file.move (dest_file, FileCopyFlags.OVERWRITE, cancellable, null);
+                download_progress (preset.id, 1.0, "Download complete");
+                return destination;
+            } catch (GLib.Error e) {
+                if (input != null) {
+                    try {
+                        input.close (null);
+                    } catch (GLib.Error close_error) {
+                        warning ("Could not close the model download stream: %s", close_error.message);
+                    }
+                }
+                if (output != null) {
+                    try {
+                        output.close (null);
+                    } catch (GLib.Error close_error) {
+                        warning ("Could not close the partial model file: %s", close_error.message);
+                    }
+                }
+                try {
+                    part_file.delete (null);
+                } catch (GLib.Error cleanup_error) {}
+                throw e;
+            }
         }
 
         private async string get_text_async (string url, Cancellable? cancellable) throws GLib.Error {

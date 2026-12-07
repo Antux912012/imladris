@@ -60,6 +60,7 @@ namespace Imladris.AI {
         private StringBuilder managed_stderr_buf = new StringBuilder ();
         private int managed_last_exit_code = 0;
         private bool hardware_probed_with_binary = false;
+        private SulimoEngineBridge sulimo_bridge = new SulimoEngineBridge ();
 
         public signal void status_updated (string status_text, bool is_busy, double progress_fraction);
         public signal void statusbar_telemetry_updated (string statusbar_text, bool active);
@@ -143,6 +144,7 @@ namespace Imladris.AI {
                 managed_server_process = null;
                 managed_server_launch_key = "";
             }
+            sulimo_bridge.unload ();
         }
 
         /**
@@ -175,6 +177,11 @@ namespace Imladris.AI {
                 if (!connected) {
                     connected = yield probe_antigravity_async ();
                 }
+
+                // Priority 5: Sulimo In-Process Engine (Elrond-mini-test-llm)
+                if (!connected) {
+                    connected = yield probe_sulimo_async ();
+                }
             } else if (mode == ElrondMode.OLLAMA) {
                 connected = yield probe_ollama_async ();
             } else if (mode == ElrondMode.LM_STUDIO) {
@@ -187,6 +194,8 @@ namespace Imladris.AI {
                 connected = yield probe_custom_async (settings.custom_local_endpoint);
             } else if (mode == ElrondMode.MANAGED_LLAMA) {
                 connected = yield probe_managed_llama_async ();
+            } else if (mode == ElrondMode.SULIMO) {
+                connected = yield probe_sulimo_async ();
             }
 
             if (connected) {
@@ -196,11 +205,40 @@ namespace Imladris.AI {
                 statusbar_telemetry_updated ("Elrond Bridge: %s (%s) • Ready".printf (active_display_name, active_model_name), true);
             } else {
                 is_ready = false;
-                string message = mode == ElrondMode.MANAGED_LLAMA
-                    ? "Managed llama.cpp is not ready. Select a downloaded model and install the llama.cpp engine."
-                    : "No local AI server found. Start Ollama, LM Studio, Cherry Studio, or Antigravity (agy).";
+                string message;
+                if (mode == ElrondMode.MANAGED_LLAMA) {
+                    message = "Managed llama.cpp is not ready. Select a downloaded model and install the llama.cpp engine.";
+                } else if (mode == ElrondMode.SULIMO) {
+                    message = "Sulimo in-process engine is not ready. Download Elrond-mini-test-llm in AI Settings.";
+                } else {
+                    message = "No local AI server found. Start Ollama, LM Studio, Cherry Studio, or Antigravity (agy).";
+                }
                 status_updated (message, false, 0.0);
                 statusbar_telemetry_updated ("Elrond: Offline (No local AI server)", false);
+            }
+        }
+
+        private async bool probe_sulimo_async () {
+            var settings = SettingsManager.get_default ();
+            string? model_path = SulimoEngineBridge.discover_elrond_mini_path (settings.managed_model_path);
+            if (model_path == null) {
+                return false;
+            }
+            try {
+                bool ok = yield sulimo_bridge.probe_and_load_async (model_path);
+                if (!ok) {
+                    return false;
+                }
+                active_mode = ElrondMode.SULIMO;
+                active_display_name = "Sulimo In-Process";
+                active_endpoint = "in-process://sulimo";
+                active_model_name = sulimo_bridge.loaded_model_name.length > 0
+                    ? sulimo_bridge.loaded_model_name
+                    : GLib.Path.get_basename (model_path);
+                return true;
+            } catch (GLib.Error e) {
+                GLib.warning ("Sulimo in-process probe failed: %s", e.message);
+                return false;
             }
         }
 
@@ -275,6 +313,7 @@ namespace Imladris.AI {
                 managed_server_process = null;
                 managed_server_launch_key = "";
             }
+            sulimo_bridge.unload ();
         }
 
         private async bool start_and_wait_managed_server_async (
@@ -877,6 +916,19 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
                 );
             }
 
+            if (active_mode == ElrondMode.SULIMO) {
+                var prompt_sb = new StringBuilder ();
+                if (history != null && history.size > 0) {
+                    foreach (var turn in history) {
+                        prompt_sb.append_printf ("[%s]: %s\n", turn.role, turn.content);
+                    }
+                }
+                prompt_sb.append (user_context);
+                return yield sulimo_bridge.generate_stream_async (
+                    system_prompt, prompt_sb.str, level.get_max_tokens (), on_token, cancellable
+                );
+            }
+
             if (active_mode == ElrondMode.ANTIGRAVITY) {
                 string full_prompt = system_prompt + "\n\n" + user_context;
                 string agy_out = yield run_agy_prompt_async (full_prompt, cancellable);
@@ -1016,6 +1068,15 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
         ) throws Error {
             if (!is_ready) {
                 throw new IOError.NOT_CONNECTED ("Local AI engine is not running.");
+            }
+
+            if (active_mode == ElrondMode.SULIMO) {
+                string sys = "You are an expert AI code completion engine for %s. Return ONLY the code continuation to fill at the cursor. Do not wrap in markdown quotes, backticks, or conversational text.".printf (
+                    language.length > 0 ? language : "R, Python, and SQL"
+                );
+                string usr = "[PREFIX]\n%s\n[CURSOR]\n%s\n[COMPLETION]".printf (prefix, suffix);
+                string res = yield sulimo_bridge.generate_stream_async (sys, usr, 128, null, cancellable);
+                return clean_completion_output (res);
             }
 
             if (active_mode == ElrondMode.ANTIGRAVITY) {

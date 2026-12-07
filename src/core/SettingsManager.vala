@@ -232,7 +232,8 @@ namespace Imladris.Core {
         CHERRY_STUDIO = 3,
         ANTIGRAVITY = 4,
         CUSTOM = 5,
-        MANAGED_LLAMA = 6;
+        MANAGED_LLAMA = 6,
+        SULIMO = 7;
 
         public string to_string_id () {
             switch (this) {
@@ -242,6 +243,7 @@ namespace Imladris.Core {
                 case ANTIGRAVITY: return "antigravity";
                 case CUSTOM: return "custom";
                 case MANAGED_LLAMA: return "managed_llama";
+                case SULIMO: return "sulimo";
                 default: return "auto";
             }
         }
@@ -256,6 +258,7 @@ namespace Imladris.Core {
                 case "antigravity": return ANTIGRAVITY;
                 case "custom": return CUSTOM;
                 case "managed_llama": return MANAGED_LLAMA;
+                case "sulimo": return SULIMO;
                 default: return AUTO_DETECT;
             }
         }
@@ -269,6 +272,7 @@ namespace Imladris.Core {
                 case ANTIGRAVITY: return "Antigravity CLI (agy Agent Harness)";
                 case CUSTOM: return "Custom Local Server";
                 case MANAGED_LLAMA: return "Imladris Managed llama.cpp";
+                case SULIMO: return "Sulimo In-Process Engine (Elrond-mini)";
                 default: return "Auto-Detect Local AI";
             }
         }

@@ -650,6 +650,16 @@ namespace Imladris.UI {
                 margin_start = 6,
                 margin_end = 6
             };
+            var btn_sulimo = new Gtk.Button.with_label ("Use Sulimo (In-Process)") {
+                css_classes = { "flat" }
+            };
+            btn_sulimo.clicked.connect (() => {
+                Core.SettingsManager.get_default ().elrond_mode = Core.ElrondMode.SULIMO;
+                pop.popdown ();
+                refresh_model_pill ();
+            });
+            box.append (btn_sulimo);
+
             var btn_local = new Gtk.Button.with_label ("Use Local Managed llama.cpp") {
                 css_classes = { "flat" }
             };

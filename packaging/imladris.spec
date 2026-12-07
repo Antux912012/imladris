@@ -1,5 +1,5 @@
 Name:           imladris
-Version:        0.46.4
+Version:        0.47.0
 Release:        1%{?dist}
 Summary:        Native scientific notebook studio for Quarto, R, Python, and Jupyter
 
@@ -92,6 +92,9 @@ export GSETTINGS_BACKEND=memory
 %{_datadir}/imladris/
 
 %changelog
+* Mon Dec 07 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.47.0-1
+- Release 0.47.0: Sulimo (v0.4.0) in-process local inference engine integration and Elrond-mini-test-llm support.
+
 * Sun Dec 06 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.46.4-1
 - Release 0.46.4: Security hardening, bug fixes, GTK4/Libadwaita 4.18/1.8 modernization, ASD-STE100 documentation, and Snap/Flatpak manifest optimizations.
 

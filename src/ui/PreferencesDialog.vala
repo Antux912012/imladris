@@ -671,6 +671,7 @@ namespace Imladris.UI {
             mode_strings.append ("🚀 Antigravity CLI (agy Agent Harness)");
             mode_strings.append ("⚙️ Custom Local Server");
             mode_strings.append ("📦 Imladris Managed llama.cpp (downloaded GGUF models)");
+            mode_strings.append ("🔥 Sulimo In-Process Engine (Elrond-mini)");
 
             var mode_row = new Adw.ComboRow () {
                 title = "Local AI Server and Harness Bridge",

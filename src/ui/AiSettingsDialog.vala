@@ -448,7 +448,9 @@ namespace Imladris.UI {
             repo_button.clicked.connect (() => {
                 int selected = (int) model_row.selected;
                 if (selected >= 0 && selected < model_catalog.size) {
-                    AiConfigManager.open_url ("https://huggingface.co/" + model_catalog[selected].repository);
+                    string repo = model_catalog[selected].repository;
+                    string url = repo.has_prefix ("https://") ? repo : ("https://huggingface.co/" + repo);
+                    AiConfigManager.open_url (url);
                 }
             });
             repo_row.add_suffix (repo_button);
@@ -490,6 +492,19 @@ namespace Imladris.UI {
                     local_model_cancellable.cancel ();
                 }
             });
+            var btn_use_sulimo = new Gtk.Button.with_label ("Sulimo (In-Process)") {
+                valign = Gtk.Align.CENTER,
+                tooltip_text = "Use the in-process Sulimo engine with Elrond-mini-test-llm"
+            };
+            btn_use_sulimo.clicked.connect (() => {
+                var settings = SettingsManager.get_default ();
+                settings.elrond_mode = ElrondMode.SULIMO;
+                settings.elrond_enabled = true;
+                if (local_model_status != null) {
+                    local_model_status.subtitle = "Switched Elrond AI to Sulimo (In-Process).";
+                }
+            });
+            download_row.add_suffix (btn_use_sulimo);
             download_row.add_suffix (local_model_download_button);
             download_row.add_suffix (local_model_cancel_button);
             managed_group.add (download_row);
@@ -564,22 +579,29 @@ namespace Imladris.UI {
             local_model_progress.visible = true;
             local_model_progress.fraction = 0.0;
             local_model_progress.text = "Preparing";
-            local_model_status.subtitle = "Installing or checking the llama.cpp engine...";
+            bool use_sulimo = (preset.id == "elrond-mini-test-llm" || preset.repository.has_prefix ("https://"));
+            local_model_status.subtitle = use_sulimo
+                ? "Preparing Sulimo in-process engine..."
+                : "Installing or checking the llama.cpp engine...";
 
             try {
-                yield Imladris.AI.ElrondEngineController.get_default ().ensure_managed_server_async (
-                    local_model_cancellable
-                );
-                local_model_status.subtitle = "Downloading %s from Hugging Face...".printf (preset.name);
+                if (!use_sulimo) {
+                    yield Imladris.AI.ElrondEngineController.get_default ().ensure_managed_server_async (
+                        local_model_cancellable
+                    );
+                }
+                local_model_status.subtitle = "Downloading %s...".printf (preset.name);
                 string model_path = yield local_model_manager.download_model_async (
                     preset, local_model_cancellable
                 );
                 var settings = SettingsManager.get_default ();
                 settings.elrond_enabled = false;
                 settings.managed_model_path = model_path;
-                settings.elrond_mode = ElrondMode.MANAGED_LLAMA;
+                settings.elrond_mode = use_sulimo ? ElrondMode.SULIMO : ElrondMode.MANAGED_LLAMA;
                 settings.elrond_enabled = true;
-                local_model_status.subtitle = "%s downloaded and selected. Starting llama-server...".printf (preset.name);
+                local_model_status.subtitle = use_sulimo
+                    ? "%s downloaded and selected. Starting Sulimo in-process engine...".printf (preset.name)
+                    : "%s downloaded and selected. Starting llama-server...".printf (preset.name);
             } catch (GLib.Error e) {
                 local_model_status.subtitle = "Model setup failed: %s".printf (e.message);
                 local_model_progress.text = "Failed";

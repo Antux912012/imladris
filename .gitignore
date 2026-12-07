@@ -19,6 +19,7 @@
 SHA256SUMS.txt
 *-sbom.*
 /subprojects/cmark/
+/subprojects/sulimo/
 /subprojects/packagecache/
 /target/
 /rust/imladris_core/target/
