@@ -19,7 +19,7 @@ SPDX-License-Identifier: Apache-2.0
   <a href="https://flatpark.org/apps/io.github.Antux912012.Imladris/"><img src="https://img.shields.io/badge/Flatpark-io.github.Antux912012.Imladris-4B89AC?style=flat-square&logo=flatpak&logoColor=white" alt="Flatpark"></a>
   <a href="https://snapcraft.io/imladris"><img src="https://snapcraft.io/en/dark/install.svg" alt="Get it from the Snap Store" height="24"></a>
   <a href="https://github.com/Antux912012/imladris/wiki"><img src="https://img.shields.io/badge/Docs-Technical%20Wiki-5E81AC?style=flat-square&logo=readthedocs&logoColor=white" alt="Technical Wiki"></a>
-  <a href="https://github.com/Antux912012/imladris/releases/tag/v0.47.1"><img src="https://img.shields.io/badge/Release-v0.47.1-blue?style=flat-square" alt="Release v0.47.1"></a>
+  <a href="https://github.com/Antux912012/imladris/releases/tag/v0.47.2"><img src="https://img.shields.io/badge/Release-v0.47.2-blue?style=flat-square" alt="Release v0.47.2"></a>
   <a href="https://github.com/Antux912012/imladris-on-web"><img src="https://img.shields.io/badge/Sister%20Project-Imladris%20on%20Web-2496ED?style=flat-square" alt="Imladris on Web"></a>
   <img src="https://img.shields.io/badge/GTK4%20%2F%20Libadwaita-1.5%2B-blue?style=flat-square" alt="Toolkit">
   <img src="https://img.shields.io/badge/License-Apache--2.0%20(Open--Core)-brightgreen?style=flat-square" alt="License">
@@ -27,7 +27,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <p align="center">
   <strong><a href="https://antux912012.github.io/imladris/">Landing Page</a></strong> ·
-  <strong><a href="https://github.com/Antux912012/imladris/releases/tag/v0.47.1">Download v0.47.1 (.deb / .rpm / Flatpak / AUR / NixOS)</a></strong> ·
+  <strong><a href="https://github.com/Antux912012/imladris/releases/tag/v0.47.2">Download v0.47.2 (.deb / .rpm / Flatpak / AUR / NixOS)</a></strong> ·
   <strong><a href="https://github.com/Antux912012/imladris-on-web">Imladris on Web (Self-Hosted)</a></strong> ·
   <strong><a href="https://github.com/Antux912012/imladris/wiki">Technical Wiki</a></strong> ·
   <strong><a href="docs/paper/imladris-scientific-paper.qmd">Scientific Paper</a></strong> ·
@@ -47,7 +47,7 @@ Scientific computing teams in pharma, biotech, academia, and regulated R&amp;D f
 
 For teams requiring browser-based multi-user co-authoring, inline peer review, and container orchestration on lab or university servers, see the self-hosted sister project **[Imladris on Web](https://github.com/Antux912012/imladris-on-web)** (with offline-first sync).
 
-| Operational Dimension | Electron / JVM Desktop IDEs | Imladris (`v0.47.1`) |
+| Operational Dimension | Electron / JVM Desktop IDEs | Imladris (`v0.47.2`) |
 | :--- | :--- | :--- |
 | **Idle Memory Footprint** | 1.2–2.5 GB RAM | **&lt; 120 MB RAM** (native Vala/GTK4 binary) |
 | **Cold Startup Latency** | 4.0–9.0 seconds | **&lt; 0.6 seconds** |
@@ -61,9 +61,9 @@ For teams requiring browser-based multi-user co-authoring, inline peer review, a
 
 ---
 
-## What's New in v0.47.1 (and Recent Highlights)
+## What's New in v0.47.2 (and Recent Highlights)
 
-### Coding View, PTY Terminal, Git & Lazy LSP (`v0.47.1`)
+### Coding View, PTY Terminal, Git & Lazy LSP (`v0.47.2`)
 * **Coding View (`Ctrl+Alt+3`)**: Familiar 3-column VS Code / Codium / Zed layout (`LayoutTopology.CODING_IDE`) alongside 4-Quadrant, 6-Quadrant Ultrawide, and Focus Mode.
 * **Embedded POSIX PTY Terminal (`pty_native.c` + `TerminalPanel`)**: Interactive `xterm-256color` shell (`bash`/`zsh`, `ssh`, `conda`, `squeue`) with non-blocking async I/O, ANSI SGR colors, `Ctrl+C` (`SIGINT`), and lazy spawn on `map`.
 * **Git Source Control Panel (`GitService` + `GitPanel`)**: Branch switcher, ahead/behind badges, stage/unstage/discard, `Ctrl+Enter` commit, pull/push, and `GtkSource.View` unified diff viewer.
@@ -71,20 +71,20 @@ For teams requiring browser-based multi-user co-authoring, inline peer review, a
 * **Remote-SSH / SSHFS & HPC Slurm Bridge (`Ctrl+Alt+H`)**: Connect to university/institute HPC login nodes, mount remote workspaces via SSHFS, and monitor live `squeue` jobs.
 * **Taniquetil 3D Structure Viewer & Pantone Colors Plugin**: Interactive offline 3D C-alpha pLDDT protein viewer (`Structure3DWindow`) and the `pantone-colors-theme` plugin (Aqua Splash, Blue Navy, Viva Magenta, Very Peri, Mocha Mousse, etc.).
 
-### Qualitative Analysis Engine (`v0.47.1`)
+### Qualitative Analysis Engine (`v0.47.2`)
 * **Plain-Text Coding &amp; ALCOA+ Provenance**: Stores inline Pandoc `{.qual}` spans backed by an SQLite WAL sidecar (`.imladris-qual.db`), SHA-256 Source Data Verification (SDV), and an immutable ALCOA+ `audit_log`.
 * **Blinded Dual-Coding &amp; Evidence Matrix**: Includes a Blinded Dual-Coding mode, a hierarchical Codebook Sidebar, and a virtualized Evidence Matrix with Quarto, CSV, and TSV export.
 * **Biostatistical Agreement &amp; Enrichment**: Computes Cohen's Kappa, Fleiss' Kappa, Krippendorff's Alpha, Fisher's Exact enrichment, and Thematic Saturation Curves natively.
 
-### Bidirectional Cytoscape Bridge &amp; Native Graph View (`v0.47.1`)
+### Bidirectional Cytoscape Bridge &amp; Native Graph View (`v0.47.2`)
 * **CyREST &amp; Exchange Formats**: Connects bidirectionally to Cytoscape over CyREST (`localhost:1234`) with lossless CX2 and GraphML exchange.
 * **Native GTK4/Cairo Qualitative Graph View**: Renders interactive concept and co-occurrence graphs directly inside the workbench without external runtime overhead.
 
-### 11-Domain Help &amp; Documentation Hub (`v0.47.1`)
+### 11-Domain Help &amp; Documentation Hub (`v0.47.2`)
 * **Offline-First Reference**: Provides an 11-domain Help &amp; Documentation Hub with manual ETag updates, a SHA-256-verified offline cache, and `F1` symbol lookup.
 * **Hardware Renderer Guard**: Includes the Haswell-to-modern `GSK_RENDERER` guard for stable rendering on Intel 4th-Gen through current GPUs.
 
-### Recent Highlights (`v0.43.0`–`v0.47.1`)
+### Recent Highlights (`v0.43.0`–`v0.47.2`)
 * **Threaded Review Notes Sidebar (`Ctrl+Alt+M` / `Ctrl+Shift+R`)**: Left/right collapsible peer-review sidebar anchored to line ranges via `Gtk.TextMark` and gutter badges, persisted in `.imladris/reviews/*.comments.json` sidecars with fuzzy re-anchoring, multi-reviewer merge, and Markdown rebuttal export.
 * **18 Ptyxis / Rewaita Color Palettes**: Light and dark workspace palettes paired with GNOME Accent Colors and Eye-Friendly sepia mode.
 * **6-Quadrant Ultrawide &amp; Multi-Screen Popouts**: Supports 6-quadrant ultrawide layouts, persistent multi-screen independent panel popouts, and a Panel Manager.
@@ -214,19 +214,19 @@ flatpak run --filesystem=host --command=flatpak-builder-lint org.flatpak.Builder
 ```
 
 ### Debian / Ubuntu (`.deb`)
-Download `imladris_0.47.1_amd64.deb` and `SHA256SUMS.txt` from [GitHub Releases v0.47.1](https://github.com/Antux912012/imladris/releases/tag/v0.47.1), verify the checksum, and install (includes integrated toolchain dependencies):
+Download `imladris_0.47.2_amd64.deb` and `SHA256SUMS.txt` from [GitHub Releases v0.47.2](https://github.com/Antux912012/imladris/releases/tag/v0.47.2), verify the checksum, and install (includes integrated toolchain dependencies):
 ```bash
 sha256sum -c SHA256SUMS.txt --ignore-missing
-sudo apt install ./imladris_0.47.1_amd64.deb
+sudo apt install ./imladris_0.47.2_amd64.deb
 ```
 
 ### Fedora / RHEL / openSUSE (`.rpm`)
 ```bash
 # Fedora / RHEL / CentOS / AlmaLinux:
-sudo dnf install ./imladris-0.47.1-1.fc41.x86_64.rpm
+sudo dnf install ./imladris-0.47.2-1.fc41.x86_64.rpm
 
 # openSUSE:
-sudo zypper install ./imladris-0.47.1-1.fc41.x86_64.rpm
+sudo zypper install ./imladris-0.47.2-1.fc41.x86_64.rpm
 ```
 
 ### Arch Linux (AUR / `PKGBUILD`)
