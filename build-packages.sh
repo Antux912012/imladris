@@ -109,7 +109,7 @@ command=imladris
 shared=ipc;network;
 sockets=fallback-x11;wayland;
 devices=dri;
-filesystems=home;/etc/imladris:ro;
+filesystems=home;
 EOF_META
 
   run_meson_build "build-flatpak" "/app" "${PROJECT_DIR}/build-flatpak-app/files"
@@ -195,7 +195,6 @@ PYEOF
     --socket=wayland \
     --device=dri \
     --filesystem=home \
-    --filesystem=/etc/imladris:ro \
     --env=PATH=/app/bin:/app/toolchain/bin:/usr/bin
 
   flatpak build-export --disable-sandbox repo build-flatpak-app master

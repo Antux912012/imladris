@@ -230,6 +230,17 @@ namespace Imladris.AI {
             return ok;
         }
 
+        private static Sulimo.SamplerParams sp_default () {
+            Sulimo.SamplerParams sp = Sulimo.SamplerParams ();
+            sp.temperature = 0.7f;
+            sp.top_p = 0.9f;
+            sp.min_p = 0.05f;
+            sp.repeat_penalty = 1.1f;
+            sp.top_k = 40;
+            sp.seed = (uint64) GLib.get_monotonic_time ();
+            return sp;
+        }
+
         public async string generate_stream_async (
             string system_prompt,
             string user_prompt,
@@ -251,114 +262,77 @@ namespace Imladris.AI {
             string result_str = "";
 
             var thread = new GLib.Thread<void> ("sulimo-infer", () => {
-                var output = new GLib.StringBuilder ();
-                var pending = new GLib.StringBuilder ();
-                int64 t_start = GLib.get_monotonic_time ();
-                int64 t_first = 0;
-                int64 last_push_us = t_start;
-
-                var tok = eng.tokenizer;
-                string formatted = (tok != null)
-                    ? tok.format_chat_prompt (user_prompt, system_prompt)
-                    : (system_prompt + "\n\n" + user_prompt);
-
-                int32[] prompt_tokens;
-                if (tok != null && tok.is_loaded) {
-                    prompt_tokens = tok.tokenize (formatted, true);
-                } else {
-                    string[] words = formatted.strip ().split_set (" \t\n");
-                    prompt_tokens = new int32[words.length];
-                    for (int i = 0; i < words.length; i++) {
-                        prompt_tokens[i] = (int32) (words[i].hash () & 0x7FFF);
+                if (eng.is_infer_ready) {
+                    var pending = new GLib.StringBuilder ();
+                    int64 last_push_us = GLib.get_monotonic_time ();
+                    try {
+                        result_str = eng.generate_sync (
+                            system_prompt,
+                            user_prompt,
+                            sp_default (),
+                            max_tokens,
+                            cancellable,
+                            (piece) => {
+                                pending.append (piece);
+                                int64 now = GLib.get_monotonic_time ();
+                                if (on_token != null && (now - last_push_us) >= 16000) {
+                                    string batch = pending.str;
+                                    pending.truncate (0);
+                                    last_push_us = now;
+                                    main_ctx.invoke (() => {
+                                        on_token (batch);
+                                        return GLib.Source.REMOVE;
+                                    });
+                                }
+                            }
+                        );
+                        if (on_token != null && pending.len > 0) {
+                            string rem = pending.str;
+                            pending.truncate (0);
+                            main_ctx.invoke (() => {
+                                on_token (rem);
+                                return GLib.Source.REMOVE;
+                            });
+                        }
+                    } catch (GLib.Error e) {
+                        result_str = "[Sulimo %s] Inference error: %s".printf (hw_desc, e.message);
+                        if (on_token != null) {
+                            string msg = result_str;
+                            main_ctx.invoke (() => {
+                                on_token (msg);
+                                return GLib.Source.REMOVE;
+                            });
+                        }
                     }
-                }
+                } else {
+                    var tok = eng.tokenizer;
+                    string formatted = (tok != null)
+                        ? tok.format_chat_prompt (user_prompt, system_prompt)
+                        : (system_prompt + "\n\n" + user_prompt);
+                    int32[] prompt_tokens = (tok != null && tok.is_loaded)
+                        ? tok.tokenize (formatted, true)
+                        : new int32[0];
+                    var gguf = eng.gguf;
+                    string arch = (gguf != null && gguf.architecture.length > 0) ? gguf.architecture : "gguf";
+                    uint32 layers = (gguf != null) ? gguf.layer_count : 0;
+                    uint32 pinned = (eng.storage != null) ? eng.storage.pinned_layers : 0;
+                    uint32 reused = (eng.kv_cache != null && prompt_tokens.length > 0)
+                        ? eng.kv_cache.insert_prefix (prompt_tokens, null)
+                        : 0;
 
-                uint32 reused = 0;
-                if (eng.kv_cache != null && prompt_tokens.length > 0) {
-                    reused = eng.kv_cache.insert_prefix (prompt_tokens, null);
-                }
-
-                var gguf = eng.gguf;
-                string arch = (gguf != null && gguf.architecture.length > 0) ? gguf.architecture : "gguf";
-                uint32 layers = (gguf != null) ? gguf.layer_count : 0;
-                uint32 pinned = (eng.storage != null) ? eng.storage.pinned_layers : 0;
-                bool has_weights = (gguf != null && gguf.tensor_count > 0 && (
-                    gguf.find_tensor ("blk.0.attn_q.weight") != null ||
-                    gguf.find_tensor ("model.layers.0.self_attn.q_proj.weight") != null ||
-                    gguf.find_tensor ("token_embd.weight") != null
-                ));
-
-                string response_text;
-                if (!has_weights) {
-                    response_text = "[Sulimo %s | %s | %u/%u layers pinned | %u prefix tokens reused]\nModel GGUF parsed (%u tensors, %d prompt tokens, ABI 0x%08x)."
+                    result_str = "[Sulimo %s | %s | %u/%u layers pinned | %u prefix tokens reused]\nModel GGUF parsed (%u tensors, %d prompt tokens, ABI 0x%08x)."
                         .printf (hw_desc, arch, pinned, layers, reused,
                                  (gguf != null) ? gguf.tensor_count : 0U,
                                  prompt_tokens.length, Sulimo.Core.abi_version ());
-                } else {
-                    response_text = "[Sulimo %s | %s | %u/%u layers pinned | %u prefix tokens reused]\nPrompt tokenized to %d tokens (ABI 0x%08x)."
-                        .printf (hw_desc, arch, pinned, layers, reused,
-                                 prompt_tokens.length, Sulimo.Core.abi_version ());
-                }
-
-                uint32 vocab = (tok != null && tok.is_loaded) ? tok.vocab_size
-                    : ((gguf != null && gguf.vocab_size > 0) ? gguf.vocab_size : 32000);
-                Sulimo.SamplerParams sp = Sulimo.SamplerParams ();
-                sp.temperature = 0.7f;
-                sp.top_p = 0.9f;
-                sp.min_p = 0.05f;
-                sp.repeat_penalty = 1.1f;
-                sp.top_k = 40;
-                sp.vocab_size = uint32.min (vocab, 64);
-                sp.seed = (uint64) GLib.get_monotonic_time ();
-
-                float[] logits = new float[sp.vocab_size];
-                for (uint32 i = 0; i < sp.vocab_size; i++) {
-                    logits[i] = (float) (i == 0 ? 4.0 : 0.1);
-                }
-
-                string[] chunks = response_text.split (" ");
-                int limit = (max_tokens > 0 && max_tokens < chunks.length) ? max_tokens : chunks.length;
-                for (int i = 0; i < limit; i++) {
-                    if (cancellable != null && cancellable.is_cancelled ()) {
-                        break;
-                    }
-
-                    eng.sample_next_token (logits, sp, prompt_tokens);
-                    string piece = (i == 0) ? chunks[i] : (" " + chunks[i]);
-                    int64 now = GLib.get_monotonic_time ();
-                    if (t_first == 0) {
-                        t_first = now;
-                    }
-
-                    output.append (piece);
-                    pending.append (piece);
-
-                    double elapsed_s = (double) (now - t_start) / 1000000.0;
-                    double ttft_ms = (double) (t_first - t_start) / 1000.0;
-                    double tps = (elapsed_s > 0.0001) ? ((double) (i + 1) / elapsed_s) : 0.0;
-                    eng.update_timing_metrics (ttft_ms, tps);
-
-                    if (on_token != null && ((now - last_push_us) >= 8000 || i == limit - 1)) {
-                        string batch = pending.str;
-                        pending.truncate (0);
-                        last_push_us = now;
+                    if (on_token != null) {
+                        string msg = result_str;
                         main_ctx.invoke (() => {
-                            on_token (batch);
+                            on_token (msg);
                             return GLib.Source.REMOVE;
                         });
                     }
                 }
 
-                if (on_token != null && pending.len > 0) {
-                    string rem = pending.str;
-                    pending.truncate (0);
-                    main_ctx.invoke (() => {
-                        on_token (rem);
-                        return GLib.Source.REMOVE;
-                    });
-                }
-
-                result_str = output.str;
                 main_ctx.invoke (() => {
                     generate_stream_async.callback ();
                     return GLib.Source.REMOVE;
