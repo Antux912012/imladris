@@ -1,7 +1,7 @@
 {
     "id": "io.github.Antux912012.Imladris",
     "runtime": "org.gnome.Platform",
-    "runtime-version": "51",
+    "runtime-version": "50",
     "sdk": "org.gnome.Sdk",
     "command": "imladris",
     "add-extensions": {
@@ -20,7 +20,6 @@
         "--socket=wayland",
         "--device=dri",
         "--filesystem=home",
-        "--filesystem=/etc/imladris:ro",
         "--env=PATH=/app/bin:/app/toolchain/bin:/usr/bin"
     ],
     "cleanup": [
@@ -42,8 +41,15 @@
             ],
             "sources": [
                 {
-                    "type": "dir",
-                    "path": "."
+                    "type": "git",
+                    "url": "https://github.com/Antux912012/imladris.git",
+                    "tag": "v0.47.2"
+                },
+                {
+                    "type": "git",
+                    "url": "https://github.com/Antux912012/Sulimo.git",
+                    "commit": "d56f949363470bda3101da767cf31196083b3050",
+                    "dest": "subprojects/sulimo"
                 }
             ]
         }

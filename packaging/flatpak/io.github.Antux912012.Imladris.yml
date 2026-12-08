@@ -11,13 +11,8 @@ finish-args:
   - --socket=fallback-x11
   - --socket=wayland
   - --device=dri
-  - --talk-name=org.freedesktop.Flatpak
-  - --env=GSETTINGS_BACKEND=dconf
-  - --talk-name=ca.desrt.dconf
-  - --filesystem=xdg-run/dconf
-  - --filesystem=xdg-documents
-  - --filesystem=xdg-download
-  - --filesystem=xdg-cache/imladris:create
+  - --filesystem=home
+  - --env=PATH=/app/bin:/app/toolchain/bin:/usr/bin
 cleanup:
   - /include
   - /lib/pkgconfig
@@ -30,9 +25,10 @@ modules:
     config-opts:
       - --buildtype=release
     sources:
-      - type: dir
-        path: ../..
+      - type: git
+        url: https://github.com/Antux912012/imladris.git
+        tag: v0.47.2
       - type: git
         url: https://github.com/Antux912012/Sulimo.git
-        tag: v0.4.0
+        commit: d56f949363470bda3101da767cf31196083b3050
         dest: subprojects/sulimo

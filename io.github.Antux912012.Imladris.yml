@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 id: io.github.Antux912012.Imladris
 runtime: org.gnome.Platform
-runtime-version: '51'
+runtime-version: '50'
 sdk: org.gnome.Sdk
 command: imladris
 add-extensions:
   io.github.Antux912012.Imladris.Toolchain:
     directory: toolchain
-    version: '51'
+    version: '50'
     add-ld-path: lib
     autodelete: true
     no-autodownload: true
@@ -34,5 +34,10 @@ modules:
     post-install:
       - mkdir -p /app/toolchain
     sources:
-      - type: dir
-        path: .
+      - type: git
+        url: https://github.com/Antux912012/imladris.git
+        tag: v0.47.2
+      - type: git
+        url: https://github.com/Antux912012/Sulimo.git
+        commit: d56f949363470bda3101da767cf31196083b3050
+        dest: subprojects/sulimo
