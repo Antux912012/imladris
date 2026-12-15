@@ -73,11 +73,18 @@ namespace Imladris.AI {
         public string active_model_name { get; private set; default = ""; }
         public string active_display_name { get; private set; default = "Local AI"; }
         public ElrondHardwareProbeResult? hardware_probe_result { get; private set; default = null; }
+        public ElrondHarnessInfo? active_harness { get; private set; default = null; }
+
+        public ElrondHarnessManager harness_manager {
+            get { return ElrondHarnessManager.get_default (); }
+        }
 
         private ElrondEngineController () {
             soup_session = new Soup.Session () {
                 idle_timeout = 30,
-                timeout = 45
+                timeout = 45,
+                max_conns = 8,
+                max_conns_per_host = 4
             };
 
             SettingsManager.get_default ().ai_settings_changed.connect (() => {
@@ -135,6 +142,8 @@ namespace Imladris.AI {
             active_endpoint = "";
             active_model_name = "";
             active_display_name = "Local AI";
+            active_harness = null;
+            ElrondHarnessManager.get_default ().cancel_all_tasks ();
             if (probe_cancellable != null) {
                 probe_cancellable.cancel ();
                 probe_cancellable = null;
@@ -163,34 +172,14 @@ namespace Imladris.AI {
                 // Priority 1: Sulimo In-Process Engine (Elrond Mini / Standard)
                 connected = yield probe_sulimo_async ();
 
-                // Priority 2: LM Studio (localhost:1234)
+                // Priority 2 & 3: Probe all local HTTP servers concurrently (~600ms total vs 10s sequential)
                 if (!connected) {
-                    connected = yield probe_local_port_async (ElrondMode.LM_STUDIO, "LM Studio", 1234, "default");
+                    connected = yield probe_local_servers_parallel_async ();
                 }
 
-                // Priority 3: Colibri / AirLLM / Unsloth / HuggingFace local servers
+                // Priority 4: Agent Harnesses (Antigravity agy, Claude, Codex, Gemini, OpenCode, Hermes, Pi)
                 if (!connected) {
-                    connected = yield probe_local_port_async (ElrondMode.COLIBRI, "Colibrì", 11435, "default");
-                }
-                if (!connected) {
-                    connected = yield probe_local_port_async (ElrondMode.AIRLLM, "AirLLM", 11436, "default");
-                }
-                if (!connected) {
-                    connected = yield probe_local_port_async (ElrondMode.UNSLOTH, "Unsloth", 11437, "default");
-                }
-                if (!connected) {
-                    connected = yield probe_local_port_async (ElrondMode.HUGGINGFACE, "HuggingFace", 11438, "default");
-                }
-
-                // Priority 4: Agent Harnesses (Antigravity agy, Hermes, Pi)
-                if (!connected) {
-                    connected = yield probe_antigravity_async ();
-                }
-                if (!connected) {
-                    connected = yield probe_cli_harness_async (ElrondMode.HERMES, "Hermes Agent", "hermes");
-                }
-                if (!connected) {
-                    connected = yield probe_cli_harness_async (ElrondMode.PI_AGENT, "Pi Agent", "pi");
+                    connected = yield probe_any_harness_async ();
                 }
             } else if (mode == ElrondMode.SULIMO) {
                 connected = yield probe_sulimo_async ();
@@ -568,17 +557,97 @@ namespace Imladris.AI {
             return false;
         }
 
-        private async bool probe_cli_harness_async (ElrondMode target_mode, string display_name, string binary_name) {
-            string engine_id = (binary_name == "pi") ? "pi_agent" : binary_name;
-            string? bin = LocalEngineInstaller.find_installed_binary (engine_id);
-            if (bin == null) {
-                bin = GLib.Environment.find_program_in_path (binary_name);
+        private async bool probe_local_servers_parallel_async () {
+            ElrondMode[] modes = {
+                ElrondMode.LM_STUDIO,
+                ElrondMode.COLIBRI,
+                ElrondMode.AIRLLM,
+                ElrondMode.UNSLOTH,
+                ElrondMode.HUGGINGFACE
+            };
+            string[] names = { "LM Studio", "Colibrì", "AirLLM", "Unsloth", "HuggingFace" };
+            int[] ports = { 1234, 11435, 11436, 11437, 11438 };
+
+            bool[] ok_flags = new bool[modes.length];
+            string[] detected_models = new string[modes.length];
+            int pending = modes.length;
+            SourceFunc resume = probe_local_servers_parallel_async.callback;
+
+            for (int i = 0; i < modes.length; i++) {
+                int idx = i;
+                string url = "http://127.0.0.1:%d/v1/models".printf (ports[idx]);
+                probe_http_endpoint_result_async.begin (url, (obj, res) => {
+                    string model_name = "";
+                    ok_flags[idx] = probe_http_endpoint_result_async.end (res, out model_name);
+                    detected_models[idx] = model_name;
+                    pending--;
+                    if (pending == 0) {
+                        Idle.add ((owned) resume);
+                    }
+                });
             }
+            yield;
+
+            for (int i = 0; i < modes.length; i++) {
+                if (ok_flags[i]) {
+                    active_mode = modes[i];
+                    active_display_name = names[i];
+                    active_endpoint = "http://127.0.0.1:%d/v1".printf (ports[i]);
+                    active_model_name = (detected_models[i].length > 0) ? detected_models[i] : "default";
+                    active_harness = null;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private async bool probe_any_harness_async () {
+            var harnesses = yield ElrondHarnessManager.get_default ().discover_local_harnesses_async ();
+            if (harnesses.size == 0) {
+                return false;
+            }
+            ElrondHarnessInfo chosen = harnesses[0];
+            select_harness (chosen);
+            return true;
+        }
+
+        public void select_harness (ElrondHarnessInfo harness) {
+            active_harness = harness;
+            if (harness.kind == HarnessKind.ANTIGRAVITY) {
+                active_mode = ElrondMode.ANTIGRAVITY;
+            } else if (harness.kind == HarnessKind.HERMES) {
+                active_mode = ElrondMode.HERMES;
+            } else if (harness.kind == HarnessKind.PI_AGENT) {
+                active_mode = ElrondMode.PI_AGENT;
+            } else {
+                active_mode = ElrondMode.CUSTOM;
+            }
+            active_display_name = harness.display_name;
+            active_endpoint = (harness.location == HarnessLocation.REMOTE_VPS)
+                ? @"vps://$(harness.vps_profile_id)/$(harness.binary_name)"
+                : @"local://$(harness.binary_name)";
+            active_model_name = (harness.version.length > 0)
+                ? @"$(harness.binary_name) $(harness.version)"
+                : harness.binary_name;
+        }
+
+        private async bool probe_http_endpoint_result_async (string url, out string detected_model) {
+            return yield probe_http_endpoint_async (url, out detected_model);
+        }
+
+        private async bool probe_cli_harness_async (ElrondMode target_mode, string display_name, string binary_name) {
+            HarnessKind? kind = HarnessKind.from_binary_name (binary_name);
+            string? bin = (kind != null)
+                ? ElrondHarnessManager.find_local_harness_binary (kind)
+                : GLib.Environment.find_program_in_path (binary_name);
             if (bin != null) {
                 active_mode = target_mode;
                 active_display_name = display_name;
                 active_endpoint = "local://" + binary_name;
                 active_model_name = binary_name;
+                active_harness = (kind != null)
+                    ? new ElrondHarnessInfo (kind, HarnessLocation.LOCAL, bin)
+                    : null;
                 return true;
             }
             return false;
@@ -624,8 +693,8 @@ namespace Imladris.AI {
                 var msg = new Soup.Message ("GET", url);
                 var cancellable = new Cancellable ();
 
-                // Set a 2-second probe deadline to avoid delaying startup
-                tid = Timeout.add (2000, () => {
+                // Set a 600ms localhost probe deadline to avoid delaying startup
+                tid = Timeout.add (600, () => {
                     tid = 0;
                     cancellable.cancel ();
                     return Source.REMOVE;
@@ -942,6 +1011,17 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
                 );
             }
 
+            if (active_harness != null) {
+                string full_prompt = system_prompt + "\n\n" + user_context;
+                string h_out = yield ElrondHarnessManager.get_default ().run_harness_prompt_async (
+                    active_harness, full_prompt, null, cancellable
+                );
+                if (on_token != null && h_out.length > 0) {
+                    on_token (h_out);
+                }
+                return h_out;
+            }
+
             if (active_mode == ElrondMode.ANTIGRAVITY) {
                 string full_prompt = system_prompt + "\n\n" + user_context;
                 string agy_out = yield run_agy_prompt_async (full_prompt, cancellable);
@@ -1105,6 +1185,16 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
                 );
                 string usr = "[PREFIX]\n%s\n[CURSOR]\n%s\n[COMPLETION]".printf (prefix, suffix);
                 string res = yield sulimo_bridge.generate_stream_async (sys, usr, 128, null, cancellable);
+                return clean_completion_output (res);
+            }
+
+            if (active_harness != null) {
+                string p = "Return ONLY the code continuation for %s.\n[PREFIX]\n%s\n[CURSOR]\n%s\n[COMPLETION]".printf (
+                    language.length > 0 ? language : "code", prefix, suffix
+                );
+                string res = yield ElrondHarnessManager.get_default ().run_harness_prompt_async (
+                    active_harness, p, null, cancellable
+                );
                 return clean_completion_output (res);
             }
 

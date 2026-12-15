@@ -63,6 +63,7 @@ sources = files(
   'src/runners/TypeScriptRunner.vala',
   'src/AiClient.vala',
   'src/ai/ElrondEngineController.vala',
+  'src/ai/ElrondHarnessManager.vala',
   'src/ai/SulimoEngineBridge.vala',
   'src/ai/ElrondHardwareProbe.vala',
   'src/ai/ElrondOptimizer.vala',
@@ -306,6 +307,8 @@ ai_test_sources = files(
   'src/AiClient.vala',
   'src/ai/CopilotAuthService.vala',
   'src/ai/ElrondEngineController.vala',
+  'src/ai/ElrondHarnessManager.vala',
+  'src/services/RemoteSshService.vala',
   'src/ai/SulimoEngineBridge.vala',
   'src/ai/ElrondHardwareProbe.vala',
   'src/ai/ElrondOptimizer.vala',
@@ -723,6 +726,31 @@ bioinf_core_test_exe = executable('test_bioinf_core',
   vala_args: ['--target-glib=2.76'],
 )
 test('bioinf_core_tests', bioinf_core_test_exe, timeout: 30)
+
+elrond_harness_test_exe = executable('test_elrond_harness',
+  files(
+    'tests/test_elrond_harness.vala',
+    'src/ai/ElrondHarnessManager.vala',
+    'src/ai/ElrondOptimizer.vala',
+    'src/ai/ElrondHardwareProbe.vala',
+    'src/ai/LocalEngineInstaller.vala',
+    'src/ai/LocalModelManager.vala',
+    'src/services/RemoteSshService.vala',
+    'src/core/AiConfigManager.vala',
+    'src/core/PlatformUtils.vala',
+    'src/core/HostBridge.vala',
+    'src/core/EnvDiscovery.vala',
+    'src/core/ExecutionRouter.vala',
+    'src/core/ToolchainManager.vala',
+    'src/core/SettingsManager.vala',
+    'src/core/ThemePalettes.vala',
+    'src/core/toolchain_native.c',
+  ),
+  dependencies: deps,
+  include_directories: core_inc,
+  vala_args: ['--target-glib=2.76'],
+)
+test('elrond_harness_tests', elrond_harness_test_exe, timeout: 30)
 
 
 

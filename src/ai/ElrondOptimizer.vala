@@ -71,6 +71,8 @@ namespace Imladris.AI {
                 args.add ("256");
                 args.add ("-t");
                 args.add (cpu_threads.to_string ());
+                args.add ("-tb");
+                args.add (physical_cores.to_string ());
             } else if (tier == ElrondHardwareTier.TIER_1_NVIDIA_DGPU ||
                        tier == ElrondHardwareTier.TIER_2_AMD_DGPU) {
                 // Profile A: Tier 1 (NVIDIA dGPU) & Tier 2 (AMD dGPU)
@@ -96,6 +98,8 @@ namespace Imladris.AI {
                 args.add ("512");
                 args.add ("-t");
                 args.add (gpu_threads.to_string ());
+                args.add ("-tb");
+                args.add (physical_cores.to_string ());
             } else if (tier == ElrondHardwareTier.TIER_3_INTEL_ARC_DGPU) {
                 // Profile B: Tier 3 (Intel Arc dGPU)
                 args.add ("-dev");
@@ -118,6 +122,8 @@ namespace Imladris.AI {
                 args.add ("256");
                 args.add ("-t");
                 args.add (gpu_threads.to_string ());
+                args.add ("-tb");
+                args.add (physical_cores.to_string ());
             } else {
                 // Profile C: Tier 4 (Intel Xe / Arc iGPU / AMD APU - Unified Memory)
                 args.add ("-dev");
@@ -140,8 +146,14 @@ namespace Imladris.AI {
                 args.add ("128");
                 args.add ("-t");
                 args.add (gpu_threads.to_string ());
+                args.add ("-tb");
+                args.add (physical_cores.to_string ());
             }
 
+            args.add ("--cont-batching");
+            args.add ("--cache-reuse");
+            args.add ("256");
+            args.add ("--no-webui");
             args.add ("--no-warmup");
             args.add ("--host");
             args.add ("127.0.0.1");
