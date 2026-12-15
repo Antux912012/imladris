@@ -194,12 +194,74 @@ u UU N... 100644 100644 100644 100644 111 222 333 conflicted.csv
         imladris_pty_close (master_fd, child_pid);
     }
 
+    public static void test_pty_env_and_async_reap () {
+        int master_fd = -1;
+        int child_pid = -1;
+        int rc = imladris_pty_spawn ("/bin/sh", "/tmp", 24, 80, out master_fd, out child_pid);
+        assert (rc == 0);
+        assert (master_fd >= 0);
+        assert (child_pid > 0);
+
+        string cmd = "echo \"TERM=$TERM COLORTERM=$COLORTERM\"\n";
+        ssize_t written = imladris_pty_write (master_fd, cmd.data);
+        assert (written == (ssize_t) cmd.data.length);
+
+        var stream = new GLib.UnixInputStream (master_fd, false);
+        var collected = new GLib.StringBuilder ();
+        uint8[] buf = new uint8[1024];
+        int64 deadline = GLib.get_monotonic_time () + 2000000;
+        while (GLib.get_monotonic_time () < deadline) {
+            try {
+                ssize_t n = stream.read (buf, null);
+                if (n > 0) {
+                    for (ssize_t i = 0; i < n; i++) {
+                        collected.append_c ((char) buf[i]);
+                    }
+                    if (collected.str.contains ("TERM=xterm-256color") &&
+                        collected.str.contains ("COLORTERM=truecolor")) {
+                        break;
+                    }
+                }
+            } catch (GLib.Error e) {
+                if (!(e is GLib.IOError.WOULD_BLOCK)) {
+                    break;
+                }
+            }
+            GLib.Thread.usleep (10000);
+        }
+        assert (collected.str.contains ("TERM=xterm-256color"));
+        assert (collected.str.contains ("COLORTERM=truecolor"));
+
+        imladris_pty_close (master_fd, child_pid);
+
+        var ctx = GLib.MainContext.default ();
+        int64 reap_deadline = GLib.get_monotonic_time () + 500000;
+        while (GLib.get_monotonic_time () < reap_deadline) {
+            while (ctx.pending ()) {
+                ctx.iteration (false);
+            }
+            GLib.Thread.usleep (10000);
+        }
+    }
+
+    public static void test_remote_ssh_unmount_timeout () {
+        assert (RemoteSshService.run_unmount_with_timeout ({ "true" }, 500));
+
+        int64 start = GLib.get_monotonic_time ();
+        bool ok = RemoteSshService.run_unmount_with_timeout ({ "sleep", "10" }, 100);
+        int64 elapsed_ms = (GLib.get_monotonic_time () - start) / 1000;
+        assert (!ok);
+        assert (elapsed_ms < 1000);
+    }
+
     public static int main (string[] args) {
         Test.init (ref args);
         Test.add_func ("/bioinf_core/git_parse_porcelain_v2", test_git_parse_porcelain_v2);
         Test.add_func ("/bioinf_core/lsp_jsonrpc_and_diagnostics", test_lsp_jsonrpc_and_diagnostics);
         Test.add_func ("/bioinf_core/remote_ssh_profiles_and_args", test_remote_ssh_profiles_and_args);
         Test.add_func ("/bioinf_core/pty_native_lifecycle", test_pty_native_lifecycle);
+        Test.add_func ("/bioinf_core/pty_env_and_async_reap", test_pty_env_and_async_reap);
+        Test.add_func ("/bioinf_core/remote_ssh_unmount_timeout", test_remote_ssh_unmount_timeout);
         return Test.run ();
     }
 }

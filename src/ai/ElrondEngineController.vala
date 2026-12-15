@@ -478,7 +478,7 @@ namespace Imladris.AI {
             }
 
             status_updated ("Installing llama.cpp server...", true, 0.1);
-            string[] argv = { "/bin/sh", script_path, "vulkan" };
+            string[] argv = { "bash", script_path, "vulkan" };
             var proc = new Subprocess.newv (argv, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
             monitor_managed_output.begin (new DataInputStream (proc.get_stdout_pipe ()));
             monitor_managed_output.begin (new DataInputStream (proc.get_stderr_pipe ()));

@@ -381,6 +381,26 @@ namespace Imladris.Core {
             return save_state ();
         }
 
+        private const string MICROMAMBA_VERSION = "2.10.0-0";
+        private const string MICROMAMBA_SHA256_LINUX_64 = "9a97976244929bbae28fb1fae504e74a3e7e6d1932870e3a03321f01b7fbd07b";
+        private const string MICROMAMBA_SHA256_LINUX_AARCH64 = "890bc4906e6ab17f1b393f0da21547f75e000078e573a156316ec925b92a4a4c";
+
+        public static string? get_pinned_micromamba_sha256 (string arch) {
+            switch (arch) {
+                case "linux-64":
+                    return MICROMAMBA_SHA256_LINUX_64;
+                case "linux-aarch64":
+                    return MICROMAMBA_SHA256_LINUX_AARCH64;
+                default:
+                    return null;
+            }
+        }
+
+        public static bool verify_sha256_bytes (uint8[] data, string expected_hex, out string actual_hex) {
+            actual_hex = GLib.Checksum.compute_for_data (GLib.ChecksumType.SHA256, data);
+            return actual_hex.ascii_casecmp (expected_hex.strip ()) == 0;
+        }
+
         /**
          * Ensures the micromamba binary exists at $XDG_DATA_HOME/imladris/toolchains/bin/micromamba.
          * Downloads and extracts the official static binary if absent.
@@ -394,12 +414,18 @@ namespace Imladris.Core {
                 return false;
             }
 
+            string arch = get_platform_arch ();
+            string? expected_sha256 = get_pinned_micromamba_sha256 (arch);
+            if (expected_sha256 == null) {
+                log_output (@"✖ Unsupported architecture for verified micromamba download: $arch");
+                return false;
+            }
+
             progress_changed ("Preparing toolchain directory...", 0.05, "Creating directories");
             GLib.DirUtils.create_with_parents (bin_dir, 0755);
             GLib.DirUtils.create_with_parents (mamba_root, 0755);
 
-            string arch = get_platform_arch ();
-            string url = @"https://micro.mamba.pm/api/micromamba/$arch/latest";
+            string url = @"https://github.com/mamba-org/micromamba-releases/releases/download/$MICROMAMBA_VERSION/micromamba-$arch.tar.bz2";
 
             log_output (@"▶ Downloading micromamba ($arch) from $url...");
             progress_changed ("Downloading micromamba...", 0.15, url);
@@ -427,8 +453,13 @@ namespace Imladris.Core {
                 if (tar_bytes.length == 0) {
                     throw new GLib.IOError.FAILED ("Downloaded micromamba archive is empty.");
                 }
-                string sha256 = GLib.Checksum.compute_for_data (GLib.ChecksumType.SHA256, tar_bytes);
-                log_output (@"✔ Downloaded micromamba archive (SHA-256: $sha256)");
+                string sha256;
+                if (!verify_sha256_bytes (tar_bytes, expected_sha256, out sha256)) {
+                    throw new GLib.IOError.FAILED (
+                        @"SHA-256 verification failed for micromamba archive: expected $expected_sha256, got $sha256"
+                    );
+                }
+                log_output (@"✔ Verified micromamba archive (SHA-256: $sha256)");
 
                 string[] tar_argv = { "tar", "-xvjf", tmp_tar, "-C", bin_dir, "--strip-components=1", "bin/micromamba" };
                 var proc = new GLib.Subprocess.newv (tar_argv, GLib.SubprocessFlags.STDOUT_PIPE | GLib.SubprocessFlags.STDERR_PIPE);

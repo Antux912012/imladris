@@ -520,6 +520,23 @@ def summarize(n):
         }
     }
 
+    private static void test_toolchain_sha256_verification () {
+        string? sha_x64 = ToolchainManager.get_pinned_micromamba_sha256 ("linux-64");
+        assert (sha_x64 != null && sha_x64.length == 64);
+        string? sha_arm = ToolchainManager.get_pinned_micromamba_sha256 ("linux-aarch64");
+        assert (sha_arm != null && sha_arm.length == 64);
+        assert (ToolchainManager.get_pinned_micromamba_sha256 ("unknown-arch") == null);
+
+        uint8[] payload = "imladris-sha256-test".data;
+        string expected = GLib.Checksum.compute_for_data (GLib.ChecksumType.SHA256, payload);
+        string actual = "";
+        assert (ToolchainManager.verify_sha256_bytes (payload, expected.up (), out actual));
+        assert (actual == expected);
+
+        string bad_expected = "0000000000000000000000000000000000000000000000000000000000000000";
+        assert (!ToolchainManager.verify_sha256_bytes (payload, bad_expected, out actual));
+    }
+
     public static int main (string[] args) {
         setup_isolated_xdg ();
         Test.init (ref args);
@@ -536,6 +553,7 @@ def summarize(n):
         Test.add_func ("/export/rtf_and_all_formats_html_pdf", test_rtf_and_all_formats_html_pdf);
         Test.add_func ("/mcp/schema_headless_and_security", test_mcp_schema_headless_and_security);
         Test.add_func ("/toolchain/quarto_env_and_profiles", test_quarto_env_and_toolchain_profiles);
+        Test.add_func ("/toolchain/sha256_verification", test_toolchain_sha256_verification);
 
         int rc = Test.run ();
         if (_test_tmp_root != "") {

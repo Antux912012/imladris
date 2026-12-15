@@ -346,6 +346,9 @@ namespace Imladris.UI {
                     break;
                 }
             }
+            if (!disposed_flag && (cancellable == null || !cancellable.is_cancelled ()) && this.pty_input == input) {
+                close_pty ();
+            }
         }
 
         private void process_ansi_chunk (string raw_chunk) {

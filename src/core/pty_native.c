@@ -6,6 +6,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <glib.h>
 #include <pty.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -13,6 +14,51 @@
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+extern char **environ;
+
+static void
+on_pty_child_watch (GPid     pid,
+                    gint     status,
+                    gpointer user_data)
+{
+    (void) status;
+    (void) user_data;
+    g_spawn_close_pid (pid);
+}
+
+static char **
+build_pty_child_env (void)
+{
+    size_t count = 0;
+    if (environ != NULL) {
+        for (char **e = environ; *e != NULL; e++) {
+            if (strncmp (*e, "TERM=", 5) == 0 || strncmp (*e, "COLORTERM=", 10) == 0) {
+                continue;
+            }
+            count++;
+        }
+    }
+
+    char **envp = malloc ((count + 3) * sizeof (char *));
+    if (envp == NULL) {
+        return NULL;
+    }
+
+    size_t idx = 0;
+    if (environ != NULL) {
+        for (char **e = environ; *e != NULL; e++) {
+            if (strncmp (*e, "TERM=", 5) == 0 || strncmp (*e, "COLORTERM=", 10) == 0) {
+                continue;
+            }
+            envp[idx++] = *e;
+        }
+    }
+    envp[idx++] = "TERM=xterm-256color";
+    envp[idx++] = "COLORTERM=truecolor";
+    envp[idx] = NULL;
+    return envp;
+}
 
 static int
 set_fd_flags (int fd)
@@ -68,34 +114,46 @@ imladris_pty_spawn (const char *shell,
         chosen_shell = "/bin/sh";
     }
 
+    char **child_env = build_pty_child_env ();
+    if (child_env == NULL) {
+        errno = ENOMEM;
+        return -1;
+    }
+
     int master_fd = -1;
     pid_t pid = forkpty (&master_fd, NULL, NULL, &ws);
     if (pid < 0) {
+        int saved_errno = errno;
+        free (child_env);
+        errno = saved_errno;
         return -1;
     }
 
     if (pid == 0) {
-        setenv ("TERM", "xterm-256color", 1);
-        setenv ("COLORTERM", "truecolor", 1);
-
         if (cwd != NULL && cwd[0] != '\0') {
             if (chdir (cwd) != 0) {
                 /* Keep inherited cwd if target directory is unavailable. */
             }
         }
 
-        execl (chosen_shell, chosen_shell, "-l", (char *) NULL);
+        char *const shell_argv[] = { (char *) chosen_shell, "-l", NULL };
+        execve (chosen_shell, shell_argv, child_env);
         if (strcmp (chosen_shell, "/bin/sh") != 0) {
-            execl ("/bin/sh", "/bin/sh", "-l", (char *) NULL);
+            char *const fallback_argv[] = { "/bin/sh", "-l", NULL };
+            execve ("/bin/sh", fallback_argv, child_env);
         }
         _exit (127);
     }
 
+    free (child_env);
+
     if (set_fd_flags (master_fd) != 0) {
         int saved_errno = errno;
         close (master_fd);
-        kill (pid, SIGHUP);
-        waitpid (pid, NULL, WNOHANG);
+        imladris_pty_send_signal ((int) pid, SIGHUP);
+        if (waitpid (pid, NULL, WNOHANG) == 0) {
+            g_child_watch_add ((GPid) pid, on_pty_child_watch, NULL);
+        }
         errno = saved_errno;
         return -1;
     }
@@ -168,12 +226,11 @@ imladris_pty_close (int master_fd,
     }
 
     if (child_pid > 0) {
-        kill ((pid_t) child_pid, SIGHUP);
+        imladris_pty_send_signal (child_pid, SIGHUP);
         int status = 0;
         pid_t reaped = waitpid ((pid_t) child_pid, &status, WNOHANG);
         if (reaped == 0) {
-            usleep (10000);
-            waitpid ((pid_t) child_pid, &status, WNOHANG);
+            g_child_watch_add ((GPid) child_pid, on_pty_child_watch, NULL);
         }
     }
 }

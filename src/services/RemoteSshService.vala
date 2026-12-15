@@ -538,6 +538,52 @@ namespace Imladris.Services {
             return ok;
         }
 
+        public const uint SHUTDOWN_UNMOUNT_TIMEOUT_MS = 1500;
+
+        public static bool run_unmount_with_timeout (string[] argv, uint timeout_ms = SHUTDOWN_UNMOUNT_TIMEOUT_MS) {
+            try {
+                var proc = new GLib.Subprocess.newv (
+                    argv,
+                    GLib.SubprocessFlags.STDOUT_SILENCE | GLib.SubprocessFlags.STDERR_SILENCE
+                );
+                var ctx = new GLib.MainContext ();
+                var loop = new GLib.MainLoop (ctx, false);
+                bool finished = false;
+                bool ok = false;
+
+                ctx.push_thread_default ();
+                try {
+                    proc.wait_check_async.begin (null, (obj, res) => {
+                        try {
+                            ok = proc.wait_check_async.end (res);
+                        } catch (GLib.Error e) {
+                            ok = false;
+                        }
+                        finished = true;
+                        loop.quit ();
+                    });
+
+                    var timeout_src = new GLib.TimeoutSource (timeout_ms);
+                    timeout_src.set_callback (() => {
+                        if (!finished) {
+                            proc.force_exit ();
+                            finished = true;
+                            loop.quit ();
+                        }
+                        return GLib.Source.REMOVE;
+                    });
+                    timeout_src.attach (ctx);
+
+                    loop.run ();
+                } finally {
+                    ctx.pop_thread_default ();
+                }
+                return ok;
+            } catch (GLib.Error e) {
+                return false;
+            }
+        }
+
         public void unmount_all_sync () {
             var to_unmount = new Gee.ArrayList<string> ();
             foreach (string m in _active_mounts) {
@@ -553,38 +599,13 @@ namespace Imladris.Services {
             }
 
             foreach (string mount_dir in to_unmount) {
-                int status = 0;
-                bool done = false;
-                try {
-                    done = GLib.Process.spawn_sync (
-                        null,
-                        { "fusermount3", "-u", mount_dir },
-                        null,
-                        GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.STDOUT_TO_DEV_NULL | GLib.SpawnFlags.STDERR_TO_DEV_NULL,
-                        null,
-                        null,
-                        null,
-                        out status
-                    );
-                } catch (GLib.SpawnError e) {
-                    done = false;
+                if (run_unmount_with_timeout ({ "fusermount3", "-uz", mount_dir })) {
+                    continue;
                 }
-                if (!done || status != 0) {
-                    try {
-                        GLib.Process.spawn_sync (
-                            null,
-                            { "fusermount", "-u", mount_dir },
-                            null,
-                            GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.STDOUT_TO_DEV_NULL | GLib.SpawnFlags.STDERR_TO_DEV_NULL,
-                            null,
-                            null,
-                            null,
-                            out status
-                        );
-                    } catch (GLib.SpawnError e) {
-                        // Best-effort cleanup on shutdown
-                    }
+                if (run_unmount_with_timeout ({ "fusermount", "-uz", mount_dir })) {
+                    continue;
                 }
+                run_unmount_with_timeout ({ "umount", "-l", mount_dir });
             }
             _active_mounts.clear ();
         }

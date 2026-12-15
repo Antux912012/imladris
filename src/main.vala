@@ -4,11 +4,15 @@
 namespace Imladris {
     public static int main (string[] args) {
         // Inside Flatpak, WebKitGTK 6.0 uses the Flatpak sandbox portal natively.
-        // Only disable bwrap sandbox on host builds where unprivileged userns may be restricted.
+        // On native host builds, keep the bwrap sandbox enabled by default and only
+        // fall back if unprivileged user namespaces / bwrap are unavailable.
         // Like Apostrophe, leave DMABUF enabled by default when GPU acceleration is on,
         // only disabling it when the user selects software rendering or overrides via env.
         if (!GLib.FileUtils.test ("/.flatpak-info", GLib.FileTest.EXISTS)) {
-            GLib.Environment.set_variable ("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", "1", false);
+            if (!is_bwrap_sandbox_available ()) {
+                warning ("WebKitGTK bubblewrap sandbox unavailable; disabling WebKit sandbox.");
+                GLib.Environment.set_variable ("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", "1", false);
+            }
         }
 
         if ("--mcp-server" in args) {
@@ -60,6 +64,49 @@ namespace Imladris {
         GtkSource.init ();
         var app = new Application ();
         return app.run (args);
+    }
+
+    private static bool is_bwrap_sandbox_available () {
+        try {
+            string? clone_flag = null;
+            if (GLib.FileUtils.test ("/proc/sys/kernel/unprivileged_userns_clone", GLib.FileTest.EXISTS) &&
+                GLib.FileUtils.get_contents ("/proc/sys/kernel/unprivileged_userns_clone", out clone_flag)) {
+                if (clone_flag.strip () == "0") {
+                    return false;
+                }
+            }
+            string? max_userns = null;
+            if (GLib.FileUtils.test ("/proc/sys/user/max_user_namespaces", GLib.FileTest.EXISTS) &&
+                GLib.FileUtils.get_contents ("/proc/sys/user/max_user_namespaces", out max_userns)) {
+                if (max_userns.strip () == "0") {
+                    return false;
+                }
+            }
+        } catch (GLib.Error e) {
+            // Fall through to bwrap probe
+        }
+
+        string? bwrap_path = GLib.Environment.find_program_in_path ("bwrap");
+        if (bwrap_path == null) {
+            return false;
+        }
+
+        try {
+            int exit_status = 0;
+            bool spawned = GLib.Process.spawn_sync (
+                null,
+                { bwrap_path, "--ro-bind", "/", "/", "--unshare-user", "true" },
+                null,
+                GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.STDOUT_TO_DEV_NULL | GLib.SpawnFlags.STDERR_TO_DEV_NULL,
+                null,
+                null,
+                null,
+                out exit_status
+            );
+            return spawned && GLib.Process.check_wait_status (exit_status);
+        } catch (GLib.Error e) {
+            return false;
+        }
     }
 
     private static bool is_legacy_intel_gen7_or_older () {
