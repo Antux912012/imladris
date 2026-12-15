@@ -78,6 +78,16 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.48.0" date="2026-12-15" type="stable">
+      <description>
+        <p>Release 0.48.0: Orca-Style Elrond Harness Manager, System-Safety Hardening &amp; Performance Optimizations:</p>
+        <ul>
+          <li>Added ElrondHarnessManager for parallel local and remote VPS agent harness discovery, batched SSH probing, and task lifecycle management.</li>
+          <li>Optimized Elrond startup with concurrent 600ms server probing and llama-server KV cache reuse, continuous batching, and split batch/decode threads.</li>
+          <li>Hardened PTY spawning/reaping, SHA-256 download verification, WebKitGTK bwrap sandbox probing, and non-blocking SSHFS unmount on shutdown.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.47.2" date="2026-12-08" type="stable">
       <description>
         <p>Release 0.47.2: Real In-Process Sulimo C11+Vala LLM Inference &amp; Sandbox Hardening:</p>
