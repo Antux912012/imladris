@@ -76,15 +76,13 @@ namespace Imladris.AI {
         public ElrondHarnessInfo? active_harness { get; private set; default = null; }
 
         public ElrondHarnessManager harness_manager {
-            get { return ElrondHarnessManager.get_default (); }
+            owned get { return ElrondHarnessManager.get_default (); }
         }
 
         private ElrondEngineController () {
             soup_session = new Soup.Session () {
                 idle_timeout = 30,
-                timeout = 45,
-                max_conns = 8,
-                max_conns_per_host = 4
+                timeout = 45
             };
 
             SettingsManager.get_default ().ai_settings_changed.connect (() => {
