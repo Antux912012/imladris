@@ -1,8 +1,10 @@
 name: imladris
+title: Imladris
 base: core26
 adopt-info: imladris
 grade: stable
 confinement: strict
+license: Apache-2.0
 icon: data/icons/hicolor/512x512/apps/io.github.Antux912012.Imladris.png
 contact: https://github.com/Antux912012/imladris/issues
 issues: https://github.com/Antux912012/imladris/issues
@@ -11,6 +13,7 @@ website: https://antux912012.github.io/imladris/
 
 platforms:
   amd64:
+  arm64:
 
 slots:
   dbus-imladris:
@@ -21,11 +24,14 @@ slots:
 apps:
   imladris:
     command: usr/bin/imladris
+    desktop: usr/share/applications/io.github.Antux912012.Imladris.desktop
     common-id: io.github.Antux912012.Imladris
     extensions: [gnome]
     slots:
       - dbus-imladris
     plugs:
+      - audio-playback
+      - gsettings
       - home
       - network
       - opengl
@@ -67,6 +73,10 @@ parts:
     stage-packages:
       - libgee-0.8-2
       - libgtksourceview-5-0
+      - libjavascriptcoregtk-6.0-1
+      - libjson-glib-1.0-0
       - libsecret-1-0
+      - libsoup-3.0-0
       - libsqlite3-0
+      - libvulkan1
       - libwebkitgtk-6.0-4

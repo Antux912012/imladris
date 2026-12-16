@@ -195,14 +195,12 @@ namespace Imladris.Services {
                         string idx = xy.length >= 1 ? xy.substring (0, 1) : ".";
                         string wt = xy.length >= 2 ? xy.substring (1, 1) : ".";
                         string path = fields[8];
-                        status.files.add (new GitFileStatus (
-                            path,
-                            idx,
-                            wt,
-                            idx != ".",
-                            false,
-                            false
-                        ));
+                        if (idx != "." && wt != ".") {
+                            status.files.add (new GitFileStatus (path, idx, ".", true, false, false));
+                            status.files.add (new GitFileStatus (path, ".", wt, false, false, false));
+                        } else {
+                            status.files.add (new GitFileStatus (path, idx, wt, idx != ".", false, false));
+                        }
                     }
                 } else if (line.has_prefix ("2 ")) {
                     string[] fields = line.split (" ", 10);
@@ -316,32 +314,40 @@ namespace Imladris.Services {
             return ok ? out_str : "";
         }
 
+        private async bool run_git_checked_async (
+            string repo_root,
+            string[] args,
+            GLib.Cancellable? cancellable,
+            string fallback_err
+        ) throws GLib.Error {
+            string out_str;
+            string err_str;
+            bool ok = yield run_git_async (repo_root, args, cancellable, out out_str, out err_str);
+            if (!ok) {
+                string msg = err_str.strip () != "" ? err_str.strip () : (out_str.strip () != "" ? out_str.strip () : fallback_err);
+                throw new GLib.IOError.FAILED (msg);
+            }
+            return true;
+        }
+
         public async bool stage_file_async (
             string repo_root,
             string rel_path,
             GLib.Cancellable? cancellable = null
-        ) {
+        ) throws GLib.Error {
             if (repo_root == "" || rel_path == "") {
-                return false;
+                throw new GLib.IOError.INVALID_ARGUMENT ("Missing repository root or file path.");
             }
-            string out_str;
-            string err_str;
-            return yield run_git_async (
-                repo_root,
-                { "add", "--", rel_path },
-                cancellable,
-                out out_str,
-                out err_str
-            );
+            return yield run_git_checked_async (repo_root, { "add", "--", rel_path }, cancellable, "Failed to stage file.");
         }
 
         public async bool unstage_file_async (
             string repo_root,
             string rel_path,
             GLib.Cancellable? cancellable = null
-        ) {
+        ) throws GLib.Error {
             if (repo_root == "" || rel_path == "") {
-                return false;
+                throw new GLib.IOError.INVALID_ARGUMENT ("Missing repository root or file path.");
             }
             string out_str;
             string err_str;
@@ -355,50 +361,28 @@ namespace Imladris.Services {
             if (ok) {
                 return true;
             }
-            return yield run_git_async (
-                repo_root,
-                { "reset", "HEAD", "--", rel_path },
-                cancellable,
-                out out_str,
-                out err_str
-            );
+            return yield run_git_checked_async (repo_root, { "reset", "HEAD", "--", rel_path }, cancellable, "Failed to unstage file.");
         }
 
         public async bool stage_all_async (
             string repo_root,
             GLib.Cancellable? cancellable = null
-        ) {
+        ) throws GLib.Error {
             if (repo_root == "") {
-                return false;
+                throw new GLib.IOError.INVALID_ARGUMENT ("Missing repository root.");
             }
-            string out_str;
-            string err_str;
-            return yield run_git_async (
-                repo_root,
-                { "add", "-A" },
-                cancellable,
-                out out_str,
-                out err_str
-            );
+            return yield run_git_checked_async (repo_root, { "add", "-A" }, cancellable, "Failed to stage all files.");
         }
 
         public async bool discard_file_async (
             string repo_root,
             string rel_path,
             GLib.Cancellable? cancellable = null
-        ) {
+        ) throws GLib.Error {
             if (repo_root == "" || rel_path == "") {
-                return false;
+                throw new GLib.IOError.INVALID_ARGUMENT ("Missing repository root or file path.");
             }
-            string out_str;
-            string err_str;
-            return yield run_git_async (
-                repo_root,
-                { "restore", "--", rel_path },
-                cancellable,
-                out out_str,
-                out err_str
-            );
+            return yield run_git_checked_async (repo_root, { "restore", "--", rel_path }, cancellable, "Failed to discard changes.");
         }
 
         public async bool resolve_conflict_async (
@@ -445,19 +429,11 @@ namespace Imladris.Services {
             string repo_root,
             string message,
             GLib.Cancellable? cancellable = null
-        ) {
+        ) throws GLib.Error {
             if (repo_root == "" || message.strip () == "") {
-                return false;
+                throw new GLib.IOError.INVALID_ARGUMENT ("Commit message cannot be empty.");
             }
-            string out_str;
-            string err_str;
-            return yield run_git_async (
-                repo_root,
-                { "commit", "-m", message },
-                cancellable,
-                out out_str,
-                out err_str
-            );
+            return yield run_git_checked_async (repo_root, { "commit", "-m", message }, cancellable, "Git commit failed.");
         }
 
         public async Gee.ArrayList<string> list_branches_async (
@@ -496,63 +472,43 @@ namespace Imladris.Services {
             string branch,
             bool create = false,
             GLib.Cancellable? cancellable = null
-        ) {
+        ) throws GLib.Error {
             if (repo_root == "" || branch.strip () == "") {
-                return false;
+                throw new GLib.IOError.INVALID_ARGUMENT ("Branch name cannot be empty.");
             }
 
             string[] args = create
                 ? new string[] { "checkout", "-b", branch }
                 : new string[] { "checkout", branch };
 
-            string out_str;
-            string err_str;
-            return yield run_git_async (repo_root, args, cancellable, out out_str, out err_str);
+            return yield run_git_checked_async (repo_root, args, cancellable, "Git checkout failed.");
         }
 
         public async bool pull_async (
             string repo_root,
             GLib.Cancellable? cancellable = null
-        ) {
+        ) throws GLib.Error {
             if (repo_root == "") {
-                return false;
+                throw new GLib.IOError.INVALID_ARGUMENT ("Missing repository root.");
             }
-            string out_str;
-            string err_str;
-            return yield run_git_async (
-                repo_root,
-                { "pull" },
-                cancellable,
-                out out_str,
-                out err_str
-            );
+            return yield run_git_checked_async (repo_root, { "pull" }, cancellable, "Git pull failed.");
         }
 
         public async bool init_repo_async (
             string dir,
             GLib.Cancellable? cancellable = null
-        ) {
-            string stdout_str = "";
-            string stderr_str = "";
-            return yield run_git_async (dir, { "init" }, cancellable, out stdout_str, out stderr_str);
+        ) throws GLib.Error {
+            return yield run_git_checked_async (dir, { "init" }, cancellable, "Git init failed.");
         }
 
         public async bool push_async (
             string repo_root,
             GLib.Cancellable? cancellable = null
-        ) {
+        ) throws GLib.Error {
             if (repo_root == "") {
-                return false;
+                throw new GLib.IOError.INVALID_ARGUMENT ("Missing repository root.");
             }
-            string out_str;
-            string err_str;
-            return yield run_git_async (
-                repo_root,
-                { "push" },
-                cancellable,
-                out out_str,
-                out err_str
-            );
+            return yield run_git_checked_async (repo_root, { "push" }, cancellable, "Git push failed.");
         }
     }
 }

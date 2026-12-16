@@ -997,6 +997,9 @@ local({
                 pkgs.add ("r-base");
                 pkgs.add ("r-irkernel");
                 pkgs.add ("r-pak");
+                pkgs.add ("r-rmarkdown");
+                pkgs.add ("r-knitr");
+                pkgs.add ("r-biocmanager");
                 pkgs.add ("compilers");
                 pkgs.add ("make");
                 pkgs.add ("pkg-config");

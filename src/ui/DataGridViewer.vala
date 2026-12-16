@@ -761,16 +761,18 @@ def _imladris_fetch_df():
         if hasattr(_d, 'obs') and hasattr(_d.obs, 'columns'):
             _d = _d.obs
         _lazy_nr = None
+        _lazy_sliced = False
         if hasattr(_d, 'collect') and hasattr(_d, 'columns'):
             try:
                 import polars as _pl
                 _lazy_nr = int(_d.select(_pl.len()).collect().item())
             except Exception:
                 _lazy_nr = None
-            _d = _d.head(%d + %d).collect()
+            _d = _d.slice(%d, %d).collect()
+            _lazy_sliced = True
         if hasattr(_d, 'to_pandas') and hasattr(_d, 'schema'):
             _nr = _lazy_nr if _lazy_nr is not None else (len(_d) if hasattr(_d, '__len__') else 0)
-            _d = _d.slice(%d, %d).to_pandas()
+            _d = _d.slice(0 if _lazy_sliced else %d, %d).to_pandas()
             _r_start, _r_end = 0, len(_d)
         elif type(_d).__name__ == 'Series' and hasattr(_d, 'to_frame'):
             _d = _d.to_frame(name=str(_d.name or 'value'))
@@ -836,6 +838,8 @@ del _imladris_fetch_df
                 string trimmed = line.strip ();
                 if (trimmed.has_prefix ("__ERROR__\t")) {
                     err_msg = trimmed.substring ("__ERROR__\t".length);
+                } else if (trimmed.has_prefix ("✖ ")) {
+                    err_msg = trimmed.substring ("✖ ".length);
                 } else if (trimmed.has_prefix ("__COLS__\t")) {
                     string cdata = trimmed.substring ("__COLS__\t".length);
                     cols = cdata.split ("\t");

@@ -76,26 +76,35 @@ namespace Imladris {
 
             var linked_cancellable = new GLib.Cancellable ();
             ulong cancel_hid = 0;
+            GLib.Subprocess? proc = null;
+
+            void terminate_gracefully (GLib.Subprocess? target_proc) {
+                if (target_proc == null) return;
+                target_proc.send_signal (15); // SIGTERM
+                GLib.Timeout.add (500, () => {
+                    target_proc.force_exit ();
+                    return GLib.Source.REMOVE;
+                });
+            }
+
             if (cancellable != null) {
                 if (cancellable.is_cancelled ()) {
                     linked_cancellable.cancel ();
                 } else {
                     cancel_hid = cancellable.connect (() => {
                         linked_cancellable.cancel ();
+                        terminate_gracefully (proc);
                     });
                 }
             }
 
             uint timeout_id = 0;
             bool did_timeout = false;
-            GLib.Subprocess? proc = null;
             if (timeout_ms > 0) {
                 timeout_id = GLib.Timeout.add (timeout_ms, () => {
                     did_timeout = true;
                     linked_cancellable.cancel ();
-                    if (proc != null) {
-                        proc.force_exit ();
-                    }
+                    terminate_gracefully (proc);
                     timeout_id = 0;
                     return false;
                 });
@@ -107,7 +116,11 @@ namespace Imladris {
                 );
                 yield proc.communicate_utf8_async (null, linked_cancellable, out output, null);
                 if (output != null && output.length > 2 * 1024 * 1024) {
-                    output = output.substring (0, 2 * 1024 * 1024) + "\n[Output truncated at 2 MB to prevent OOM]";
+                    int cut = 2 * 1024 * 1024;
+                    while (cut > 0 && (output[cut] & 0xC0) == 0x80) {
+                        cut--;
+                    }
+                    output = output.substring (0, cut) + "\n[Output truncated at 2 MB to prevent OOM]";
                 }
                 timed_out = did_timeout;
                 if (!did_timeout) {

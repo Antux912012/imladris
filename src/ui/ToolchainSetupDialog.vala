@@ -594,20 +594,40 @@ namespace Imladris.UI {
             }
         }
 
+        private Gtk.TextMark? log_end_mark = null;
+        private uint scroll_idle_id = 0;
+
         private void append_log (string line) {
             var buffer = log_view.buffer;
             Gtk.TextIter end;
             buffer.get_end_iter (out end);
             buffer.insert (ref end, line + "\n", -1);
 
-            GLib.Idle.add (() => {
-                if (is_disposed) return GLib.Source.REMOVE;
-                Gtk.TextIter scroll_end;
-                buffer.get_end_iter (out scroll_end);
-                var mark = buffer.create_mark (null, scroll_end, false);
-                log_view.scroll_to_mark (mark, 0.0f, true, 0.0f, 1.0f);
-                return GLib.Source.REMOVE;
-            });
+            if (buffer.get_line_count () > 2000) {
+                Gtk.TextIter start_iter, trim_iter;
+                buffer.get_start_iter (out start_iter);
+                buffer.get_iter_at_line (out trim_iter, buffer.get_line_count () - 2000);
+                buffer.delete (ref start_iter, ref trim_iter);
+            }
+
+            if (log_end_mark == null) {
+                Gtk.TextIter mark_end;
+                buffer.get_end_iter (out mark_end);
+                log_end_mark = buffer.create_mark ("log_end", mark_end, false);
+            } else {
+                Gtk.TextIter mark_end;
+                buffer.get_end_iter (out mark_end);
+                buffer.move_mark (log_end_mark, mark_end);
+            }
+
+            if (scroll_idle_id == 0) {
+                scroll_idle_id = GLib.Idle.add (() => {
+                    scroll_idle_id = 0;
+                    if (is_disposed || log_end_mark == null) return GLib.Source.REMOVE;
+                    log_view.scroll_to_mark (log_end_mark, 0.0f, true, 0.0f, 1.0f);
+                    return GLib.Source.REMOVE;
+                });
+            }
         }
 
         private void refresh_location_size () {

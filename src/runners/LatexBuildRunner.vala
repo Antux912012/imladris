@@ -148,9 +148,17 @@ namespace Imladris.Runners {
                     cancellable,
                     out out_log
                 );
-                // Multi-pass bibliography support if requested in source
-                if (exit_code == 0 && (tex_src.contains ("\\bibliography{") || tex_src.contains ("\\addbibresource{"))) {
-                    string bib_tool = tex_src.contains ("\\addbibresource{") ? "biber" : "bibtex";
+                // Multi-pass bibliography support via generated .bcf/.aux or uncommented source directives
+                string bcf_path = GLib.Path.build_filename (work_dir, @"$(stem).bcf");
+                string aux_path = GLib.Path.build_filename (work_dir, @"$(stem).aux");
+                string aux_txt = "";
+                if (GLib.FileUtils.test (aux_path, GLib.FileTest.EXISTS)) {
+                    try { GLib.FileUtils.get_contents (aux_path, out aux_txt); } catch (GLib.Error e) {}
+                }
+                bool needs_biber = GLib.FileUtils.test (bcf_path, GLib.FileTest.EXISTS);
+                bool needs_bibtex = !needs_biber && aux_txt.contains ("\\bibdata{");
+                if (exit_code == 0 && (needs_biber || needs_bibtex)) {
+                    string bib_tool = needs_biber ? "biber" : "bibtex";
                     string bib_out;
                     int bib_rc = yield run_tex_cmd (bib_tool, { stem }, work_dir, cancellable, out bib_out);
                     out_log += "\n" + bib_out;
@@ -186,7 +194,12 @@ namespace Imladris.Runners {
                 while (exit_code == 0 && extra_passes < 2 && GLib.FileUtils.test (rerun_log_path, GLib.FileTest.EXISTS)) {
                     string log_tmp = "";
                     try { GLib.FileUtils.get_contents (rerun_log_path, out log_tmp); } catch (GLib.Error e) {}
-                    if (!log_tmp.contains ("Rerun to get")) {
+                    bool needs_rerun = log_tmp.contains ("Rerun to get")
+                        || log_tmp.contains ("Rerun LaTeX")
+                        || log_tmp.contains ("Please (re)run Biber")
+                        || log_tmp.contains ("Label(s) may have changed")
+                        || log_tmp.contains ("There were undefined references");
+                    if (!needs_rerun) {
                         break;
                     }
                     string rerun_out;

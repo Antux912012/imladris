@@ -289,18 +289,20 @@ namespace Imladris.Services {
                 const int MAX_UI_LINES = 2000;
                 int line_count = 0;
                 bool truncated = false;
+                size_t cap_bytes = emit_global_signals ? MAX_OUTPUT_BYTES : (4 * 1024 * 1024);
                 while (true) {
                     line = yield r_stdout.read_line_async (GLib.Priority.DEFAULT, exec_cancel);
                     if (line == null) {
                         r_initialized = false;
+                        output_sb.append ("\n✖ R kernel process terminated unexpectedly (crash or OOM). Session will restart on next run.\n");
                         break;
                     }
                     if (line.contains (sentinel)) break;
                     line_count++;
-                    if (emit_global_signals && output_sb.len >= MAX_OUTPUT_BYTES) {
+                    if (output_sb.len >= cap_bytes) {
                         if (!truncated) {
                             truncated = true;
-                            output_sb.append ("\n[Output truncated at 512 KB to protect UI responsiveness]\n");
+                            output_sb.append ("\n[Output truncated to protect UI responsiveness]\n");
                         }
                     } else {
                         output_sb.append (line + "\n");
@@ -434,18 +436,20 @@ namespace Imladris.Services {
                 const int MAX_UI_LINES = 2000;
                 int line_count = 0;
                 bool truncated = false;
+                size_t cap_bytes = emit_global_signals ? MAX_OUTPUT_BYTES : (4 * 1024 * 1024);
                 while (true) {
                     line = yield py_stdout.read_line_async (GLib.Priority.DEFAULT, exec_cancel);
                     if (line == null) {
                         py_initialized = false;
+                        output_sb.append ("\n✖ Python kernel process terminated unexpectedly (crash or OOM). Session will restart on next run.\n");
                         break;
                     }
                     if (line.contains (sentinel)) break;
                     line_count++;
-                    if (emit_global_signals && output_sb.len >= MAX_OUTPUT_BYTES) {
+                    if (output_sb.len >= cap_bytes) {
                         if (!truncated) {
                             truncated = true;
-                            output_sb.append ("\n[Output truncated at 512 KB to protect UI responsiveness]\n");
+                            output_sb.append ("\n[Output truncated to protect UI responsiveness]\n");
                         }
                     } else {
                         output_sb.append (line + "\n");

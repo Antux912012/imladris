@@ -1228,37 +1228,49 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
                 throw new IOError.NOT_CONNECTED ("Local AI engine is not running.");
             }
 
+            var settings = SettingsManager.get_default ();
+            if (settings.is_airgapped ()) {
+                bool is_external_cli = (active_mode == ElrondMode.ANTIGRAVITY || active_mode == ElrondMode.HERMES || active_mode == ElrondMode.PI_AGENT);
+                bool is_remote_http = (active_mode == ElrondMode.CUSTOM && !SettingsManager.is_local_url (active_endpoint));
+                if (is_external_cli || is_remote_http) {
+                    throw new IOError.PERMISSION_DENIED ("Air-Gapped Mode blocks external AI completion providers.");
+                }
+            }
+
+            string safe_prefix = settings.phi_data_lock ? AiClient.redact_phi_pii (prefix) : prefix;
+            string safe_suffix = settings.phi_data_lock ? AiClient.redact_phi_pii (suffix) : suffix;
+
             if (active_mode == ElrondMode.SULIMO) {
                 string sys = "You are an expert AI code completion engine for %s. Return ONLY the code continuation to fill at the cursor. Do not wrap in markdown quotes, backticks, or conversational text.".printf (
                     language.length > 0 ? language : "R, Python, and SQL"
                 );
-                string usr = "[PREFIX]\n%s\n[CURSOR]\n%s\n[COMPLETION]".printf (prefix, suffix);
+                string usr = "[PREFIX]\n%s\n[CURSOR]\n%s\n[COMPLETION]".printf (safe_prefix, safe_suffix);
                 string res = yield sulimo_bridge.generate_stream_async (sys, usr, 128, null, cancellable);
                 return clean_completion_output (res);
             }
 
             if (active_mode == ElrondMode.ANTIGRAVITY) {
                 string p = "You are an expert AI code completion engine for %s. Return ONLY the code continuation to fill at the cursor. Do not wrap in markdown quotes, backticks, or conversational text.\n[PREFIX]\n%s\n[CURSOR]\n%s\n[COMPLETION]".printf (
-                    language.length > 0 ? language : "code", prefix, suffix
+                    language.length > 0 ? language : "code", safe_prefix, safe_suffix
                 );
                 string res = yield run_agy_prompt_async (p, cancellable);
                 return clean_completion_output (res);
             }
             if (active_mode == ElrondMode.HERMES) {
                 string p = "Return ONLY the code continuation for %s.\n[PREFIX]\n%s\n[CURSOR]\n%s\n[COMPLETION]".printf (
-                    language.length > 0 ? language : "code", prefix, suffix
+                    language.length > 0 ? language : "code", safe_prefix, safe_suffix
                 );
                 return clean_completion_output (yield run_cli_harness_prompt_async ("hermes", p, cancellable));
             }
             if (active_mode == ElrondMode.PI_AGENT) {
                 string p = "Return ONLY the code continuation for %s.\n[PREFIX]\n%s\n[CURSOR]\n%s\n[COMPLETION]".printf (
-                    language.length > 0 ? language : "code", prefix, suffix
+                    language.length > 0 ? language : "code", safe_prefix, safe_suffix
                 );
                 return clean_completion_output (yield run_cli_harness_prompt_async ("pi", p, cancellable));
             }
 
             string system_prompt = "You are an expert AI code completion engine for %s. Return ONLY the code continuation to fill at the cursor. Do not wrap in markdown quotes, backticks, or conversational text.".printf (language.length > 0 ? language : "R, Python, and SQL");
-            string user_prompt = "[PREFIX]\n%s\n[CURSOR]\n%s\n[COMPLETION]".printf (prefix, suffix);
+            string user_prompt = "[PREFIX]\n%s\n[CURSOR]\n%s\n[COMPLETION]".printf (safe_prefix, safe_suffix);
 
             var builder = new Json.Builder ();
             builder.begin_object ();

@@ -265,6 +265,8 @@ namespace Imladris.Qual {
                 double se = GLib.Math.sqrt (var_num / var_den);
                 z = kappa / se;
                 pval = GLib.Math.erfc (z.abs () / GLib.Math.SQRT2);
+                res.ci_lower = kappa - 1.959964 * se;
+                res.ci_upper = kappa + 1.959964 * se;
             }
 
             res.statistic = kappa;
@@ -308,6 +310,7 @@ namespace Imladris.Qual {
                 return res;
             }
             if (k == 1) {
+                res.n_units = n_units;
                 res.statistic = 1.0;
                 res.observed_agreement = 1.0;
                 res.expected_agreement = 1.0;
