@@ -599,9 +599,9 @@ namespace Imladris.UI {
                 }
                 bioc_b.append (")");
                 if (bc == 0) return;
-                r_cmd = "if (!requireNamespace('BiocManager', quietly = TRUE)) install.packages('BiocManager', repos = 'https://cloud.r-project.org'); BiocManager::install(%s, update = FALSE, ask = FALSE)".printf (bioc_b.str);
+                r_cmd = "if (!requireNamespace('BiocManager', quietly = TRUE)) install.packages('BiocManager', repos = 'https://cloud.r-project.org'); BiocManager::install(%s, update = FALSE, ask = FALSE, dependencies = %s)".printf (bioc_b.str, deps);
                 if (is_sandboxed) {
-                    r_cmd += "; renv::snapshot(prompt = FALSE)";
+                    r_cmd = "{ " + r_cmd + "; if (requireNamespace('renv', quietly = TRUE)) renv::snapshot(prompt = FALSE) }";
                 }
             } else if (is_sandboxed) {
                 r_cmd = "if (requireNamespace('pak', quietly = TRUE)) { pak::pkg_install(%s, dependencies = %s); renv::snapshot(prompt = FALSE) } else { renv::install(packages = %s, dependencies = %s); renv::snapshot(prompt = FALSE) }".printf (
@@ -635,7 +635,7 @@ namespace Imladris.UI {
                 }
             }
             if (count == 0) {
-                status_changed ("✖ No valid R package specifications entered.");
+                status_changed ("✖ No valid Python package specifications entered.");
                 return;
             }
 
@@ -725,28 +725,33 @@ namespace Imladris.UI {
             }
         }
 
+        private string? find_sandbox_python () {
+            string venv_py = Path.build_filename (project_root, ".venv", "bin", "python");
+            if (FileUtils.test (venv_py, FileTest.EXISTS)) return venv_py;
+            string mamba_py = Path.build_filename (project_root, ".imladris-env", "bin", "python");
+            if (FileUtils.test (mamba_py, FileTest.EXISTS)) return mamba_py;
+            return null;
+        }
+
         private GenericArray<string> build_base_pip_argv () {
             var argv = new GenericArray<string> ();
             string? uv_bin = Core.PlatformUtils.find_program ("uv", project_root);
+            string? sandbox_py = is_sandboxed ? find_sandbox_python () : null;
 
             if (uv_bin != null) {
                 argv.add (uv_bin);
                 argv.add ("pip");
                 argv.add ("install");
-                if (is_sandboxed) {
-                    string venv_py = Path.build_filename (project_root, ".venv", "bin", "python");
-                    if (FileUtils.test (venv_py, FileTest.EXISTS)) {
-                        argv.add ("--python");
-                        argv.add (venv_py);
-                    }
+                if (sandbox_py != null) {
+                    argv.add ("--python");
+                    argv.add (sandbox_py);
                 } else {
                     argv.add ("--system");
                 }
             } else {
-                string venv_py = Path.build_filename (project_root, ".venv", "bin", "python");
-                string py_bin = (is_sandboxed && FileUtils.test (venv_py, FileTest.EXISTS))
-                    ? venv_py
-                    : "python3";
+                string py_bin = sandbox_py
+                    ?? Core.PlatformUtils.find_program ("python3", project_root)
+                    ?? "python3";
                 argv.add (py_bin);
                 argv.add ("-m");
                 argv.add ("pip");

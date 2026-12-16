@@ -1,6 +1,6 @@
 # Imladris — Codebase Data Map & 20-Point Global Compliance Audit
 
-> **DRAFT FOR LEGAL COUNSEL REVIEW:** This technical-legal audit and data map reflects the verified state of the Imladris codebase (`v0.45.0`). All legal conclusions, placeholders, and draft policies must be reviewed and approved by qualified legal counsel prior to commercial distribution or public reliance.
+> **DRAFT FOR LEGAL COUNSEL REVIEW:** This technical-legal audit and data map reflects the verified state of the Imladris codebase (`v0.49.0`). All legal conclusions, placeholders, and draft policies must be reviewed and approved by qualified legal counsel prior to commercial distribution or public reliance.
 
 ---
 

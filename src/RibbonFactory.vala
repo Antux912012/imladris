@@ -39,6 +39,10 @@ namespace Imladris {
                 child_widget = new Gtk.Image.from_icon_name (icon_name) { pixel_size = 16 };
             }
 
+            string a11y_label = (label_text != null && label_text.length > 0)
+                ? label_text
+                : (tooltip ?? icon_name);
+
             if (custom_popover != null) {
                 var mbtn = new Gtk.MenuButton () {
                     popover = custom_popover,
@@ -48,6 +52,7 @@ namespace Imladris {
                 mbtn.add_css_class ("flat");
                 mbtn.add_css_class ("ribbon-tool-btn");
                 if (tooltip != null) mbtn.tooltip_text = tooltip;
+                mbtn.update_property (Gtk.AccessibleProperty.LABEL, a11y_label);
                 mbtn.set_child (child_widget);
                 return mbtn;
             }
@@ -61,6 +66,7 @@ namespace Imladris {
                 mbtn.add_css_class ("flat");
                 mbtn.add_css_class ("ribbon-tool-btn");
                 if (tooltip != null) mbtn.tooltip_text = tooltip;
+                mbtn.update_property (Gtk.AccessibleProperty.LABEL, a11y_label);
                 mbtn.set_child (child_widget);
                 return mbtn;
             }
@@ -71,6 +77,7 @@ namespace Imladris {
             btn.sensitive = sensitive;
             btn.valign = Gtk.Align.CENTER;
             if (tooltip != null) btn.tooltip_text = tooltip;
+            btn.update_property (Gtk.AccessibleProperty.LABEL, a11y_label);
 
             if (action_name != null) {
                 btn.action_name = action_name;

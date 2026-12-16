@@ -1,0 +1,40 @@
+name: Bug Report
+description: Report a bug, crash, UI/accessibility issue, or packaging problem in Imladris
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: Clear and concise description of what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Imladris
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Installation method
+      options:
+        - Flatpak (FlatPark / local bundle)
+        - Snap (Snapcraft)
+        - Debian / Ubuntu (.deb)
+        - Fedora / openSUSE (.rpm)
+        - Built from source (Meson)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Imladris version & OS
+      placeholder: "e.g. v0.47.2 on Fedora 41 Wayland"
+    validations:
+      required: true

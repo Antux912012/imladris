@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 project('imladris', 'vala', 'c',
-  version: '0.47.2',
+  version: '0.49.0',
+  license: 'Apache-2.0',
   default_options: ['warning_level=1']
 )
 
@@ -233,6 +234,16 @@ install_subdir(
 install_subdir(
   'docs/manuals',
   install_dir: get_option('datadir') / 'imladris'
+)
+
+install_subdir(
+  'data/icons/papirus',
+  install_dir: get_option('datadir') / 'imladris' / 'icons'
+)
+
+install_subdir(
+  'data/icons/ai-providers',
+  install_dir: get_option('datadir') / 'imladris' / 'icons'
 )
 
 install_subdir(

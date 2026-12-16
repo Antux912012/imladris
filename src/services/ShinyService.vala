@@ -98,7 +98,7 @@ namespace Imladris.Services {
             return false;
         }
 
-        public bool is_shiny_directory (string dir_path) {
+        public static bool is_shiny_directory (string dir_path) {
             string app_r = GLib.Path.build_filename (dir_path, "app.R");
             string server_r = GLib.Path.build_filename (dir_path, "server.R");
             string ui_r = GLib.Path.build_filename (dir_path, "ui.R");
@@ -115,33 +115,62 @@ namespace Imladris.Services {
             yield;
         }
 
+        public static string resolve_shiny_root (string file_or_dir_path) {
+            string lower = file_or_dir_path.down ();
+            if (lower.has_suffix (".rmd") || lower.has_suffix (".qmd")) {
+                return file_or_dir_path;
+            }
+            string? cur = GLib.FileUtils.test (file_or_dir_path, GLib.FileTest.IS_DIR)
+                ? file_or_dir_path
+                : Path.get_dirname (file_or_dir_path);
+            for (int depth = 0; depth < 4 && cur != null && cur.length > 1; depth++) {
+                if (is_shiny_directory (cur)) {
+                    return cur;
+                }
+                string parent = Path.get_dirname (cur);
+                if (parent == cur) break;
+                cur = parent;
+            }
+            return file_or_dir_path;
+        }
+
+        private bool is_launching = false;
+
         public async void launch_app_async (string file_or_dir_path, ShinyViewerTarget target = ShinyViewerTarget.VIEWER_PANE) {
-            if (status == ShinyAppStatus.RUNNING || status == ShinyAppStatus.STARTING) {
-                stop_app ();
-                yield nap_ms (250);
-            }
+            if (is_launching) return;
+            is_launching = true;
+            try {
+                if (status == ShinyAppStatus.RUNNING || status == ShinyAppStatus.STARTING) {
+                    stop_app ();
+                    yield nap_ms (250);
+                }
 
-            this.current_target = target;
-            this.active_app_path = file_or_dir_path;
-            this.active_url = null;
-            this.status = ShinyAppStatus.STARTING;
-            status_changed (this.status);
+                this.current_target = target;
+                string resolved_input = resolve_shiny_root (file_or_dir_path);
+                this.active_app_path = resolved_input;
+                this.active_url = null;
+                this.status = ShinyAppStatus.STARTING;
+                status_changed (this.status);
 
-            string target_dir;
-            string target_file_or_dir;
-            if (GLib.FileUtils.test (file_or_dir_path, GLib.FileTest.IS_DIR)) {
-                target_dir = file_or_dir_path;
-                target_file_or_dir = file_or_dir_path;
-            } else {
-                var f = GLib.File.new_for_path (file_or_dir_path);
-                var parent = f.get_parent ();
-                target_dir = (parent != null) ? parent.get_path () : GLib.Environment.get_current_dir ();
-                target_file_or_dir = file_or_dir_path;
-            }
+                string target_dir;
+                string target_file_or_dir;
+                if (GLib.FileUtils.test (resolved_input, GLib.FileTest.IS_DIR)) {
+                    target_dir = resolved_input;
+                    target_file_or_dir = resolved_input;
+                } else {
+                    var f = GLib.File.new_for_path (resolved_input);
+                    var parent = f.get_parent ();
+                    target_dir = (parent != null) ? (parent.get_path () ?? GLib.Environment.get_current_dir ()) : GLib.Environment.get_current_dir ();
+                    string base_lower = Path.get_basename (resolved_input).down ();
+                    // Two-file Shiny apps (ui.R + server.R + global.R) must be passed as a directory to shiny::runApp()
+                    target_file_or_dir = (base_lower == "ui.r" || base_lower == "server.r" || base_lower == "global.r")
+                        ? target_dir
+                        : resolved_input;
+                }
 
-            // Assign ephemeral port (checked for availability)
-            int port = find_available_port (3838 + (int) (GLib.Random.next_int () % 5000));
-            string sanitized_target = target_file_or_dir.replace ("\\", "/").replace ("'", "\\'");
+                // Assign ephemeral port (checked for availability)
+                int port = find_available_port (3838 + (int) (GLib.Random.next_int () % 5000));
+                string sanitized_target = target_file_or_dir.replace ("\\", "/").replace ("'", "\\'");
             string lower_target = target_file_or_dir.down ();
             bool is_rmd = lower_target.has_suffix (".rmd") || lower_target.has_suffix (".qmd");
 
@@ -216,15 +245,15 @@ shiny::runApp('%s', port = %d, host = '127.0.0.1', launch.browser = FALSE)
                     if (spawned_proc != this.app_process) {
                         return;
                     }
-                    try { if (stdout_stream != null) stdout_stream.close (null); } catch (GLib.Error e) {}
-                    try { if (stderr_stream != null) stderr_stream.close (null); } catch (GLib.Error e) {}
-                    stdout_stream = null;
-                    stderr_stream = null;
                     app_process = null;
-                    this.status = ShinyAppStatus.STOPPED;
+                    bool crashed = spawned_proc.get_if_exited () && spawned_proc.get_exit_status () != 0;
+                    this.status = crashed ? ShinyAppStatus.ERROR : ShinyAppStatus.STOPPED;
                     this.active_url = null;
                     status_changed (this.status);
-                    log_received ("Shiny server process ended.", false);
+                    log_received (
+                        crashed ? @"Shiny server exited with error code $(spawned_proc.get_exit_status ())." : "Shiny server process ended.",
+                        crashed
+                    );
                 });
 
             } catch (GLib.Error e) {
@@ -232,13 +261,16 @@ shiny::runApp('%s', port = %d, host = '127.0.0.1', launch.browser = FALSE)
                 status_changed (this.status);
                 log_received (@"Failed to spawn Shiny server: $(e.message)", true);
             }
+            } finally {
+                is_launching = false;
+            }
         }
 
         private async void read_stream_loop (DataInputStream? stream, bool is_error) {
             if (stream == null) return;
             try {
                 var url_regex = get_url_regex ();
-                while (app_process != null) {
+                while (true) {
                     size_t len;
                     string? line = yield stream.read_line_async (Priority.DEFAULT, cancellable, out len);
                     if (line == null) break;
@@ -256,6 +288,8 @@ shiny::runApp('%s', port = %d, host = '127.0.0.1', launch.browser = FALSE)
                 }
             } catch (GLib.Error e) {
                 // Stream closed
+            } finally {
+                try { stream.close (null); } catch (GLib.Error e) {}
             }
         }
 

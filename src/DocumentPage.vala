@@ -25,12 +25,16 @@ namespace Imladris {
 
         public AssistantPanel? assistant_panel { get; private set; default = null; }
         public GLib.File? file_location { get; set; default = null; }
+        public string project_root { get; set; default = ""; }
         public string current_project_dir {
             owned get {
+                if (project_root != "") {
+                    return project_root;
+                }
                 if (file_location != null) {
                     var parent = file_location.get_parent ();
                     if (parent != null) {
-                        return (string) parent.get_path ();
+                        return (string) parent.get_path () ?? "";
                     }
                 }
                 return "";
@@ -78,6 +82,8 @@ namespace Imladris {
         private string? active_custom_uri = null;
         private uint deferred_flush_id = 0;
         private uint scroll_sync_debounce_id = 0;
+        private uint web_crash_idle_id = 0;
+        private uint dock_sync_idle_id = 0;
         private Gtk.Picture webview_snapshot;
         private bool has_webview_snapshot = false;
         private string? queued_preview_html = null;
@@ -529,7 +535,11 @@ namespace Imladris {
                     var s = web_view.get_settings ();
                     s.hardware_acceleration_policy = WebKit.HardwareAccelerationPolicy.NEVER;
                     s.enable_webgl = false;
-                    GLib.Idle.add (() => {
+                    if (web_crash_idle_id != 0) {
+                        GLib.Source.remove (web_crash_idle_id);
+                    }
+                    web_crash_idle_id = GLib.Idle.add (() => {
+                        web_crash_idle_id = 0;
                         refresh_live_preview ();
                         return GLib.Source.REMOVE;
                     });
@@ -592,7 +602,8 @@ namespace Imladris {
 
             panel_registry = new PersistentPanelRegistry (this, parent_window);
             rstudio_dock_grid = new RStudioDockGrid (dock_layout_state, panel_registry, parent_window);
-            GLib.Idle.add (() => {
+            dock_sync_idle_id = GLib.Idle.add (() => {
+                dock_sync_idle_id = 0;
                 if (current_layout_mode == Services.LayoutMode.RSTUDIO && dock_layout_state.popped_out_panels.size > 0) {
                     rstudio_dock_grid.dock_manager.sync_windows_with_state ();
                 }
@@ -810,6 +821,14 @@ namespace Imladris {
             if (update_debounce_id != 0) {
                 GLib.Source.remove (update_debounce_id);
                 update_debounce_id = 0;
+            }
+            if (web_crash_idle_id != 0) {
+                GLib.Source.remove (web_crash_idle_id);
+                web_crash_idle_id = 0;
+            }
+            if (dock_sync_idle_id != 0) {
+                GLib.Source.remove (dock_sync_idle_id);
+                dock_sync_idle_id = 0;
             }
             if (deferred_flush_id != 0) {
                 GLib.Source.remove (deferred_flush_id);

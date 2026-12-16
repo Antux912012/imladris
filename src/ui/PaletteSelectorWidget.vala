@@ -76,13 +76,16 @@ namespace Imladris.UI {
         }
 
         private Gtk.Button build_palette_card (RewaitaPalette pal) {
-            var btn = new Gtk.Button ();
+            var btn = new Gtk.Button () {
+                accessible_role = Gtk.AccessibleRole.RADIO
+            };
             string safe_id = pal.id.replace (" ", "-").replace ("_", "-");
             string card_cls = @"palette-card-$safe_id";
             btn.add_css_class ("flat");
             btn.add_css_class ("palette-card");
             btn.add_css_class (card_cls);
             btn.tooltip_text = pal.name;
+            btn.update_property (Gtk.AccessibleProperty.LABEL, pal.name);
 
             var css_sb = new GLib.StringBuilder ();
             css_sb.append_printf (
@@ -169,6 +172,7 @@ namespace Imladris.UI {
                 } else {
                     entry.value.remove_css_class ("is-selected");
                 }
+                entry.value.update_state (Gtk.AccessibleState.CHECKED, is_active ? 1 : 0);
                 var badge = check_badges.get (entry.key);
                 if (badge != null) {
                     badge.visible = is_active;

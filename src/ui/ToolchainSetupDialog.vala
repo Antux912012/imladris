@@ -240,8 +240,8 @@ namespace Imladris.UI {
 
             // 2. R (with version selector & Tidyverse toggle)
             r_expander = new Adw.ExpanderRow () {
-                title = "R + IRkernel + Build Tools",
-                subtitle = "Pre-compiled R interpreter, dev compilers (gcc/gfortran), make, and CRAN headers.",
+                title = "R + IRkernel + Bioconductor",
+                subtitle = "Pre-compiled R interpreter, BiocManager (Bioconductor), dev compilers (gcc/gfortran), and CRAN headers.",
                 show_enable_switch = true,
                 enable_expansion = true
             };
@@ -301,6 +301,42 @@ namespace Imladris.UI {
             comp_group.add (quarto_switch);
 
             page.add (comp_group);
+
+            // =================================================================
+            // GROUP 2b: AI Assistant & Auto-Detected Harnesses
+            // =================================================================
+            var ai_group = new Adw.PreferencesGroup () {
+                title = "AI Assistant &amp; Installed Harnesses",
+                description = "Configure Elrond AI during setup; installed CLI agent harnesses are recognized automatically."
+            };
+            var sm_ai = Core.SettingsManager.get_default ();
+            var ai_enable_row = new Adw.SwitchRow () {
+                title = "Enable Elrond AI Assistance",
+                subtitle = "Activate AI coding, scientific writing, and diagnostic assistance",
+                active = sm_ai.elrond_enabled
+            };
+            ai_enable_row.notify["active"].connect (() => {
+                sm_ai.elrond_enabled = ai_enable_row.active;
+            });
+            ai_group.add (ai_enable_row);
+
+            var detected_harnesses = Imladris.AI.ElrondEngineController.detect_installed_harnesses ();
+            string h_text = (detected_harnesses.size > 0)
+                ? string.joinv (", ", detected_harnesses.to_array ())
+                : "No external CLI harnesses detected (Sulimo / Cloud APIs available)";
+            var harnesses_row = new Adw.ActionRow () {
+                title = "Recognized Harnesses",
+                subtitle = GLib.Markup.escape_text (h_text)
+            };
+            var ai_cfg_btn = new Gtk.Button.with_label ("Configure AI…") {
+                valign = Gtk.Align.CENTER
+            };
+            ai_cfg_btn.clicked.connect (() => {
+                new UI.AiSettingsDialog ().present (this);
+            });
+            harnesses_row.add_suffix (ai_cfg_btn);
+            ai_group.add (harnesses_row);
+            page.add (ai_group);
 
             // =================================================================
             // GROUP 3: Actions & Live Progress

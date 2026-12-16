@@ -468,6 +468,9 @@ namespace Imladris.Core {
         }
 
         private static string? resolve_host_program_path (string program) {
+            if (GLib.Environment.get_variable ("SNAP") != null) {
+                return null;
+            }
             try {
                 string[] argv = HostBridge.wrap_command ({ "sh", "-c", "command -v \"$1\"", "_", program }, null, null, true);
                 var proc = new GLib.Subprocess.newv (argv, GLib.SubprocessFlags.STDOUT_PIPE | GLib.SubprocessFlags.STDERR_SILENCE);

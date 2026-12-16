@@ -48,6 +48,13 @@ namespace Imladris.UI {
         // PTY state
         private string shell_path = "/bin/bash";
         private string current_cwd = "";
+
+        public override bool grab_focus () {
+            if (text_view != null) {
+                return text_view.grab_focus ();
+            }
+            return base.grab_focus ();
+        }
         private int master_fd = -1;
         private int child_pid = -1;
         private int term_cols = 80;
@@ -680,6 +687,12 @@ namespace Imladris.UI {
         private bool on_key_pressed (uint keyval, uint keycode, Gdk.ModifierType state) {
             bool ctrl = (state & Gdk.ModifierType.CONTROL_MASK) != 0;
             bool shift = (state & Gdk.ModifierType.SHIFT_MASK) != 0;
+            bool alt = (state & Gdk.ModifierType.ALT_MASK) != 0;
+
+            // Allow pane-cycling shortcuts to escape the terminal without trapping focus
+            if (keyval == Gdk.Key.F6 || (ctrl && (keyval == Gdk.Key.Tab || keyval == Gdk.Key.ISO_Left_Tab))) {
+                return false;
+            }
 
             if (ctrl && shift) {
                 if (keyval == Gdk.Key.C || keyval == Gdk.Key.c) {
@@ -758,7 +771,7 @@ namespace Imladris.UI {
             }
 
             unichar uc = Gdk.keyval_to_unicode (keyval);
-            if (uc != 0 && !ctrl) {
+            if (uc != 0 && !ctrl && !alt) {
                 write_to_pty (uc.to_string ());
                 return true;
             }

@@ -83,6 +83,8 @@ namespace Imladris.Lsp {
         public string language_id { get; private set; }
         public bool is_running { get; private set; default = false; }
         public bool is_initialized { get; private set; default = false; }
+        private Gee.ArrayQueue<string> _write_queue = new Gee.ArrayQueue<string> ();
+        private bool _is_writing = false;
 
         private GLib.Subprocess? _proc = null;
         private GLib.DataInputStream? _stdout_stream = null;
@@ -243,18 +245,28 @@ namespace Imladris.Lsp {
             if (_stdin_stream == null || !is_running) {
                 return;
             }
-            string framed = encode_jsonrpc_message (json_body);
-            try {
-                size_t bytes_written = 0;
-                yield _stdin_stream.write_all_async (
-                    framed.data,
-                    GLib.Priority.DEFAULT,
-                    _io_cancellable,
-                    out bytes_written
-                );
-            } catch (GLib.Error e) {
-                GLib.debug ("LspClient: write error: %s", e.message);
+            _write_queue.offer (json_body);
+            if (_is_writing) {
+                return;
             }
+            _is_writing = true;
+            while (!_write_queue.is_empty && _stdin_stream != null && is_running) {
+                string next_body = _write_queue.poll ();
+                string framed = encode_jsonrpc_message (next_body);
+                try {
+                    size_t bytes_written = 0;
+                    yield _stdin_stream.write_all_async (
+                        framed.data,
+                        GLib.Priority.DEFAULT,
+                        _io_cancellable,
+                        out bytes_written
+                    );
+                } catch (GLib.Error e) {
+                    GLib.debug ("LspClient: write error: %s", e.message);
+                    break;
+                }
+            }
+            _is_writing = false;
         }
 
         private async Json.Node? send_request_async (
@@ -388,10 +400,10 @@ namespace Imladris.Lsp {
                         continue;
                     }
 
-                    uint8[] buf = new uint8[content_length];
+                    uint8[] buf = new uint8[content_length + 1];
                     size_t bytes_read = 0;
                     bool read_ok = yield _stdout_stream.read_all_async (
-                        buf,
+                        buf[0:content_length],
                         GLib.Priority.DEFAULT,
                         _io_cancellable,
                         out bytes_read
@@ -400,8 +412,13 @@ namespace Imladris.Lsp {
                         shutdown ();
                         return;
                     }
+                    buf[content_length] = 0;
 
-                    string payload = ((string) buf).substring (0, content_length);
+                    string payload = (string) buf;
+                    if (!payload.validate ()) {
+                        GLib.debug ("LspClient: invalid UTF-8 payload, skipping");
+                        continue;
+                    }
                     dispatch_incoming_json (payload);
                 } catch (GLib.Error e) {
                     if (!(_io_cancellable != null && _io_cancellable.is_cancelled ())) {
@@ -425,7 +442,12 @@ namespace Imladris.Lsp {
 
                 if (obj.has_member ("id") && !obj.get_null_member ("id") &&
                     (obj.has_member ("result") || obj.has_member ("error"))) {
-                    int req_id = (int) obj.get_int_member ("id");
+                    var id_node = obj.get_member ("id");
+                    if (id_node == null || id_node.get_node_type () != Json.NodeType.VALUE ||
+                        !id_node.get_value ().holds (typeof (int64))) {
+                        return;
+                    }
+                    int req_id = (int) id_node.get_int ();
                     if (_pending_requests.has_key (req_id)) {
                         var pending = _pending_requests[req_id];
                         _pending_requests.unset (req_id);
@@ -493,6 +515,17 @@ namespace Imladris.Lsp {
             }
 
             read_loop_async.begin ();
+            var watched_proc = _proc;
+            watched_proc.wait_async.begin (_io_cancellable, (obj, res) => {
+                try {
+                    watched_proc.wait_async.end (res);
+                } catch (GLib.Error e) {
+                    // ignore cancellation
+                }
+                if (is_running && _proc == watched_proc) {
+                    shutdown ();
+                }
+            });
 
             var b = new Json.Builder ();
             b.begin_object ();
@@ -706,9 +739,14 @@ namespace Imladris.Lsp {
             var contents = obj.get_member ("contents");
             if (contents.get_node_type () == Json.NodeType.ARRAY) {
                 var arr = contents.get_array ();
+                if (arr == null) {
+                    return null;
+                }
                 var sb = new GLib.StringBuilder ();
                 for (uint i = 0; i < arr.get_length (); i++) {
-                    string part = extract_hover_marked_string (arr.get_element (i));
+                    var elem = arr.get_element (i);
+                    if (elem == null) continue;
+                    string part = extract_hover_marked_string (elem);
                     if (part.strip () != "") {
                         if (sb.len > 0) sb.append ("\n");
                         sb.append (part);

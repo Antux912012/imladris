@@ -24,7 +24,7 @@ echo "  Latest GitHub Release: ${LATEST_TAG} (version: ${LATEST_VERSION})"
 
 echo "[2/3] Checking the active package version and format on FlatPark..."
 FLATPARK_MANIFEST="$(curl -fsSL "${FLATPARK_RAW_URL}")"
-FLATPARK_URL="$(grep -E 'url: https://github.com/.*/releases/download/' <<<"$FLATPARK_MANIFEST" | head -n1 | awk '{print $2}')"
+FLATPARK_URL="$(grep -E 'url: https://github.com/.*/releases/download/' <<<"$FLATPARK_MANIFEST" | head -n1 | awk '{print $2}' || true)"
 
 FORMAT_ERROR=0
 if [[ "$FLATPARK_URL" == *.deb ]]; then

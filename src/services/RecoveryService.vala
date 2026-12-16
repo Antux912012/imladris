@@ -33,6 +33,7 @@ namespace Imladris.Services {
             public int offset;
             public bool is_dirty;
             public uint64 gen;
+            public string target_cache_dir;
             public SourceFunc? callback;
         }
 
@@ -98,7 +99,10 @@ namespace Imladris.Services {
                 } else if (!task.is_dirty) {
                     purge_document_cache_locked (task.doc_id);
                 } else {
-                    ensure_directory ();
+                    if (task.target_cache_dir != "") {
+                        cache_dir = task.target_cache_dir;
+                    }
+                    GLib.DirUtils.create_with_parents (cache_dir, 0700);
                     string doc_cache_file = shadow_path_for_id (task.doc_id);
                     string doc_temp_file = @"$(doc_cache_file).$(GLib.get_monotonic_time ()).tmp";
 
@@ -148,6 +152,7 @@ namespace Imladris.Services {
             doc_generations.set (doc_id, gen);
             snapshot_mutex.unlock ();
 
+            string resolved_dir = resolve_recovery_dir ();
             var task = new SnapshotTask () {
                 doc_id = doc_id,
                 file_path = file_path,
@@ -157,6 +162,7 @@ namespace Imladris.Services {
                 offset = offset,
                 is_dirty = is_dirty,
                 gen = gen,
+                target_cache_dir = resolved_dir,
                 callback = snapshot_async.callback
             };
 

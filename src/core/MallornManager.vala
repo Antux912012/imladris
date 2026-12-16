@@ -162,24 +162,30 @@ message("✔ RStudio project environment initialized for: %s")
             // Sync with .mallorn manifests
             write_project_manifests (project_dir, cfg);
 
-            // If sandboxed, initialize renv and Python .venv (for polyglot QMD/IPYNB)
+            // If sandboxed, initialize renv and Python .venv off the GTK main thread
             if (sandboxed) {
-                try {
-                    Services.SandboxController.init_r_sandbox (project_dir);
-                    if (primary_format == DocumentFormat.QMD || primary_format == DocumentFormat.IPYNB || primary_format == DocumentFormat.PYSCRIPT) {
-                        Services.SandboxController.init_py_sandbox (project_dir);
+                string p_dir_copy = project_dir;
+                string rprof_copy = rprofile_path;
+                var fmt_copy = primary_format;
+                new GLib.Thread<void*> ("imladris-rproj-sandbox-init", () => {
+                    try {
+                        Services.SandboxController.init_r_sandbox (p_dir_copy);
+                        if (fmt_copy == DocumentFormat.QMD || fmt_copy == DocumentFormat.IPYNB || fmt_copy == DocumentFormat.PYSCRIPT) {
+                            Services.SandboxController.init_py_sandbox (p_dir_copy);
+                        }
+                        string rprof_curr = "";
+                        if (FileUtils.test (rprof_copy, FileTest.EXISTS)) {
+                            FileUtils.get_contents (rprof_copy, out rprof_curr);
+                        }
+                        if (!rprof_curr.contains ("renv/activate.R")) {
+                            rprof_curr += "\nif (file.exists(\"renv/activate.R\")) source(\"renv/activate.R\")\n";
+                            FileUtils.set_contents (rprof_copy, rprof_curr);
+                        }
+                    } catch (GLib.Error e) {
+                        // Non-fatal if host Rscript/python3 unavailable
                     }
-                    string rprof_curr = "";
-                    if (FileUtils.test (rprofile_path, FileTest.EXISTS)) {
-                        FileUtils.get_contents (rprofile_path, out rprof_curr);
-                    }
-                    if (!rprof_curr.contains ("renv/activate.R")) {
-                        rprof_curr += "\nif (file.exists(\"renv/activate.R\")) source(\"renv/activate.R\")\n";
-                        FileUtils.set_contents (rprofile_path, rprof_curr);
-                    }
-                } catch (GLib.Error e) {
-                    // Non-fatal if host Rscript/python3 unavailable
-                }
+                    return null;
+                });
             }
 
             return rproj_file;

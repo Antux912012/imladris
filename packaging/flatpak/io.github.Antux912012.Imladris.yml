@@ -5,6 +5,13 @@ runtime: org.gnome.Platform
 runtime-version: '50'
 sdk: org.gnome.Sdk
 command: imladris
+add-extensions:
+  io.github.Antux912012.Imladris.Toolchain:
+    directory: toolchain
+    version: '50'
+    add-ld-path: lib
+    autodelete: true
+    no-autodownload: true
 finish-args:
   - --share=ipc
   - --share=network
@@ -24,10 +31,12 @@ modules:
     buildsystem: meson
     config-opts:
       - --buildtype=release
+    post-install:
+      - mkdir -p /app/toolchain
     sources:
       - type: git
         url: https://github.com/Antux912012/imladris.git
-        tag: v0.47.2
+        tag: v0.49.0
       - type: git
         url: https://github.com/Antux912012/Sulimo.git
         commit: d56f949363470bda3101da767cf31196083b3050

@@ -235,7 +235,7 @@ Description: Native Scientific Notebook Studio for Quarto, R, Python, and Jupyte
  Imladris is a native Linux polyglot document studio and scientific workbench
  built with Vala, GTK4, Libadwaita, GtkSourceView 5, and WebKitGTK 6.0.
  Features 4-Quadrant RStudio-style docking, Positron-style Direct Editor
- Writing, multi-tier AI quota failover (Groq, Cerebras, OpenRouter, GitHub Models),
+ Writing, multi-tier AI quota failover (NVIDIA NIM, GitHub Models),
  GitHub Copilot OAuth, local llama.cpp inference, Model Context Protocol (MCP) server,
  sandboxed renv/venv environments, Mallorn bundles, and bioinformatics bridges.
  Supports Quarto (.qmd), R Markdown (.Rmd), Jupyter (.ipynb), R (.R), Python (.py),

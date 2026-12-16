@@ -61,10 +61,13 @@ namespace Imladris.UI {
         }
 
         private Gtk.Button create_theme_button (AppTheme theme, string circle_css_class, string tooltip, out Gtk.Image check_icon) {
-            var btn = new Gtk.Button ();
+            var btn = new Gtk.Button () {
+                accessible_role = Gtk.AccessibleRole.RADIO
+            };
             btn.add_css_class ("flat");
             btn.add_css_class ("theme-swatch-button");
             btn.tooltip_text = tooltip;
+            btn.update_property (Gtk.AccessibleProperty.LABEL, tooltip);
             btn.valign = Gtk.Align.CENTER;
 
             var overlay = new Gtk.Overlay ();
@@ -106,6 +109,11 @@ namespace Imladris.UI {
             check_light.visible = (active_theme == AppTheme.LIGHT);
             check_sepia.visible = (active_theme == AppTheme.EYE_FRIENDLY);
             check_dark.visible = (active_theme == AppTheme.DARK);
+
+            btn_system.update_state (Gtk.AccessibleState.CHECKED, (active_theme == AppTheme.SYSTEM) ? 1 : 0);
+            btn_light.update_state (Gtk.AccessibleState.CHECKED, (active_theme == AppTheme.LIGHT) ? 1 : 0);
+            btn_sepia.update_state (Gtk.AccessibleState.CHECKED, (active_theme == AppTheme.EYE_FRIENDLY) ? 1 : 0);
+            btn_dark.update_state (Gtk.AccessibleState.CHECKED, (active_theme == AppTheme.DARK) ? 1 : 0);
 
             switch (active_theme) {
                 case AppTheme.SYSTEM:

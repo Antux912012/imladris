@@ -99,6 +99,14 @@ namespace Imladris.UI {
             all_items.add (new CommandPaletteItem ("New CSS Stylesheet (.css)", "Create a new CSS stylesheet file", "preferences-desktop-theme-symbolic", "app.new_css", "File"));
             all_items.add (new CommandPaletteItem ("Provision Data Science Toolchains", "Install pre-compiled R 4.4, Python 3.12, and Quarto binaries", "preferences-system-symbolic", "app.toolchain_setup", "Scientific"));
 
+            // Accessibility & Speech (TTS / STT)
+            all_items.add (new CommandPaletteItem ("Accessibility: Read Selection / Document Aloud", "Speak selected text or active document via TTS (Ctrl+Alt+S)", "audio-speakers-symbolic", "win.speech_read_selection", "Accessibility"));
+            all_items.add (new CommandPaletteItem ("Accessibility: Dictate Speech-to-Text (STT)", "Toggle offline voice dictation at editor cursor (Ctrl+Alt+D)", "audio-input-microphone-symbolic", "win.speech_dictate", "Accessibility"));
+            all_items.add (new CommandPaletteItem ("Accessibility: Stop Speech / Dictation", "Stop active TTS playback or STT capture (Ctrl+Alt+X)", "media-playback-stop-symbolic", "win.speech_stop", "Accessibility"));
+            all_items.add (new CommandPaletteItem ("Focus Next Workbench Pane", "Cycle keyboard focus across Editor, Console, AI, Terminal, and Preview (F6)", "go-next-symbolic", "win.cycle_pane_next", "Workspace"));
+            all_items.add (new CommandPaletteItem ("Focus Elrond AI Assistant", "Jump directly to the AI chat pane (Ctrl+3)", "system-run-symbolic", "win.focus_ai", "Workspace"));
+            all_items.add (new CommandPaletteItem ("Focus Interactive Terminal", "Jump directly to the shell terminal (Ctrl+4)", "utilities-terminal-symbolic", "win.focus_terminal", "Workspace"));
+
             // Hardware & Physics Controls
             all_items.add (new CommandPaletteItem ("Switch Physics: Alacritty Crisp (65ms)", "Set micro-transition frame pacing like Alacritty terminal", "utilities-terminal-symbolic", "physics.alacritty", "Hardware"));
             all_items.add (new CommandPaletteItem ("Switch Physics: PuTTY Instant (0ms)", "Set zero-latency instantaneous state snap", "utilities-terminal-symbolic", "physics.putty", "Hardware"));
@@ -179,7 +187,9 @@ namespace Imladris.UI {
             toolbar_view.set_content (results_stack);
             this.set_child (toolbar_view);
             filter_items ();
-            search_entry.grab_focus ();
+            this.map.connect (() => {
+                search_entry.grab_focus ();
+            });
         }
 
         private void filter_items () {

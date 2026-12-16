@@ -1,6 +1,6 @@
 # Accessibility Conformance Statement (EAA 2025, WCAG 2.1 AA, UK Equality Act 2010 & US ADA)
 
-> **DRAFT FOR LEGAL COUNSEL REVIEW:** This statement reflects technical accessibility controls verified in the Imladris codebase (`v0.45.0`). Review with legal counsel prior to formal regulatory filing.
+> **DRAFT FOR LEGAL COUNSEL REVIEW:** This statement reflects technical accessibility controls verified in the Imladris codebase (`v0.49.0`). Review with legal counsel prior to formal regulatory filing.
 
 **Effective Date:** `[EFFECTIVE_DATE]`  
 **Standards:** **WCAG 2.1 Level AA**, **EN 301 549**, **European Accessibility Act (Directive (EU) 2019/882)**, **UK Equality Act 2010**, and **US ADA**

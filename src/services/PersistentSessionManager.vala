@@ -178,10 +178,6 @@ namespace Imladris.Services {
             this._current_working_dir = dir_path;
             this.active_project_type = ptype;
 
-            if (GLib.Environment.set_current_dir (dir_path) != 0) {
-                GLib.warning ("Failed to change process current dir to %s", dir_path);
-            }
-
             // Route working directory updates through locked 4-field protocol calls
             if (r_initialized && r_process != null) {
                 string hex_dir = Core.PlatformUtils.encode_hex (dir_path.data);
@@ -252,6 +248,9 @@ namespace Imladris.Services {
             string hex_code = Core.PlatformUtils.encode_hex (code.data);
             string payload = @"$(sentinel)|1|$(hex_code)|$(plot_file.replace ("\\", "/"))\n";
 
+            if (cancellable != null && cancellable.is_cancelled ()) {
+                return "Execution cancelled before start.";
+            }
             var exec_cancel = new GLib.Cancellable ();
             ulong fwd_hid = 0;
             uint interrupt_grace_id = 0;
@@ -394,6 +393,9 @@ namespace Imladris.Services {
             string sentinel = @"__IMLADRIS_PY_DONE_$(plot_id)__";
             string payload = @"$(sentinel)|1|$(b64_code)|$(plot_file)\n";
 
+            if (cancellable != null && cancellable.is_cancelled ()) {
+                return "Execution cancelled before start.";
+            }
             var exec_cancel = new GLib.Cancellable ();
             ulong fwd_hid = 0;
             uint interrupt_grace_id = 0;

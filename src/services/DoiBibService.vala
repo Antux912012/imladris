@@ -29,7 +29,7 @@ namespace Imladris.Services {
         public DoiBibService () {
             session = new Soup.Session () {
                 timeout = 10,
-                user_agent = "Imladris/0.40.0 (https://github.com/Antux912012/imladris)"
+                user_agent = "Imladris/0.49.0 (https://github.com/Antux912012/imladris)"
             };
         }
 

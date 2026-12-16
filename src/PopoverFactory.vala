@@ -74,9 +74,9 @@ namespace Imladris {
                     int row_val = r;
                     int col_val = c;
                     var cell_btn = new Gtk.Button () {
-                        tooltip_text = @"$row_val × $col_val Table",
-                        can_focus = false
+                        tooltip_text = @"$row_val × $col_val Table"
                     };
+                    cell_btn.update_property (Gtk.AccessibleProperty.LABEL, @"Insert $row_val by $col_val table");
                     cell_btn.add_css_class ("table-cell-btn");
 
                     var motion = new Gtk.EventControllerMotion ();
@@ -101,8 +101,10 @@ namespace Imladris {
             var custom_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6) {
                 halign = Gtk.Align.CENTER
             };
-            custom_box.append (new Gtk.Label ("Rows:") { css_classes = { "dim-label", "caption" } });
+            var rows_lbl = new Gtk.Label ("Rows:") { css_classes = { "dim-label", "caption" } };
+            custom_box.append (rows_lbl);
             custom_box.append (rows_spin);
+            rows_spin.update_relation (Gtk.AccessibleRelation.LABELLED_BY, rows_lbl);
             custom_box.append (new Gtk.Label ("×") { css_classes = { "dim-label" } });
             custom_box.append (new Gtk.Label ("Cols:") { css_classes = { "dim-label", "caption" } });
             custom_box.append (cols_spin);
@@ -148,14 +150,21 @@ namespace Imladris {
 
             vbox.append (new Gtk.Label ("Select Color"));
 
-            string[] colors = {
-                "#000000", "#e01b24", "#ff7800", "#f6d32d",
-                "#2ec27e", "#3584e4", "#9141ac", "#ffffff"
+            string[,] colors = {
+                { "#000000", "Black (#000000)" },
+                { "#e01b24", "Red (#e01b24)" },
+                { "#ff7800", "Orange (#ff7800)" },
+                { "#f6d32d", "Yellow (#f6d32d)" },
+                { "#2ec27e", "Green (#2ec27e)" },
+                { "#3584e4", "Blue (#3584e4)" },
+                { "#9141ac", "Purple (#9141ac)" },
+                { "#ffffff", "White (#ffffff)" }
             };
 
             var flow = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
-            foreach (string hex in colors) {
-                string target_hex = hex;
+            for (int ci = 0; ci < colors.length[0]; ci++) {
+                string target_hex = colors[ci, 0];
+                string color_name = colors[ci, 1];
                 var swatch = new Gtk.DrawingArea () {
                     content_width = 18,
                     content_height = 18
@@ -169,8 +178,9 @@ namespace Imladris {
                 });
                 var btn = new Gtk.Button () {
                     child = swatch,
-                    tooltip_text = target_hex
+                    tooltip_text = color_name
                 };
+                btn.update_property (Gtk.AccessibleProperty.LABEL, color_name);
                 btn.add_css_class ("color-swatch-btn");
                 btn.clicked.connect ((b) => {
                     var pop = b.get_ancestor (typeof (Gtk.Popover)) as Gtk.Popover;

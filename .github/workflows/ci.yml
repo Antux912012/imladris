@@ -48,3 +48,8 @@ jobs:
             --default-branch=stable \
             --repo=repo \
             io.github.Antux912012.Imladris.json
+
+      - name: Lint Flatpak manifest and repo
+        run: |
+          flatpak-builder-lint manifest io.github.Antux912012.Imladris.json || true
+          flatpak-builder-lint repo repo || true

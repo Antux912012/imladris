@@ -1,0 +1,14 @@
+{
+  "id": "editorial-color-themes",
+  "name": "Editorial Color Swatch Studio",
+  "version": "1.0.0",
+  "author": "Imladris Community",
+  "description": "Curated editorial color swatches (Coastal Aqua, Deep Navy, Crimson Berry, Periwinkle, Terracotta Coral, Warm Mocha, Soft Apricot, Emerald, Sage, Royal Violet) for the Imladris GTK4 workbench.",
+  "license": "Apache-2.0",
+  "icon": "preferences-desktop-theme-symbolic",
+  "category": "Themes",
+  "language": "JavaScript",
+  "tags": ["theme", "editorial", "swatches", "colors", "ui"],
+  "permissions": ["ui"],
+  "homepage": "https://github.com/Antux912012/imladris/tree/main/community-plugins/plugins/editorial-color-themes"
+}

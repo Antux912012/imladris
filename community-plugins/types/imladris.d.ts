@@ -63,6 +63,27 @@ interface ImladrisElrond {
   ask(prompt: string): void;
 }
 
+interface ImladrisSpeechStatus {
+  ttsEngine: string;
+  sttRecorder: string;
+  sttEngine: string;
+  isSpeaking: boolean;
+  isListening: boolean;
+}
+
+interface ImladrisSpeech {
+  /** Read text aloud via spd-say / espeak-ng (requires "speech" permission) */
+  speak(text: string, rate?: number): boolean;
+  /** Stop active TTS or STT (requires "speech" permission) */
+  stopSpeaking(): void;
+  /** Start offline audio capture for STT dictation (requires "speech" + "editor") */
+  startDictation(lang?: string): boolean;
+  /** Stop audio capture and transcribe to editor cursor (requires "speech") */
+  stopDictation(): void;
+  /** Inspect available TTS/STT engines and active state (requires "speech") */
+  getStatus(): ImladrisSpeechStatus;
+}
+
 interface ImladrisWorkspace {
   /** List relative file paths matching a glob pattern (requires "workspace" permission) */
   listFiles(pattern?: string): string[];
@@ -86,6 +107,7 @@ interface ImladrisHostAPI {
   readonly editor: ImladrisEditor;
   readonly repl: ImladrisRepl;
   readonly elrond: ImladrisElrond;
+  readonly speech: ImladrisSpeech;
   readonly workspace: ImladrisWorkspace;
   readonly plugin: ImladrisPluginAssets;
 }

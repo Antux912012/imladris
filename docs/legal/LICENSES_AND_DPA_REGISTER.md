@@ -1,6 +1,6 @@
 # Third-Party Licenses, Assets & DPA Register
 
-> **DRAFT FOR LEGAL COUNSEL REVIEW:** Inventory of verified software dependencies, bundled assets, and external service Data Processing Agreement (DPA) requirements for Imladris (`v0.45.0`).
+> **DRAFT FOR LEGAL COUNSEL REVIEW:** Inventory of verified software dependencies, bundled assets, and external service Data Processing Agreement (DPA) requirements for Imladris (`v0.49.0`).
 
 ---
 
@@ -13,7 +13,9 @@
 | **WebKitGTK 6.0 / JavaScriptCoreGTK 6.0** | System / Flatpak runtime | `LGPL-2.1-or-later` / `BSD-2-Clause` | Yes | Dynamically linked |
 | **SQLite 3** | System / Flatpak runtime (`sqlite3`) | `blessing` (Public Domain) | Yes | Dynamically linked |
 | **Cairo & PangoCairo** | System / Flatpak runtime | `LGPL-2.1-or-later` / `MPL-1.1` | Yes | Dynamically linked |
-| **Papirus Symbolic Icons** | `data/icons/papirus/` | `GPL-3.0-only` / `GPL-3.0-or-later` | Yes | Bundled via GResource; attributed in `NOTICE` and `PRIVACY.md` |
+| **Sulimo Inference Engine** | `subprojects/sulimo/` | `MIT` | Yes | Statically linked C/Vala engine; attributed in `NOTICE` |
+| **Papirus Symbolic Icons** | `data/icons/papirus/` | `GPL-3.0-or-later` | Yes | Installed as standalone icon-theme data files (`datadir/imladris/icons/papirus/`); full license in `data/icons/papirus/LICENSE`; attributed in `NOTICE` |
+| **AI Provider Brand Icons** | `data/icons/ai-providers/` | Proprietary (Trademark Owners) | Visual ID Only | Separate data files for provider identification; no affiliation/endorsement |
 | **UI & Manual Typography** | `HelpHubPanel.vala`, `data/style.css` | System fonts (`Inter`, `Cantarell`, `JetBrains Mono`, `system-ui`, `monospace`) | Yes | **Zero external Google Fonts CDN calls**; local system fonts only |
 
 ---

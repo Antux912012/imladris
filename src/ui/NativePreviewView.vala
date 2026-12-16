@@ -383,8 +383,13 @@ namespace Imladris.UI {
                             wrap = true,
                             wrap_mode = Pango.WrapMode.WORD_CHAR,
                             selectable = true,
+                            accessible_role = Gtk.AccessibleRole.HEADING,
                             margin_top = (blk.kind == BlockKind.TITLE) ? 0 : 8
                         };
+                        int h_level = (blk.kind == BlockKind.TITLE || blk.kind == BlockKind.H1) ? 1
+                            : (blk.kind == BlockKind.H2) ? 2
+                            : (blk.kind == BlockKind.H3) ? 3 : 4;
+                        h_lbl.update_property (Gtk.AccessibleProperty.LEVEL, h_level);
                         h_lbl.set_markup (@"<span size=\"$size\" weight=\"bold\">$(GLib.Markup.escape_text (blk.text))</span>");
                         content_box.append (h_lbl);
                         break;

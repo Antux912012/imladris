@@ -1,0 +1,10 @@
+{
+  "id": "accessibility-speech",
+  "name": "Accessibility Speech (TTS & STT)",
+  "version": "1.0.0",
+  "author": "Imladris Community",
+  "description": "Accessible Text-to-Speech (Read Selection / Document via spd-say or espeak-ng) and offline Speech-to-Text dictation (pw-record/arecord + whisper) directly in the editor.",
+  "license": "Apache-2.0",
+  "icon": "audio-input-microphone-symbolic",
+  "permissions": ["editor", "ui", "speech"]
+}

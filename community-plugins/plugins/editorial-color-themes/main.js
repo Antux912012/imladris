@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Antonio De Gaetano <antux912012@users.noreply.github.com>
 // SPDX-License-Identifier: Apache-2.0
 
-var PANTONE_SWATCHES = [
+var EDITORIAL_SWATCHES = [
     {
-        id: "aqua-splash",
-        code: "PANTONE 14-4812",
-        name: "Aqua Splash",
+        id: "coastal-aqua",
+        code: "SWATCH #7CC8CE",
+        name: "Coastal Aqua",
         hex: "#7CC8CE",
         darkWindow: "#121E21",
         darkView: "#0E171A",
@@ -15,9 +15,9 @@ var PANTONE_SWATCHES = [
         lightHeader: "#E2F2F4"
     },
     {
-        id: "blue-navy",
-        code: "PANTONE 19-4052",
-        name: "Blue Navy (Classic Blue)",
+        id: "deep-navy",
+        code: "SWATCH #0F4C81",
+        name: "Deep Navy",
         hex: "#0F4C81",
         darkWindow: "#101824",
         darkView: "#0B121B",
@@ -27,9 +27,9 @@ var PANTONE_SWATCHES = [
         lightHeader: "#E3ECF5"
     },
     {
-        id: "viva-magenta",
-        code: "PANTONE 18-1750",
-        name: "Viva Magenta",
+        id: "crimson-berry",
+        code: "SWATCH #BB2649",
+        name: "Crimson Berry",
         hex: "#BB2649",
         darkWindow: "#1F1317",
         darkView: "#180E12",
@@ -39,9 +39,9 @@ var PANTONE_SWATCHES = [
         lightHeader: "#F4E4E8"
     },
     {
-        id: "very-peri",
-        code: "PANTONE 17-3938",
-        name: "Very Peri",
+        id: "periwinkle",
+        code: "SWATCH #6667AB",
+        name: "Periwinkle",
         hex: "#6667AB",
         darkWindow: "#181824",
         darkView: "#12121C",
@@ -51,9 +51,9 @@ var PANTONE_SWATCHES = [
         lightHeader: "#E8E8F4"
     },
     {
-        id: "living-coral",
-        code: "PANTONE 16-1546",
-        name: "Living Coral",
+        id: "terracotta-coral",
+        code: "SWATCH #FF6F61",
+        name: "Terracotta Coral",
         hex: "#FF6F61",
         darkWindow: "#211615",
         darkView: "#19100F",
@@ -63,9 +63,9 @@ var PANTONE_SWATCHES = [
         lightHeader: "#F7E7E5"
     },
     {
-        id: "mocha-mousse",
-        code: "PANTONE 17-1230",
-        name: "Mocha Mousse",
+        id: "warm-mocha",
+        code: "SWATCH #A47764",
+        name: "Warm Mocha",
         hex: "#A47764",
         darkWindow: "#1E1917",
         darkView: "#171311",
@@ -75,9 +75,9 @@ var PANTONE_SWATCHES = [
         lightHeader: "#EFE8E4"
     },
     {
-        id: "peach-fuzz",
-        code: "PANTONE 13-1023",
-        name: "Peach Fuzz",
+        id: "soft-apricot",
+        code: "SWATCH #FFBE98",
+        name: "Soft Apricot",
         hex: "#FFBE98",
         darkWindow: "#201916",
         darkView: "#181210",
@@ -87,9 +87,9 @@ var PANTONE_SWATCHES = [
         lightHeader: "#F7EDE6"
     },
     {
-        id: "emerald",
-        code: "PANTONE 17-5641",
-        name: "Emerald",
+        id: "emerald-teal",
+        code: "SWATCH #009B77",
+        name: "Emerald Teal",
         hex: "#009B77",
         darkWindow: "#111D1A",
         darkView: "#0C1613",
@@ -99,9 +99,9 @@ var PANTONE_SWATCHES = [
         lightHeader: "#E1F1EC"
     },
     {
-        id: "greenery",
-        code: "PANTONE 15-0343",
-        name: "Greenery",
+        id: "sage-moss",
+        code: "SWATCH #88B04B",
+        name: "Sage Moss",
         hex: "#88B04B",
         darkWindow: "#171D13",
         darkView: "#11160E",
@@ -111,9 +111,9 @@ var PANTONE_SWATCHES = [
         lightHeader: "#E9F1DF"
     },
     {
-        id: "ultra-violet",
-        code: "PANTONE 18-3838",
-        name: "Ultra Violet",
+        id: "royal-violet",
+        code: "SWATCH #5F4B8B",
+        name: "Royal Violet",
         hex: "#5F4B8B",
         darkWindow: "#191622",
         darkView: "#13101A",
@@ -125,8 +125,8 @@ var PANTONE_SWATCHES = [
 ];
 
 function buildPickerHtml() {
-    var swatchesJson = JSON.stringify(PANTONE_SWATCHES);
-    var cards = PANTONE_SWATCHES.map(function (s) {
+    var swatchesJson = JSON.stringify(EDITORIAL_SWATCHES);
+    var cards = EDITORIAL_SWATCHES.map(function (s) {
         return "<div class='card'>"
             + "<div class='swatch' style='background:" + s.hex + "'></div>"
             + "<div class='meta'>"
@@ -134,8 +134,8 @@ function buildPickerHtml() {
             + "<div class='name'>" + s.name + "</div>"
             + "<div class='hex'>" + s.hex + "</div>"
             + "<div class='actions'>"
-            + "<button onclick=\"applyPantone('" + s.id + "', false)\">Light</button>"
-            + "<button onclick=\"applyPantone('" + s.id + "', true)\">Dark</button>"
+            + "<button onclick=\"applySwatch('" + s.id + "', false)\">Light</button>"
+            + "<button onclick=\"applySwatch('" + s.id + "', true)\">Dark</button>"
             + "</div></div></div>";
     }).join("");
 
@@ -153,11 +153,11 @@ function buildPickerHtml() {
         + "button{flex:1;padding:5px 8px;border:1px solid #3e4554;background:#2b303b;color:#eef1f6;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;}"
         + "button:hover{background:#3a4150;}"
         + "</style></head><body>"
-        + "<h2>Pantone Colors Theme Studio</h2>"
-        + "<p>Select any Pantone swatch in Light or Dark mode to theme the Imladris workbench.</p>"
+        + "<h2>Editorial Color Swatch Studio</h2>"
+        + "<p>Select any color swatch in Light or Dark mode to theme the Imladris workbench.</p>"
         + "<div class='grid'>" + cards + "</div>"
         + "<script>var SWATCHES=" + swatchesJson + ";"
-        + "function applyPantone(id, dark){"
+        + "function applySwatch(id, dark){"
         + "var sw=SWATCHES.find(function(x){return x.id===id;}); if(!sw)return;"
         + "if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.imladrisHost){"
         + "window.webkit.messageHandlers.imladrisHost.postMessage({"
@@ -172,12 +172,12 @@ function buildPickerHtml() {
 
 function onload() {
     imladris.ui.addRibbonButton({
-        id: "pantone-themes",
-        label: "Pantone",
+        id: "editorial-color-themes",
+        label: "Color Studio",
         icon: "preferences-desktop-theme-symbolic",
         onClick: function () {
             imladris.ui.openWebDialog({
-                title: "Pantone Colors Theme Studio",
+                title: "Editorial Color Swatch Studio",
                 html: buildPickerHtml(),
                 width: 680,
                 height: 520

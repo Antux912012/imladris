@@ -29,7 +29,7 @@ namespace Imladris.UI {
             Object (
                 title: "Welcome to Imladris",
                 content_width: 620,
-                content_height: 520
+                content_height: 580
             );
             build_ui ();
         }
@@ -59,32 +59,16 @@ namespace Imladris.UI {
             add_slide (
                 "io.github.Antux912012.Imladris",
                 "Welcome to Imladris",
-                "A native GTK4 & Libadwaita scientific workbench for Markdown, Quarto, R, Python, LaTeX, and TypeScript—built for speed without Electron overhead."
-            );
-
-            add_slide (
-                "x-office-document-symbolic",
-                "Publish-Ready LaTeX & Citations",
-                "Start manuscripts with the top 10 publisher templates (IEEE, ACM, Nature, Elsevier, Springer LNCS, PLOS, APS, NeurIPS, ICML, MDPI) and 10 academic citation styles, plus DOI-to-BibTeX lookup (Ctrl+Shift+B)."
+                "A native GTK4 & Libadwaita scientific workbench for R, Python, Bioconductor, Quarto, Jupyter, and LaTeX—under 120 MB RAM with < 0.6s startup."
             );
 
             add_slide (
                 "applications-science-symbolic",
-                "Dual-Mode Scientific Workbench",
-                "Write distraction-free in Apostrophe mode with live WebKitGTK 6.0 preview, or switch to the 4-quadrant RStudio Dock for interactive R & Python chunks, plots, environment inspection, and console."
+                "Dual-Mode Workbench & Publishing",
+                "Write distraction-free in Focus mode, or switch to the 4/6-quadrant RStudio Dock for interactive chunks, Shiny apps, publisher LaTeX templates, and DOI-to-BibTeX lookup."
             );
 
-            add_slide (
-                "x-office-presentation-symbolic",
-                "Presentations, Math & Diagrams",
-                "Create Beamer LaTeX decks, Marp/RevealJS Markdown slides, TypeScript presentations, and Typst posters. Compose equations in the Math & Chemistry Studio and diagrams in Mermaid Flow."
-            );
-
-            add_slide (
-                "avatar-default-symbolic",
-                "Elrond AI & Bioinformatics",
-                "Connect local GGUF models (llama.cpp), cloud AI providers, Zotero/PubMed citations, and Galaxy workflows—all with isolated Micromamba & renv reproducible environments."
-            );
+            add_ai_setup_slide ();
 
             add_final_slide ();
 
@@ -135,6 +119,9 @@ namespace Imladris.UI {
                 prev_btn.sensitive = (idx > 0);
                 bool is_last = (idx + 1 >= total_slides);
                 next_btn.label = is_last ? "Start Writing" : "Next";
+                if (is_last && skip_btn.has_focus) {
+                    next_btn.grab_focus ();
+                }
                 skip_btn.visible = !is_last;
             });
 
@@ -162,11 +149,77 @@ namespace Imladris.UI {
             carousel.append (status);
         }
 
+        private void add_ai_setup_slide () {
+            var status = new Adw.StatusPage () {
+                icon_name = "system-run-symbolic",
+                title = "Toolchains & Elrond AI",
+                description = "Verify your isolated R, Bioconductor, Python, and Quarto toolchains, and optionally enable local or cloud AI.",
+                hexpand = true,
+                vexpand = true
+            };
+
+            var clamp = new Adw.Clamp () {
+                maximum_size = 480
+            };
+            var group = new Adw.PreferencesGroup ();
+            var sm = Core.SettingsManager.get_default ();
+            bool tc_ready = Core.ToolchainManager.get_default ().is_base_environment_installed ();
+
+            var tc_row = new Adw.ActionRow () {
+                title = "Scientific Toolchains (R / Bioconductor / Python)",
+                subtitle = tc_ready
+                    ? "Base scientific environment is installed and ready"
+                    : "Not installed yet — recommended before running code chunks"
+            };
+            var tc_btn = new Gtk.Button.with_label (tc_ready ? "Manage…" : "Set Up Toolchains…") {
+                valign = Gtk.Align.CENTER
+            };
+            if (!tc_ready) {
+                tc_btn.add_css_class ("suggested-action");
+            }
+            tc_btn.clicked.connect (() => {
+                finish_tour (true, false);
+            });
+            tc_row.add_suffix (tc_btn);
+            group.add (tc_row);
+
+            var ai_switch = new Adw.SwitchRow () {
+                title = "Enable Elrond AI Assistance",
+                subtitle = "Allow AI copilot, inline completions, and diagnostic triage",
+                active = sm.elrond_enabled
+            };
+            ai_switch.notify["active"].connect (() => {
+                sm.elrond_enabled = ai_switch.active;
+            });
+            group.add (ai_switch);
+
+            var detected = Imladris.AI.ElrondEngineController.detect_installed_harnesses ();
+            string harness_summary = (detected.size > 0)
+                ? string.joinv (", ", detected.to_array ())
+                : "None detected yet (use Sulimo local GGUF or Cloud APIs)";
+            var harness_row = new Adw.ActionRow () {
+                title = "Detected AI Harnesses",
+                subtitle = GLib.Markup.escape_text (harness_summary)
+            };
+            var config_btn = new Gtk.Button.with_label ("Configure AI…") {
+                valign = Gtk.Align.CENTER
+            };
+            config_btn.clicked.connect (() => {
+                new UI.AiSettingsDialog ().present (this);
+            });
+            harness_row.add_suffix (config_btn);
+            group.add (harness_row);
+
+            clamp.set_child (group);
+            status.set_child (clamp);
+            carousel.append (status);
+        }
+
         private void add_final_slide () {
             var status = new Adw.StatusPage () {
                 icon_name = "emblem-ok-symbolic",
                 title = "You’re Ready to Explore",
-                description = "Create a new document from the Welcome Dashboard, or configure your isolated R, Python, LaTeX, and Quarto toolchains.",
+                description = "Create a new document or Bioconductor project from the Welcome Dashboard, or configure your isolated R, Python, LaTeX, and Quarto toolchains.",
                 hexpand = true,
                 vexpand = true
             };
@@ -176,6 +229,7 @@ namespace Imladris.UI {
                     halign = Gtk.Align.CENTER
                 };
                 setup_btn.add_css_class ("pill");
+                setup_btn.add_css_class ("suggested-action");
                 setup_btn.clicked.connect (() => {
                     finish_tour (true, false);
                 });

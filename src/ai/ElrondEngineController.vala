@@ -66,6 +66,7 @@ namespace Imladris.AI {
         public signal void statusbar_telemetry_updated (string statusbar_text, bool active);
         public signal void hardware_probe_updated (ElrondHardwareProbeResult result);
         public signal void toast_notification_requested (string message);
+        public signal void harnesses_detected (Gee.ArrayList<string> harnesses);
 
         public bool is_ready { get; private set; default = false; }
         public ElrondMode active_mode { get; private set; default = ElrondMode.AUTO_DETECT; }
@@ -151,8 +152,14 @@ namespace Imladris.AI {
          * Probes localhost for available AI engines and agent harnesses.
          */
         public async void probe_servers_async () {
+            if (probe_cancellable != null) {
+                probe_cancellable.cancel ();
+            }
+            var local_cancellable = new GLib.Cancellable ();
+            probe_cancellable = local_cancellable;
             var settings = SettingsManager.get_default ();
             var mode = settings.elrond_mode;
+            harnesses_detected (detect_installed_harnesses ());
 
             status_updated ("Probing local AI servers & agent harnesses...", true, 0.2);
             statusbar_telemetry_updated ("Elrond: Probing local servers...", true);
@@ -164,46 +171,46 @@ namespace Imladris.AI {
                 connected = yield probe_sulimo_async ();
 
                 // Priority 2: LM Studio (localhost:1234)
-                if (!connected) {
-                    connected = yield probe_local_port_async (ElrondMode.LM_STUDIO, "LM Studio", 1234, "default");
+                if (!connected && !local_cancellable.is_cancelled ()) {
+                    connected = yield probe_local_port_async (ElrondMode.LM_STUDIO, "LM Studio", 1234, "default", local_cancellable);
                 }
 
                 // Priority 3: Colibri / AirLLM / Unsloth / HuggingFace local servers
-                if (!connected) {
-                    connected = yield probe_local_port_async (ElrondMode.COLIBRI, "Colibrì", 11435, "default");
+                if (!connected && !local_cancellable.is_cancelled ()) {
+                    connected = yield probe_local_port_async (ElrondMode.COLIBRI, "Colibrì", 11435, "default", local_cancellable);
                 }
-                if (!connected) {
-                    connected = yield probe_local_port_async (ElrondMode.AIRLLM, "AirLLM", 11436, "default");
+                if (!connected && !local_cancellable.is_cancelled ()) {
+                    connected = yield probe_local_port_async (ElrondMode.AIRLLM, "AirLLM", 11436, "default", local_cancellable);
                 }
-                if (!connected) {
-                    connected = yield probe_local_port_async (ElrondMode.UNSLOTH, "Unsloth", 11437, "default");
+                if (!connected && !local_cancellable.is_cancelled ()) {
+                    connected = yield probe_local_port_async (ElrondMode.UNSLOTH, "Unsloth", 11437, "default", local_cancellable);
                 }
-                if (!connected) {
-                    connected = yield probe_local_port_async (ElrondMode.HUGGINGFACE, "HuggingFace", 11438, "default");
+                if (!connected && !local_cancellable.is_cancelled ()) {
+                    connected = yield probe_local_port_async (ElrondMode.HUGGINGFACE, "HuggingFace", 11438, "default", local_cancellable);
                 }
 
                 // Priority 4: Agent Harnesses (Antigravity agy, Hermes, Pi)
-                if (!connected) {
+                if (!connected && !local_cancellable.is_cancelled ()) {
                     connected = yield probe_antigravity_async ();
                 }
-                if (!connected) {
+                if (!connected && !local_cancellable.is_cancelled ()) {
                     connected = yield probe_cli_harness_async (ElrondMode.HERMES, "Hermes Agent", "hermes");
                 }
-                if (!connected) {
+                if (!connected && !local_cancellable.is_cancelled ()) {
                     connected = yield probe_cli_harness_async (ElrondMode.PI_AGENT, "Pi Agent", "pi");
                 }
             } else if (mode == ElrondMode.SULIMO) {
                 connected = yield probe_sulimo_async ();
             } else if (mode == ElrondMode.LM_STUDIO) {
-                connected = yield probe_local_port_async (ElrondMode.LM_STUDIO, "LM Studio", 1234, "default");
+                connected = yield probe_local_port_async (ElrondMode.LM_STUDIO, "LM Studio", 1234, "default", local_cancellable);
             } else if (mode == ElrondMode.COLIBRI) {
-                connected = yield probe_local_port_async (ElrondMode.COLIBRI, "Colibrì", 11435, "default");
+                connected = yield probe_local_port_async (ElrondMode.COLIBRI, "Colibrì", 11435, "default", local_cancellable);
             } else if (mode == ElrondMode.AIRLLM) {
-                connected = yield probe_local_port_async (ElrondMode.AIRLLM, "AirLLM", 11436, "default");
+                connected = yield probe_local_port_async (ElrondMode.AIRLLM, "AirLLM", 11436, "default", local_cancellable);
             } else if (mode == ElrondMode.UNSLOTH) {
-                connected = yield probe_local_port_async (ElrondMode.UNSLOTH, "Unsloth", 11437, "default");
+                connected = yield probe_local_port_async (ElrondMode.UNSLOTH, "Unsloth", 11437, "default", local_cancellable);
             } else if (mode == ElrondMode.HUGGINGFACE) {
-                connected = yield probe_local_port_async (ElrondMode.HUGGINGFACE, "HuggingFace", 11438, "default");
+                connected = yield probe_local_port_async (ElrondMode.HUGGINGFACE, "HuggingFace", 11438, "default", local_cancellable);
             } else if (mode == ElrondMode.ANTIGRAVITY) {
                 connected = yield probe_antigravity_async ();
             } else if (mode == ElrondMode.HERMES) {
@@ -211,7 +218,11 @@ namespace Imladris.AI {
             } else if (mode == ElrondMode.PI_AGENT) {
                 connected = yield probe_cli_harness_async (ElrondMode.PI_AGENT, "Pi Agent", "pi");
             } else if (mode == ElrondMode.CUSTOM) {
-                connected = yield probe_custom_async (settings.custom_local_endpoint);
+                connected = yield probe_custom_async (settings.custom_local_endpoint, local_cancellable);
+            }
+
+            if (local_cancellable.is_cancelled ()) {
+                return;
             }
 
             if (connected) {
@@ -304,13 +315,14 @@ namespace Imladris.AI {
                     }
                 }
 
+                stop_managed_process_only ();
                 status_updated ("llama-server did not become ready within 15 seconds. Check its startup logs and system memory.", false, 0.0);
                 return false;
             }
 
             string detected_model = "";
             if (yield probe_http_status_ok_async ("http://127.0.0.1:8081/health")) {
-                yield probe_http_endpoint_async ("http://127.0.0.1:8081/v1/models", out detected_model);
+                yield probe_http_endpoint_async ("http://127.0.0.1:8081/v1/models", null, out detected_model);
                 active_mode = ElrondMode.CUSTOM;
                 active_display_name = "Imladris Managed llama.cpp";
                 active_endpoint = "http://127.0.0.1:8081/v1";
@@ -386,7 +398,7 @@ namespace Imladris.AI {
                 }
                 if (yield probe_http_status_ok_async ("http://127.0.0.1:8081/health")) {
                     string detected_model = "";
-                    yield probe_http_endpoint_async ("http://127.0.0.1:8081/v1/models", out detected_model);
+                    yield probe_http_endpoint_async ("http://127.0.0.1:8081/v1/models", null, out detected_model);
                     active_mode = ElrondMode.CUSTOM;
                     active_display_name = "Imladris Managed llama.cpp";
                     active_endpoint = "http://127.0.0.1:8081/v1";
@@ -554,11 +566,11 @@ namespace Imladris.AI {
             return null;
         }
 
-        private async bool probe_local_port_async (ElrondMode target_mode, string display_name, int port, string default_model) {
+        private async bool probe_local_port_async (ElrondMode target_mode, string display_name, int port, string default_model, GLib.Cancellable? parent_cancellable = null) {
             string detected_model = "";
             string ep = "http://127.0.0.1:%d/v1".printf (port);
-            bool ok = yield probe_http_endpoint_async (ep + "/models", out detected_model);
-            if (ok) {
+            bool ok = yield probe_http_endpoint_async (ep + "/models", parent_cancellable, out detected_model);
+            if (ok && (parent_cancellable == null || !parent_cancellable.is_cancelled ())) {
                 active_mode = target_mode;
                 active_display_name = display_name;
                 active_endpoint = ep;
@@ -599,15 +611,20 @@ namespace Imladris.AI {
             return false;
         }
 
-        private async bool probe_custom_async (string custom_endpoint) {
+        private async bool probe_custom_async (string custom_endpoint, GLib.Cancellable? parent_cancellable = null) {
             string ep = custom_endpoint.strip ();
+            if (ep == "") return false;
+            var settings = SettingsManager.get_default ();
+            if (settings.is_airgapped () && !SettingsManager.is_local_url (ep)) {
+                return false;
+            }
             if (ep.has_suffix ("/")) {
                 ep = ep.substring (0, ep.length - 1);
             }
             string models_url = ep.has_suffix ("/v1") ? ep + "/models" : ep + "/v1/models";
             string detected_model = "";
-            bool ok = yield probe_http_endpoint_async (models_url, out detected_model);
-            if (ok) {
+            bool ok = yield probe_http_endpoint_async (models_url, parent_cancellable, out detected_model);
+            if (ok && (parent_cancellable == null || !parent_cancellable.is_cancelled ())) {
                 active_mode = ElrondMode.CUSTOM;
                 active_display_name = "Custom Local Server";
                 active_endpoint = ep;
@@ -617,12 +634,19 @@ namespace Imladris.AI {
             return false;
         }
 
-        private async bool probe_http_endpoint_async (string url, out string detected_model) {
+        private async bool probe_http_endpoint_async (string url, GLib.Cancellable? parent_cancellable, out string detected_model) {
             detected_model = "";
             uint tid = 0;
+            ulong cancel_hid = 0;
+            var cancellable = new Cancellable ();
             try {
+                if (parent_cancellable != null) {
+                    if (parent_cancellable.is_cancelled ()) return false;
+                    cancel_hid = parent_cancellable.cancelled.connect (() => {
+                        cancellable.cancel ();
+                    });
+                }
                 var msg = new Soup.Message ("GET", url);
-                var cancellable = new Cancellable ();
 
                 // Set a 2-second probe deadline to avoid delaying startup
                 tid = Timeout.add (2000, () => {
@@ -638,6 +662,9 @@ namespace Imladris.AI {
                 }
             } catch (Error e) {
             } finally {
+                if (cancel_hid != 0 && parent_cancellable != null) {
+                    parent_cancellable.disconnect (cancel_hid);
+                }
                 if (tid != 0) {
                     Source.remove (tid);
                 }
@@ -656,28 +683,99 @@ namespace Imladris.AI {
                 var obj = root.get_object ();
 
                 // Ollama /api/tags format: {"models": [{"name": "qwen2.5-coder:latest"}]}
-                if (obj.has_member ("models")) {
-                    var arr = obj.get_array_member ("models");
-                    if (arr.get_length () > 0) {
-                        var first = arr.get_object_element (0);
-                        if (first.has_member ("name")) {
-                            return first.get_string_member ("name");
+                if (obj.has_member ("models") && !obj.get_null_member ("models")) {
+                    var models_node = obj.get_member ("models");
+                    if (models_node != null && models_node.get_node_type () == Json.NodeType.ARRAY) {
+                        var arr = models_node.get_array ();
+                        if (arr.get_length () > 0) {
+                            var elem = arr.get_element (0);
+                            if (elem != null && elem.get_node_type () == Json.NodeType.OBJECT) {
+                                var first = elem.get_object ();
+                                if (first.has_member ("name") && !first.get_null_member ("name")) {
+                                    var name_node = first.get_member ("name");
+                                    if (name_node != null && name_node.get_node_type () == Json.NodeType.VALUE) {
+                                        return name_node.get_string () ?? "";
+                                    }
+                                }
+                            }
                         }
                     }
                 }
 
                 // OpenAI /v1/models format: {"data": [{"id": "model-id"}]}
-                if (obj.has_member ("data")) {
-                    var arr = obj.get_array_member ("data");
-                    if (arr.get_length () > 0) {
-                        var first = arr.get_object_element (0);
-                        if (first.has_member ("id")) {
-                            return first.get_string_member ("id");
+                if (obj.has_member ("data") && !obj.get_null_member ("data")) {
+                    var data_node = obj.get_member ("data");
+                    if (data_node != null && data_node.get_node_type () == Json.NodeType.ARRAY) {
+                        var arr = data_node.get_array ();
+                        if (arr.get_length () > 0) {
+                            var elem = arr.get_element (0);
+                            if (elem != null && elem.get_node_type () == Json.NodeType.OBJECT) {
+                                var first = elem.get_object ();
+                                if (first.has_member ("id") && !first.get_null_member ("id")) {
+                                    var id_node = first.get_member ("id");
+                                    if (id_node != null && id_node.get_node_type () == Json.NodeType.VALUE) {
+                                        return id_node.get_string () ?? "";
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             } catch (Error e) {}
             return "";
+        }
+
+        /**
+         * Safely resolves the Orca.dev CLI (`orca-ide`) without colliding with `/usr/bin/orca` (GNOME Screen Reader).
+         */
+        public static string? find_orca_ide_binary () {
+            string? by_name = GLib.Environment.find_program_in_path ("orca-ide");
+            if (by_name != null && GLib.FileUtils.test (by_name, GLib.FileTest.IS_EXECUTABLE)) {
+                return by_name;
+            }
+            string shim = GLib.Path.build_filename (
+                GLib.Environment.get_home_dir (), ".config", "orca", "linux-orca-cli-shim", "orca"
+            );
+            if (GLib.FileUtils.test (shim, GLib.FileTest.IS_EXECUTABLE)) {
+                return shim;
+            }
+            string opt_bin = "/opt/Orca/resources/bin/orca-ide";
+            if (GLib.FileUtils.test (opt_bin, GLib.FileTest.IS_EXECUTABLE)) {
+                return opt_bin;
+            }
+            return null;
+        }
+
+        public static string get_orca_daemon_url () {
+            string? env_url = GLib.Environment.get_variable ("ORCA_DAEMON_URL");
+            if (env_url != null && env_url.strip ().length > 0) {
+                return env_url.strip ();
+            }
+            return "http://127.0.0.1:9477";
+        }
+
+        private static bool is_cli_harness_installed (string bin_name) {
+            string? p = GLib.Environment.find_program_in_path (bin_name);
+            if (p != null && GLib.FileUtils.test (p, GLib.FileTest.IS_EXECUTABLE)) {
+                return true;
+            }
+            string local_bin = GLib.Path.build_filename (GLib.Environment.get_home_dir (), ".local", "bin", bin_name);
+            return GLib.FileUtils.test (local_bin, GLib.FileTest.IS_EXECUTABLE);
+        }
+
+        /**
+         * Automatically recognizes installed AI coding agent harnesses on the system.
+         */
+        public static Gee.ArrayList<string> detect_installed_harnesses () {
+            var found = new Gee.ArrayList<string> ();
+            if (find_agy_binary () != null) found.add ("Antigravity (agy)");
+            if (find_orca_ide_binary () != null) found.add ("Orca IDE (orca-ide)");
+            if (is_cli_harness_installed ("claude")) found.add ("Claude Code (claude)");
+            if (is_cli_harness_installed ("codex")) found.add ("OpenAI Codex (codex)");
+            if (is_cli_harness_installed ("hermes")) found.add ("Hermes Agent (hermes)");
+            if (is_cli_harness_installed ("pi")) found.add ("Pi Agent (pi)");
+            if (is_cli_harness_installed ("opencode")) found.add ("OpenCode (opencode)");
+            return found;
         }
 
         /**
@@ -942,34 +1040,49 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
                 );
             }
 
-            if (active_mode == ElrondMode.ANTIGRAVITY) {
-                string full_prompt = system_prompt + "\n\n" + user_context;
-                string agy_out = yield run_agy_prompt_async (full_prompt, cancellable);
-                if (on_token != null && agy_out.length > 0) {
-                    on_token (agy_out);
+            var settings = SettingsManager.get_default ();
+            if (active_mode == ElrondMode.ANTIGRAVITY || active_mode == ElrondMode.HERMES || active_mode == ElrondMode.PI_AGENT) {
+                if (settings.is_airgapped ()) {
+                    throw new IOError.PERMISSION_DENIED (
+                        "Air-Gapped Mode is active: external CLI agent harnesses are blocked."
+                    );
                 }
-                return agy_out;
-            }
-            if (active_mode == ElrondMode.HERMES) {
-                string full_prompt = system_prompt + "\n\n" + user_context;
-                string h_out = yield run_cli_harness_prompt_async ("hermes", full_prompt, cancellable);
-                if (on_token != null && h_out.length > 0) {
-                    on_token (h_out);
+                string safe_sys = settings.phi_data_lock ? AiClient.redact_phi_pii (system_prompt) : system_prompt;
+                string safe_ctx = settings.phi_data_lock ? AiClient.redact_phi_pii (user_context) : user_context;
+                string full_prompt = safe_sys + "\n\n" + safe_ctx;
+
+                string out_str;
+                if (active_mode == ElrondMode.ANTIGRAVITY) {
+                    out_str = yield run_agy_prompt_async (full_prompt, cancellable);
+                } else if (active_mode == ElrondMode.HERMES) {
+                    out_str = yield run_cli_harness_prompt_async ("hermes", full_prompt, cancellable);
+                } else {
+                    out_str = yield run_cli_harness_prompt_async ("pi", full_prompt, cancellable);
                 }
-                return h_out;
-            }
-            if (active_mode == ElrondMode.PI_AGENT) {
-                string full_prompt = system_prompt + "\n\n" + user_context;
-                string p_out = yield run_cli_harness_prompt_async ("pi", full_prompt, cancellable);
-                if (on_token != null && p_out.length > 0) {
-                    on_token (p_out);
+                if (on_token != null && out_str.length > 0) {
+                    on_token (out_str);
                 }
-                return p_out;
+                return out_str;
             }
+
+            if (active_endpoint.length > 0 && !SettingsManager.is_local_url (active_endpoint)) {
+                if (settings.is_airgapped ()) {
+                    throw new IOError.PERMISSION_DENIED (
+                        "Air-Gapped Mode is active: non-local AI endpoint '%s' is blocked.",
+                        active_endpoint
+                    );
+                }
+            }
+            string safe_system = (settings.phi_data_lock && !SettingsManager.is_local_url (active_endpoint))
+                ? AiClient.redact_phi_pii (system_prompt)
+                : system_prompt;
+            string safe_user = (settings.phi_data_lock && !SettingsManager.is_local_url (active_endpoint))
+                ? AiClient.redact_phi_pii (user_context)
+                : user_context;
 
             bool use_stream = (on_token != null);
             string payload = build_chat_payload (
-                system_prompt, user_context, level.get_max_tokens (), use_stream, history
+                safe_system, safe_user, level.get_max_tokens (), use_stream, history
             );
 
             string completions_url = active_endpoint.has_suffix ("/chat/completions")
@@ -981,12 +1094,13 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
 
             if (use_stream) {
                 InputStream stream = yield soup_session.send_async (msg, Priority.DEFAULT, cancellable);
-                if (msg.status_code != Soup.Status.OK) {
+                if (msg.status_code < 200 || msg.status_code >= 300) {
                     throw new IOError.FAILED ("Local AI server error (HTTP %u: %s)", msg.status_code, msg.reason_phrase);
                 }
 
                 var dis = new DataInputStream (stream);
                 var full_sb = new StringBuilder ();
+                string? stream_err_msg = null;
                 string? line;
                 while ((line = yield dis.read_line_async (Priority.DEFAULT, cancellable)) != null) {
                     string trimmed = line.strip ();
@@ -1003,6 +1117,18 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
                         var root = parser.get_root ();
                         if (root == null || root.get_node_type () != Json.NodeType.OBJECT) continue;
                         var obj = root.get_object ();
+                        if (obj.has_member ("error") && !obj.get_null_member ("error")) {
+                            var err_node = obj.get_member ("error");
+                            if (err_node.get_node_type () == Json.NodeType.OBJECT) {
+                                var eobj = err_node.get_object ();
+                                if (eobj.has_member ("message") && !eobj.get_null_member ("message")) {
+                                    stream_err_msg = eobj.get_string_member ("message");
+                                }
+                            } else if (err_node.get_node_type () == Json.NodeType.VALUE) {
+                                stream_err_msg = err_node.get_string ();
+                            }
+                            if (stream_err_msg != null) break;
+                        }
                         if (!obj.has_member ("choices") || obj.get_null_member ("choices")) continue;
                         var choices = obj.get_array_member ("choices");
                         if (choices.get_length () == 0) continue;
@@ -1030,11 +1156,14 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
                         // Ignore malformed SSE chunk and continue reading stream
                     }
                 }
+                if (stream_err_msg != null) {
+                    throw new IOError.FAILED ("Local AI stream error: %s", stream_err_msg);
+                }
                 return full_sb.str;
             }
 
             Bytes bytes = yield soup_session.send_and_read_async (msg, Priority.DEFAULT, cancellable);
-            if (msg.status_code != Soup.Status.OK) {
+            if (msg.status_code < 200 || msg.status_code >= 300) {
                 throw new IOError.FAILED ("Local AI server error (HTTP %u: %s)", msg.status_code, msg.reason_phrase);
             }
 

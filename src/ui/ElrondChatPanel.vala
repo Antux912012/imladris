@@ -454,6 +454,7 @@ namespace Imladris.UI {
                 }
 
                 string response = "";
+                var target_session = active_session;
                 if (controller.is_ready) {
                     var stream_sb = new StringBuilder ();
                     bool stream_dirty = false;
@@ -469,13 +470,16 @@ namespace Imladris.UI {
                     });
 
                     try {
+                        string doc_narrative = (!composer.has_context_kind (ElrondContextKind.ACTIVE_FILE) ||
+                            combined_prompt.contains ("[ACTIVE_FILE:"))
+                            ? ""
+                            : doc_page.get_clean_source_text ();
                         response = yield controller.write_with_elrond_stream_async (
                             doc_page.doc_type,
-                            composer.has_context_kind (ElrondContextKind.ACTIVE_FILE)
-                                ? doc_page.get_clean_source_text () : "",
+                            doc_narrative,
                             env_summary,
                             combined_prompt,
-                            active_session.turns,
+                            target_session.turns,
                             (delta) => {
                                 stream_sb.append (delta);
                                 stream_dirty = true;
@@ -498,11 +502,12 @@ namespace Imladris.UI {
 
                 ensure_inline_regexes ();
                 assistant_msg.finish_response (response, cached_code_rx, cached_bold_rx);
+                this.announce ("Elrond AI response ready", Gtk.AccessibleAnnouncementPriority.MEDIUM);
 
-                active_session.turns.add (new ElrondChatTurn ("user", prompt));
-                active_session.turns.add (new ElrondChatTurn ("assistant", response));
-                while (active_session.turns.size > 16) {
-                    active_session.turns.remove_at (0);
+                target_session.turns.add (new ElrondChatTurn ("user", prompt));
+                target_session.turns.add (new ElrondChatTurn ("assistant", response));
+                while (target_session.turns.size > 16) {
+                    target_session.turns.remove_at (0);
                 }
             } catch (GLib.Error e) {
                 ensure_inline_regexes ();

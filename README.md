@@ -8,10 +8,10 @@ SPDX-License-Identifier: Apache-2.0
 </p>
 
 <h1 align="center">Imladris</h1>
-<h3 align="center">Native Linux Scientific Workbench &amp; Polyglot Notebook Studio</h3>
+<h3 align="center">Native GTK4 R, Python, Bioconductor &amp; Quarto IDE</h3>
 
 <p align="center">
-  <em>Compiled Vala/GTK4 scientific IDE for biostatistics, genomics, qualitative research, and reproducible technical publishing—engineered for low memory overhead, offline/air-gapped governance, and cryptographic GxP provenance.</em>
+  <em><strong>&lt; 120 MB idle RAM</strong> · <strong>&lt; 0.6s cold startup</strong> · <strong>Air-Gapped &amp; GxP Provenance</strong> — A compiled Vala/GTK4 scientific workbench for biostatistics, bioinformatics, and reproducible technical publishing without Electron overhead.</em>
 </p>
 
 <p align="center">
@@ -19,15 +19,15 @@ SPDX-License-Identifier: Apache-2.0
   <a href="https://flatpark.org/apps/io.github.Antux912012.Imladris/"><img src="https://img.shields.io/badge/Flatpark-io.github.Antux912012.Imladris-4B89AC?style=flat-square&logo=flatpak&logoColor=white" alt="Flatpark"></a>
   <a href="https://snapcraft.io/imladris"><img src="https://snapcraft.io/en/dark/install.svg" alt="Get it from the Snap Store" height="24"></a>
   <a href="https://github.com/Antux912012/imladris/wiki"><img src="https://img.shields.io/badge/Docs-Technical%20Wiki-5E81AC?style=flat-square&logo=readthedocs&logoColor=white" alt="Technical Wiki"></a>
-  <a href="https://github.com/Antux912012/imladris/releases/tag/v0.47.2"><img src="https://img.shields.io/badge/Release-v0.47.2-blue?style=flat-square" alt="Release v0.47.2"></a>
+  <a href="https://github.com/Antux912012/imladris/releases/tag/v0.49.0"><img src="https://img.shields.io/badge/Release-v0.49.0-blue?style=flat-square" alt="Release v0.49.0"></a>
   <a href="https://github.com/Antux912012/imladris-on-web"><img src="https://img.shields.io/badge/Sister%20Project-Imladris%20on%20Web-2496ED?style=flat-square" alt="Imladris on Web"></a>
-  <img src="https://img.shields.io/badge/GTK4%20%2F%20Libadwaita-1.5%2B-blue?style=flat-square" alt="Toolkit">
-  <img src="https://img.shields.io/badge/License-Apache--2.0%20(Open--Core)-brightgreen?style=flat-square" alt="License">
+  <img src="https://img.shields.io/badge/GTK4%204.18%2B%20%2F%20Libadwaita-1.8%2B-blue?style=flat-square" alt="Toolkit">
+  <img src="https://img.shields.io/badge/License-Apache--2.0-brightgreen?style=flat-square" alt="License">
 </p>
 
 <p align="center">
   <strong><a href="https://antux912012.github.io/imladris/">Landing Page</a></strong> ·
-  <strong><a href="https://github.com/Antux912012/imladris/releases/tag/v0.47.2">Download v0.47.2 (.deb / .rpm / Flatpak / AUR / NixOS)</a></strong> ·
+  <strong><a href="https://github.com/Antux912012/imladris/releases/tag/v0.49.0">Download v0.49.0 (.deb / .rpm / Flatpak / AUR / NixOS)</a></strong> ·
   <strong><a href="https://github.com/Antux912012/imladris-on-web">Imladris on Web (Self-Hosted)</a></strong> ·
   <strong><a href="https://github.com/Antux912012/imladris/wiki">Technical Wiki</a></strong> ·
   <strong><a href="docs/paper/imladris-scientific-paper.qmd">Scientific Paper</a></strong> ·
@@ -47,76 +47,17 @@ Scientific computing teams in pharma, biotech, academia, and regulated R&amp;D f
 
 For teams requiring browser-based multi-user co-authoring, inline peer review, and container orchestration on lab or university servers, see the self-hosted sister project **[Imladris on Web](https://github.com/Antux912012/imladris-on-web)** (with offline-first sync).
 
-| Operational Dimension | Electron / JVM Desktop IDEs | Imladris (`v0.47.2`) |
+| Operational Dimension | Electron / JVM Desktop IDEs | Imladris (`v0.49.0`) |
 | :--- | :--- | :--- |
 | **Idle Memory Footprint** | 1.2–2.5 GB RAM | **&lt; 120 MB RAM** (native Vala/GTK4 binary) |
 | **Cold Startup Latency** | 4.0–9.0 seconds | **&lt; 0.6 seconds** |
 | **GPU &amp; Renderer Resilience** | Chromium GPU process overhead | Haswell (Intel 4th-Gen) to modern GPU `GSK_RENDERER` guard |
 | **AI &amp; Data Governance** | Cloud-coupled subscriptions | Local `llama.cpp`/Ollama/LM Studio, Air-Gapped Mode, PHI/PII Lock, `/etc/imladris/policy.json`, opt-in Cloud failover |
 | **Workbench Ergonomics** | Fixed IDE chrome | Dual-mode: Focus Writer (`.md`/`.html`/`.rtf`) + 4-Quadrant / 6-Quadrant Workbench (`.qmd`/`.Rmd`/`.ipynb`/`.R`/`.py`) |
-| **Clinical &amp; Genomic Tooling** | External calculators &amp; manual downloads | **Elbereth** (ICH E9 / CDISC), **Arekyer** (Galaxy Project), **Taniquetil** (AlphaFold), **Yavanna** (UniProt/Ensembl/RT-qPCR) |
-| **Audit &amp; Portability** | Machine-local state drift | Cryptographic SHA-256 `<document>.provenance.lock.json`, `.Rproj`, `.mallorn` bundles, `renv`/`.venv`/micromamba |
+| **Clinical &amp; Genomic Tooling** | External calculators &amp; manual downloads | **Clinical Biostatistics (Elbereth)** (ICH E9 / CDISC), **Galaxy Workflow Bridge (Arekyer)**, **AlphaFold 3D Viewer (Taniquetil)**, **Bio-Entity &amp; RT-qPCR (Yavanna)** |
+| **Audit &amp; Portability** | Machine-local state drift | Cryptographic SHA-256 `<document>.provenance.lock.json`, `.Rproj`, `.mallorn` bundles, `renv`/`.venv`/micromamba, **Bioconductor** |
 
-> **Trademark &amp; Affiliation Notice:** Imladris is an independent open-source software project. It is not affiliated with, sponsored by, or endorsed by Posit PBC, RStudio, Project Jupyter, or the Galaxy Project.
-
----
-
-## What's New in v0.47.2 (and Recent Highlights)
-
-### Coding View, PTY Terminal, Git & Lazy LSP (`v0.47.2`)
-* **Coding View (`Ctrl+Alt+3`)**: Familiar 3-column VS Code / Codium / Zed layout (`LayoutTopology.CODING_IDE`) alongside 4-Quadrant, 6-Quadrant Ultrawide, and Focus Mode.
-* **Embedded POSIX PTY Terminal (`pty_native.c` + `TerminalPanel`)**: Interactive `xterm-256color` shell (`bash`/`zsh`, `ssh`, `conda`, `squeue`) with non-blocking async I/O, ANSI SGR colors, `Ctrl+C` (`SIGINT`), and lazy spawn on `map`.
-* **Git Source Control Panel (`GitService` + `GitPanel`)**: Branch switcher, ahead/behind badges, stage/unstage/discard, `Ctrl+Enter` commit, pull/push, and `GtkSource.View` unified diff viewer.
-* **Lazy LSP Client (`LspClient`)**: Auto-discovers `pyright-langserver`, `pylsp`, `ruff`, and `R languageserver` on demand with JSON-RPC 2.0 completion & `publishDiagnostics`.
-* **Remote-SSH / SSHFS & HPC Slurm Bridge (`Ctrl+Alt+H`)**: Connect to university/institute HPC login nodes, mount remote workspaces via SSHFS, and monitor live `squeue` jobs.
-* **Taniquetil 3D Structure Viewer & Pantone Colors Plugin**: Interactive offline 3D C-alpha pLDDT protein viewer (`Structure3DWindow`) and the `pantone-colors-theme` plugin (Aqua Splash, Blue Navy, Viva Magenta, Very Peri, Mocha Mousse, etc.).
-
-### Qualitative Analysis Engine (`v0.47.2`)
-* **Plain-Text Coding &amp; ALCOA+ Provenance**: Stores inline Pandoc `{.qual}` spans backed by an SQLite WAL sidecar (`.imladris-qual.db`), SHA-256 Source Data Verification (SDV), and an immutable ALCOA+ `audit_log`.
-* **Blinded Dual-Coding &amp; Evidence Matrix**: Includes a Blinded Dual-Coding mode, a hierarchical Codebook Sidebar, and a virtualized Evidence Matrix with Quarto, CSV, and TSV export.
-* **Biostatistical Agreement &amp; Enrichment**: Computes Cohen's Kappa, Fleiss' Kappa, Krippendorff's Alpha, Fisher's Exact enrichment, and Thematic Saturation Curves natively.
-
-### Bidirectional Cytoscape Bridge &amp; Native Graph View (`v0.47.2`)
-* **CyREST &amp; Exchange Formats**: Connects bidirectionally to Cytoscape over CyREST (`localhost:1234`) with lossless CX2 and GraphML exchange.
-* **Native GTK4/Cairo Qualitative Graph View**: Renders interactive concept and co-occurrence graphs directly inside the workbench without external runtime overhead.
-
-### 11-Domain Help &amp; Documentation Hub (`v0.47.2`)
-* **Offline-First Reference**: Provides an 11-domain Help &amp; Documentation Hub with manual ETag updates, a SHA-256-verified offline cache, and `F1` symbol lookup.
-* **Hardware Renderer Guard**: Includes the Haswell-to-modern `GSK_RENDERER` guard for stable rendering on Intel 4th-Gen through current GPUs.
-
-### Recent Highlights (`v0.43.0`–`v0.47.2`)
-* **Threaded Review Notes Sidebar (`Ctrl+Alt+M` / `Ctrl+Shift+R`)**: Left/right collapsible peer-review sidebar anchored to line ranges via `Gtk.TextMark` and gutter badges, persisted in `.imladris/reviews/*.comments.json` sidecars with fuzzy re-anchoring, multi-reviewer merge, and Markdown rebuttal export.
-* **18 Ptyxis / Rewaita Color Palettes**: Light and dark workspace palettes paired with GNOME Accent Colors and Eye-Friendly sepia mode.
-* **6-Quadrant Ultrawide &amp; Multi-Screen Popouts**: Supports 6-quadrant ultrawide layouts, persistent multi-screen independent panel popouts, and a Panel Manager.
-* **DOCX Export &amp; Bio-DataGrid Inspection**: Adds DOCX export alongside Polars, AnnData, Seurat, and `DESeqDataSet` DataGrid inspection with column pagination, `.gz`/`.vcf`/`.bed`/`.gtf` preview, and multi-species Ensembl resolution in Yavanna.
-
----
-
-## Domain Capabilities
-
-### Clinical Biostatistics &amp; Regulated R&amp;D
-* **GxP Provenance Lockfiles**: Generates cryptographic SHA-256 provenance manifests (`<document>.provenance.lock.json`) on export.
-* **Elbereth Biostatistics (`Imladris.Bridges.Elbereth`)**: ICH E9 sample size and statistical power models (Two-Sample Continuous, Proportions with Casagrande-Pike correction, Schoenfeld Log-Rank Survival, and unequal-allocation R verification) with Cairo power curves and CDISC ADSL Table 1 / ADTTE Kaplan-Meier / Cox regression code generation.
-* **Enterprise Policy Controls**: Air-Gapped Mode, PHI/PII Data Lock, `/etc/imladris/policy.json` administrator lock enforcement, offline readiness verification, and explicit MCP read-only/audit controls (`IMLADRIS_MCP_READONLY=1`, `IMLADRIS_MCP_AUDIT=1`).
-
-### Bioinformatics &amp; Structural Biology
-* **Arekyer Galaxy Bridge (`Imladris.Bridges.Arekyer`)**: Connects to `usegalaxy.eu`, `usegalaxy.org`, or `usegalaxy.org.au` with `libsecret-1` credential storage to inspect history datasets and inject reproducible `httr2` / `pandas` retrieval code.
-* **Taniquetil AlphaFold Bridge (`Imladris.Bridges.Taniquetil`)**: Searches AlphaFold DB / PDB structures, plots per-residue pLDDT confidence, and generates R (`bio3d`) or Python (`biotite`) analysis blocks.
-* **Yavanna Bio-Entity &amp; RT-qPCR Studio (`Imladris.Bridges.Yavanna`)**: Queries UniProtKB and multi-species Ensembl (including GRCh38) alongside oligo length, GC%, melting temperature ($T_m$), and molecular weight calculations.
-
-### Data Science, Polyglot Notebooks &amp; Technical Publishing
-* **Dual-Mode Workbench**:
-  * **Focus Mode**: Distraction-free authoring for `.md`, `.html`, and WYSIWYG `.rtf` (`RtfCodec` + `RtfEditorView`).
-  * **4-Quadrant / 6-Quadrant Workbench (`RStudioDockGrid`)**: GtkSourceView 5 editor (Q1), persistent R/Python/Julia/SQL/Bash REPLs (Q2), Environment/Outline/Citations/Galaxy inspector (Q3), and File Browser/Cairo Plots/Packages/WebKitGTK 6.0 Preview/Shiny viewer (Q4).
-* **Lossless Notebook &amp; Project Parity**: Round-trip `.ipynb` (`nbformat` 4.5) preserving cell IDs, execution counts, outputs, and metadata; 1:1 `.Rproj` compatibility; `.mallorn` (`tar.zst`/`zip`) project bundles; `renv`/`.venv`/micromamba environment management.
-* **Polyglot IntelliSense &amp; Authoring Tools**: Live `refilter()` with fuzzy highlighting (`Ctrl+Space`), `@fig-*`/`@tbl-*`/`@sec-*`/`@eq-*` cross-references, R `library()` and named argument completion, live REPL DataFrame column discovery (`$` / `.`), Quick Table Picker (`Ctrl+Alt+T`), Natural Math &amp; Chemistry (`Ctrl+M`), and bi-directional Mermaid Flow Studio (`Ctrl+Shift+D`).
-* **Publisher &amp; Presentation Templates**: Built-in templates for IEEE, ACM (`acmart`), Springer LNCS (`llncs`), Elsevier (`elsarticle`), Nature, PLOS ONE, APS (`revtex4-2`), NeurIPS, ICML, MDPI, and Beamer/Quarto/Marp/Reveal.js/Slidev/Typst decks.
-* **Multi-Format Export (`ExportService` + `export_native.c`)**: Built-in Cairo + Pango A4 vector PDF renderer, zero-dependency zlib PKZIP OASIS ODT/ODP packagers, RTF serializer, and headless Quarto/RMarkdown/Pandoc/LaTeX compilation for **DOCX**, HTML, PDF, RevealJS, Beamer, and Typst.
-
-### <img src="data/icons/hicolor/256x256/apps/ai-elrond.png" alt="Elrond AI" width="22" height="22"> Elrond AI &amp; Hardware Auto-Optimizer
-* **Hardware Auto-Optimizer (`ElrondHardwareProbe`, `ElrondOptimizer`)**: Probes `llama-server --list-devices`, `/proc/meminfo`, and CPU cores across 5 tiers (NVIDIA, AMD, Intel Arc, iGPU, CPU), with 15-second `/health` crash recovery and automatic CPU fallback.
-* **Local Offline &amp; Cloud Failover**: Manages ten curated Hugging Face GGUF presets via `llama-server` plus Ollama/LM Studio, or opt-in cloud providers (Gemini with account model discovery, Claude, OpenAI, GitHub Copilot OAuth, Groq, Cerebras, OpenRouter `:free`, GitHub Models) with HTTP 429 failover.
-* **Direct Editor Writing (`Ctrl+Shift+E`)**: Streams code directly into active chunks or selections with inline diff preview, preserving Quarto `#|` options and supporting single-step `Ctrl+Z` undo.
+> **Trademark &amp; Affiliation Notice:** Imladris is an independent open-source project and is not affiliated with, sponsored by, or endorsed by Posit PBC (RStudio, Quarto), Project Jupyter, Bioconductor, the Galaxy Project, Cytoscape, GitHub/Microsoft (GitHub Copilot, VS Code), Google DeepMind / EMBL-EBI (AlphaFold), Ollama, LM Studio, or Zotero.
 
 ---
 
@@ -149,6 +90,65 @@ For teams requiring browser-based multi-user co-authoring, inline peer review, a
     </td>
   </tr>
 </table>
+
+---
+
+## What's New in v0.49.0 (and Recent Highlights)
+
+### Coding View, PTY Terminal, Git & Lazy LSP (`v0.49.0`)
+* **Coding View (`Ctrl+Alt+3`)**: Familiar 3-column VS Code / Codium / Zed layout (`LayoutTopology.CODING_IDE`) alongside 4-Quadrant, 6-Quadrant Ultrawide, and Focus Mode.
+* **Embedded POSIX PTY Terminal (`pty_native.c` + `TerminalPanel`)**: Interactive `xterm-256color` shell (`bash`/`zsh`, `ssh`, `conda`, `squeue`) with non-blocking async I/O, ANSI SGR colors, `Ctrl+C` (`SIGINT`), and lazy spawn on `map`.
+* **Git Source Control Panel (`GitService` + `GitPanel`)**: Branch switcher, ahead/behind badges, stage/unstage/discard, `Ctrl+Enter` commit, pull/push, and `GtkSource.View` unified diff viewer.
+* **Lazy LSP Client (`LspClient`)**: Auto-discovers `pyright-langserver`, `pylsp`, `ruff`, and `R languageserver` on demand with JSON-RPC 2.0 completion & `publishDiagnostics`.
+* **Remote-SSH / SSHFS & HPC Slurm Bridge (`Ctrl+Alt+H`)**: Connect to university/institute HPC login nodes, mount remote workspaces via SSHFS, and monitor live `squeue` jobs.
+* **AlphaFold 3D Structure Viewer (Taniquetil) &amp; Editorial Color Swatches**: Interactive offline 3D C-alpha pLDDT protein viewer (`Structure3DWindow`) and the `editorial-color-themes` plugin (Coastal Aqua, Deep Navy, Crimson Berry, Periwinkle, Terracotta Coral, Warm Mocha, etc.).
+
+### Qualitative Analysis Engine (`v0.49.0`)
+* **Plain-Text Coding &amp; ALCOA+ Provenance**: Stores inline Pandoc `{.qual}` spans backed by an SQLite WAL sidecar (`.imladris-qual.db`), SHA-256 Source Data Verification (SDV), and an immutable ALCOA+ `audit_log`.
+* **Blinded Dual-Coding &amp; Evidence Matrix**: Includes a Blinded Dual-Coding mode, a hierarchical Codebook Sidebar, and a virtualized Evidence Matrix with Quarto, CSV, and TSV export.
+* **Biostatistical Agreement &amp; Enrichment**: Computes Cohen's Kappa, Fleiss' Kappa, Krippendorff's Alpha, Fisher's Exact enrichment, and Thematic Saturation Curves natively.
+
+### Bidirectional Cytoscape Bridge &amp; Native Graph View (`v0.49.0`)
+* **CyREST &amp; Exchange Formats**: Connects bidirectionally to Cytoscape over CyREST (`localhost:1234`) with lossless CX2 and GraphML exchange.
+* **Native GTK4/Cairo Qualitative Graph View**: Renders interactive concept and co-occurrence graphs directly inside the workbench without external runtime overhead.
+
+### 11-Domain Help &amp; Documentation Hub (`v0.49.0`)
+* **Offline-First Reference**: Provides an 11-domain Help &amp; Documentation Hub with manual ETag updates, a SHA-256-verified offline cache, and `F1` symbol lookup.
+* **Hardware Renderer Guard**: Includes the Haswell-to-modern `GSK_RENDERER` guard for stable rendering on Intel 4th-Gen through current GPUs.
+
+### Recent Highlights (`v0.43.0`–`v0.49.0`)
+* **Threaded Review Notes Sidebar (`Ctrl+Alt+M` / `Ctrl+Shift+R`)**: Left/right collapsible peer-review sidebar anchored to line ranges via `Gtk.TextMark` and gutter badges, persisted in `.imladris/reviews/*.comments.json` sidecars with fuzzy re-anchoring, multi-reviewer merge, and Markdown rebuttal export.
+* **18 Ptyxis / Rewaita Color Palettes**: Light and dark workspace palettes paired with GNOME Accent Colors and Eye-Friendly sepia mode.
+* **6-Quadrant Ultrawide &amp; Multi-Screen Popouts**: Supports 6-quadrant ultrawide layouts, persistent multi-screen independent panel popouts, and a Panel Manager.
+* **DOCX Export &amp; Bio-DataGrid Inspection**: Adds DOCX export alongside Polars, AnnData, Seurat, and `DESeqDataSet` DataGrid inspection with column pagination, `.gz`/`.vcf`/`.bed`/`.gtf` preview, and multi-species Ensembl resolution in Yavanna.
+
+---
+
+## Domain Capabilities
+
+### Clinical Biostatistics &amp; Regulated R&amp;D
+* **GxP Provenance Lockfiles**: Generates cryptographic SHA-256 provenance manifests (`<document>.provenance.lock.json`) on export.
+* **Clinical Biostatistics (Elbereth / `Imladris.Bridges.Elbereth`)**: ICH E9 sample size and statistical power models (Two-Sample Continuous, Proportions with Casagrande-Pike correction, Schoenfeld Log-Rank Survival, and unequal-allocation R verification) with Cairo power curves and CDISC ADSL Table 1 / ADTTE Kaplan-Meier / Cox regression code generation.
+* **Enterprise Policy Controls**: Air-Gapped Mode, PHI/PII Data Lock, `/etc/imladris/policy.json` administrator lock enforcement, offline readiness verification, and explicit MCP read-only/audit controls (`IMLADRIS_MCP_READONLY=1`, `IMLADRIS_MCP_AUDIT=1`).
+
+### Bioinformatics &amp; Structural Biology
+* **Galaxy Workflow Bridge (Arekyer / `Imladris.Bridges.Arekyer`)**: Connects to `usegalaxy.eu`, `usegalaxy.org`, or `usegalaxy.org.au` with `libsecret-1` credential storage to inspect history datasets and inject reproducible `httr2` / `pandas` retrieval code.
+* **AlphaFold 3D &amp; Sequence Bridge (Taniquetil / `Imladris.Bridges.Taniquetil`)**: Searches AlphaFold DB / PDB structures, plots per-residue pLDDT confidence, and generates R (`bio3d`) or Python (`biotite`) analysis blocks.
+* **Bio-Entity &amp; RT-qPCR Studio (Yavanna / `Imladris.Bridges.Yavanna`)**: Queries UniProtKB and multi-species Ensembl (including GRCh38) alongside oligo length, GC%, melting temperature ($T_m$), and molecular weight calculations.
+
+### Data Science, Polyglot Notebooks &amp; Technical Publishing
+* **Dual-Mode Workbench**:
+  * **Focus Mode**: Distraction-free authoring for `.md`, `.html`, and WYSIWYG `.rtf` (`RtfCodec` + `RtfEditorView`).
+  * **4-Quadrant / 6-Quadrant Workbench (`RStudioDockGrid`)**: GtkSourceView 5 editor (Q1), persistent R/Python/Julia/SQL/Bash REPLs (Q2), Environment/Outline/Citations/Galaxy inspector (Q3), and File Browser/Cairo Plots/Packages/WebKitGTK 6.0 Preview/Shiny viewer (Q4).
+* **Lossless Notebook &amp; Project Parity**: Round-trip `.ipynb` (`nbformat` 4.5) preserving cell IDs, execution counts, outputs, and metadata; 1:1 `.Rproj` compatibility; `.mallorn` (`tar.zst`/`zip`) project bundles; `renv`/`.venv`/micromamba environment management.
+* **Polyglot IntelliSense &amp; Authoring Tools**: Live `refilter()` with fuzzy highlighting (`Ctrl+Space`), `@fig-*`/`@tbl-*`/`@sec-*`/`@eq-*` cross-references, R `library()` and named argument completion, live REPL DataFrame column discovery (`$` / `.`), Quick Table Picker (`Ctrl+Alt+T`), Natural Math &amp; Chemistry (`Ctrl+M`), and bi-directional Mermaid Flow Studio (`Ctrl+Shift+D`).
+* **Publisher &amp; Presentation Templates**: Built-in templates for IEEE, ACM (`acmart`), Springer LNCS (`llncs`), Elsevier (`elsarticle`), Nature, PLOS ONE, APS (`revtex4-2`), NeurIPS, ICML, MDPI, and Beamer/Quarto/Marp/Reveal.js/Slidev/Typst decks.
+* **Multi-Format Export (`ExportService` + `export_native.c`)**: Built-in Cairo + Pango A4 vector PDF renderer, zero-dependency zlib PKZIP OASIS ODT/ODP packagers, RTF serializer, and headless Quarto/RMarkdown/Pandoc/LaTeX compilation for **DOCX**, HTML, PDF, RevealJS, Beamer, and Typst.
+
+### <img src="data/icons/hicolor/256x256/apps/ai-elrond.png" alt="Elrond AI" width="22" height="22"> Elrond AI &amp; Hardware Auto-Optimizer
+* **Hardware Auto-Optimizer (`ElrondHardwareProbe`, `ElrondOptimizer`)**: Probes `llama-server --list-devices`, `/proc/meminfo`, and CPU cores across 5 tiers (NVIDIA, AMD, Intel Arc, iGPU, CPU), with 15-second `/health` crash recovery and automatic CPU fallback.
+* **Local Offline &amp; Cloud Failover**: Manages ten curated Hugging Face GGUF presets via `llama-server` plus Ollama/LM Studio, or opt-in cloud providers (Gemini with account model discovery, Claude, OpenAI, GitHub Copilot OAuth, Groq, Cerebras, OpenRouter `:free`, GitHub Models) with HTTP 429 failover.
+* **Direct Editor Writing (`Ctrl+Shift+E`)**: Streams code directly into active chunks or selections with inline diff preview, preserving Quarto `#|` options and supporting single-step `Ctrl+Z` undo.
 
 ---
 
@@ -205,7 +205,7 @@ flatpak install --user ./io.github.Antux912012.Imladris.flatpak
 flatpak install io.github.Antux912012.Imladris.Toolchain.flatpak
 ```
 
-> **In-Sandbox Toolchain Isolation (`v0.43.2+`)**: Flatpak builds enforce zero host toolchain access (`org.freedesktop.Flatpak` host-spawn is removed and host runtime fallback is disabled so the sandbox never accesses host R, Python, or Quarto binaries). Instead, `micromamba`, `uv`, `quarto`, and `pandoc` are bundled inside `/app/toolchain/bin` for creating isolated, multi-version R and Python environments inside the sandbox. Imladris targets `org.gnome.Platform//47` with minimal static permissions (`--share=ipc`, `--socket=fallback-x11`, `--socket=wayland`, `--device=dri`, `--share=network`, `--filesystem=xdg-documents`, `--filesystem=xdg-download`; all other paths use `Gtk.FileDialog` / `org.freedesktop.portal.FileChooser`).
+> **In-Sandbox Toolchain Isolation (`v0.43.2+`)**: Flatpak builds enforce zero host toolchain access (`org.freedesktop.Flatpak` host-spawn is removed and host runtime fallback is disabled so the sandbox never accesses host R, Python, or Quarto binaries). Instead, `micromamba`, `uv`, `quarto`, and `pandoc` are provisioned inside the sandbox for creating isolated, multi-version R, Bioconductor, and Python environments. Imladris targets `org.gnome.Platform//50` (`--share=ipc`, `--socket=fallback-x11`, `--socket=wayland`, `--device=dri`, `--share=network`, `--filesystem=home`).
 
 ```bash
 # Optional Flatpak linter verification:
@@ -214,19 +214,19 @@ flatpak run --filesystem=host --command=flatpak-builder-lint org.flatpak.Builder
 ```
 
 ### Debian / Ubuntu (`.deb`)
-Download `imladris_0.47.2_amd64.deb` and `SHA256SUMS.txt` from [GitHub Releases v0.47.2](https://github.com/Antux912012/imladris/releases/tag/v0.47.2), verify the checksum, and install (includes integrated toolchain dependencies):
+Download `imladris_0.49.0_amd64.deb` and `SHA256SUMS.txt` from [GitHub Releases v0.49.0](https://github.com/Antux912012/imladris/releases/tag/v0.49.0), verify the checksum, and install (includes integrated toolchain dependencies):
 ```bash
 sha256sum -c SHA256SUMS.txt --ignore-missing
-sudo apt install ./imladris_0.47.2_amd64.deb
+sudo apt install ./imladris_0.49.0_amd64.deb
 ```
 
 ### Fedora / RHEL / openSUSE (`.rpm`)
 ```bash
 # Fedora / RHEL / CentOS / AlmaLinux:
-sudo dnf install ./imladris-0.47.2-1.fc41.x86_64.rpm
+sudo dnf install ./imladris-0.49.0-1.fc41.x86_64.rpm
 
 # openSUSE:
-sudo zypper install ./imladris-0.47.2-1.fc41.x86_64.rpm
+sudo zypper install ./imladris-0.49.0-1.fc41.x86_64.rpm
 ```
 
 ### Arch Linux (AUR / `PKGBUILD`)
@@ -248,7 +248,7 @@ nix run github:Antux912012/imladris
 Build using [`packaging/package.yml`](packaging/package.yml).
 
 ### Build from Source (Meson &amp; Ninja)
-Requires `valac >= 0.56`, `meson >= 0.60`, `ninja`, `gtk4 >= 4.14`, `libadwaita-1 >= 1.5`, `gtksourceview-5 >= 5.10`, `webkitgtk-6.0 >= 2.40`, `javascriptcoregtk-6.0`, `libsoup-3.0`, `json-glib-1.0`, `libsecret-1`, `sqlite3`, `libgee-0.8`, `zlib`, `cairo`, and `pangocairo`:
+Requires `valac >= 0.56`, `meson >= 0.60`, `ninja`, `gtk4 >= 4.18`, `libadwaita-1 >= 1.8`, `gtksourceview-5 >= 5.10`, `webkitgtk-6.0 >= 2.40`, `javascriptcoregtk-6.0`, `libsoup-3.0`, `json-glib-1.0`, `libsecret-1`, `sqlite3`, `libgee-0.8`, `zlib`, `cairo`, and `pangocairo`:
 
 ```bash
 git clone https://github.com/Antux912012/imladris.git
@@ -259,8 +259,15 @@ GSETTINGS_BACKEND=memory meson test -C build-release --print-errorlogs
 ./build-release/imladris
 ```
 
-### Reproducible Container Builds (`docker compose`)
+### Reproducible Container Builds (`podman` / `docker compose`)
 ```bash
+# Podman (recommended on Fedora / rootless Linux):
+podman build -t localhost/imladris-fedora-builder:latest -f Dockerfile .
+podman run --rm --network=none --security-opt label=disable \
+  -v "$PWD:/workspace:Z" -w /workspace localhost/imladris-fedora-builder:latest \
+  bash -c "meson setup build-verify --buildtype=release && meson compile -C build-verify && meson test -C build-verify --print-errorlogs"
+
+# Or Docker Compose:
 docker compose run --rm imladris-build   # Compile and run all Meson test suites
 docker compose run --rm imladris-rpm     # Build .rpm and .src.rpm packages
 docker compose run --rm imladris-dev     # Interactive Fedora build shell
@@ -322,7 +329,10 @@ Imladris is engineered as a **local-first, zero-telemetry** scientific workbench
 * **Imladris Core Desktop Studio**: 100% open-source under the **Apache License, Version 2.0 (`Apache-2.0`)**, with explicit patent protection ([`LICENSE`](LICENSE), [`NOTICE`](NOTICE)).
 * **Third-Party Extensions &amp; MCP Integrations**: Out-of-process MCP servers (`McpServer`) and third-party `.implugin` (`JSC.Context`) extensions may use any license chosen by their respective authors.
 * **Commercial Enterprise Packs**: Optional enterprise capabilities (SSO, centralized GxP audit/policy management, and proprietary LIMS/ELN connectors) are licensed separately.
-* **Bundled Assets**: Papirus Symbolic Icons (`data/icons/papirus/`) are copyright Papirus Development Team and distributed under `GPL-3.0-or-later`.
+* **Standalone &amp; Linked Components**:
+  * **Sulimo Inference Engine** (`subprojects/sulimo/`): Statically linked, licensed under `MIT`.
+  * **Papirus Symbolic Icons** (`data/icons/papirus/`): Copyright Papirus Development Team, licensed under `GPL-3.0-or-later`, installed as standalone icon-theme data files (`datadir/imladris/icons/papirus/`, not compiled into the binary GResource).
+  * **AI Provider Brand Icons** (`data/icons/ai-providers/`): Visual identification marks only; property of their respective trademark owners.
 
 ### Legal &amp; Governance Register
 

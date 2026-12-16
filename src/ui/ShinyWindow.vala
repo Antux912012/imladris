@@ -52,6 +52,7 @@ namespace Imladris.UI {
             toolbar_view.add_top_bar (header);
 
             web_view = WebViewFactory.create ();
+            WebViewFactory.attach_shiny_handlers (web_view, this);
             web_view.load_uri (url);
             toolbar_view.set_content (web_view);
 

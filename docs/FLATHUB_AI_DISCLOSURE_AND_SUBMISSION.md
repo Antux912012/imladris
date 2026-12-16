@@ -145,7 +145,7 @@ flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo repo
 
 - [x] The application ID `io.github.Antux912012.Imladris` matches the upstream GitHub repository (`https://github.com/Antux912012/imladris`).
 - [x] I am the upstream author and maintainer of Imladris (`@Antux912012`).
-- [x] The application is licensed under `GPL-3.0-or-later` and metadata under `CC0-1.0`.
+- [x] The application core is licensed under `Apache-2.0` (with standalone `GPL-3.0-or-later` Papirus icon-theme data files and `MIT` Sulimo engine) and metadata under `CC0-1.0`.
 - [x] The manifest `io.github.Antux912012.Imladris.yml` was hand-authored by me without any AI-generated or AI-assisted content.
 - [x] Built and tested locally with `org.flatpak.Builder` in `--sandbox` mode (100% offline Meson build).
 - [x] Validated with `flatpak-builder-lint manifest`, `flatpak-builder-lint appstream`, and `flatpak-builder-lint repo` with zero errors and zero warnings.

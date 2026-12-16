@@ -66,7 +66,11 @@ namespace Imladris.UI {
         public bool pypi_ready { get; private set; default = false; }
 
         private static string[] DEFAULT_CRAN = {
-            "BiocManager", "DBI", "RSQLite", "caret", "data.table", "devtools",
+            "BiocManager", "DBI", "DT", "RSQLite", "bio3d",
+            "bioc:Biobase", "bioc:Biostrings", "bioc:DESeq2", "bioc:GenomicRanges",
+            "bioc:SingleCellExperiment", "bioc:SummarizedExperiment",
+            "bioc:clusterProfiler", "bioc:edgeR", "bioc:fgsea", "bioc:limma",
+            "caret", "data.table", "devtools",
             "dplyr", "forcats", "future", "ggplot2", "httr2", "jsonlite",
             "knitr", "lme4", "lubridate", "magrittr", "patchwork", "plotly",
             "purrr", "quarto", "readr", "renv", "rmarkdown", "sf",

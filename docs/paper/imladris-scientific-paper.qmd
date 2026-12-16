@@ -1,12 +1,12 @@
 ---
 title: "Imladris: A Native GTK4 Scientific Authoring Studio Bridging RStudio Workflows, Quarto Publishing, Jupyter Notebooks, and Bioinformatics"
-subtitle: "Software Architecture, Reproducible Packaging, and Domain Case Studies (v0.33.1)"
+subtitle: "Software Architecture, Reproducible Packaging, and Domain Case Studies (v0.49.0)"
 author:
   - name: "Antonio De Gaetano"
     affiliation: "Imladris Project"
     email: "antux912012@users.noreply.github.com"
-date: "2026-11-19"
-license: "GPL-3.0-or-later"
+date: "2026-12-08"
+license: "Apache-2.0"
 format:
   html:
     toc: true
@@ -18,7 +18,7 @@ format:
 
 ## Abstract
 
-Reproducible scientific authoring increasingly spans heterogeneous formats—Quarto (`.qmd`), R Markdown (`.Rmd`), Jupyter notebooks (`.ipynb`), LaTeX (`.tex`), and rich-text manuscripts (`.rtf`)—yet researchers are routinely forced to choose between heavyweight Electron/Qt integrated development environments (IDEs) and lightweight, single-pane Markdown editors that lack computational execution, environment inspection, and bibliography tooling. We present **Imladris** (`v0.33.1`), a native Linux scientific authoring studio implemented in Vala and C on GTK4, Libadwaita, GtkSourceView 5, and WebKitGTK 6.0. Imladris unifies two complementary paradigms within a single process: a persistent 4-quadrant, 16-panel RStudio-style analytical dock (`RStudioDockGrid`) and an Apostrophe-inspired distraction-free writing mode, transitioning seamlessly between them by reparenting live GTK4 widgets without discarding editor undo history or WebKit preview state. A centralized capability descriptor (`FormatProfile`) dynamically adapts the Libadwaita ribbon, header actions, comment syntax, citation completion, and export targets across 17 document and project formats. Beyond delegating computational rendering to Quarto CLI (with automated TinyTeX self-healing) and Pandoc, Imladris embeds a zero-dependency C/Cairo/Pango PDF renderer, an OASIS OpenDocument (`ODT`/`ODP`) PKZIP+zlib packager (`export_native.c`), an Apple TextEdit-style WYSIWYG `.rtf` editor (`RtfCodec` and `RtfEditorView`), lossless `nbformat` 4.5 Jupyter round-tripping, persistent R/Python REPLs, domain-specific bioinformatics and clinical biostatistics bridges (Yavanna, Taniquetil, Elbereth, Arekyer), and SHA-256 provenance attestation.
+Reproducible scientific authoring increasingly spans heterogeneous formats—Quarto (`.qmd`), R Markdown (`.Rmd`), Jupyter notebooks (`.ipynb`), LaTeX (`.tex`), and rich-text manuscripts (`.rtf`)—yet researchers are routinely forced to choose between heavyweight Electron/Qt integrated development environments (IDEs) and lightweight, single-pane Markdown editors that lack computational execution, environment inspection, and bibliography tooling. We present **Imladris** (`v0.49.0`), a native Linux scientific authoring studio implemented in Vala and C on GTK4, Libadwaita, GtkSourceView 5, and WebKitGTK 6.0. Imladris unifies two complementary paradigms within a single process: a persistent 4-quadrant, 16-panel RStudio-style analytical dock (`RStudioDockGrid`) and an Apostrophe-inspired distraction-free writing mode, transitioning seamlessly between them by reparenting live GTK4 widgets without discarding editor undo history or WebKit preview state. A centralized capability descriptor (`FormatProfile`) dynamically adapts the Libadwaita ribbon, header actions, comment syntax, citation completion, and export targets across 17 document and project formats. Beyond delegating computational rendering to Quarto CLI (with automated TinyTeX self-healing) and Pandoc, Imladris embeds a zero-dependency C/Cairo/Pango PDF renderer, an OASIS OpenDocument (`ODT`/`ODP`) PKZIP+zlib packager (`export_native.c`), an Apple TextEdit-style WYSIWYG `.rtf` editor (`RtfCodec` and `RtfEditorView`), lossless `nbformat` 4.5 Jupyter round-tripping, persistent R/Python REPLs, domain-specific bioinformatics and clinical biostatistics bridges (Yavanna, Taniquetil, Elbereth, Arekyer), and SHA-256 provenance attestation.
 
 ## 1. Introduction and Motivation {#sec-intro}
 
@@ -30,11 +30,11 @@ Each existing tool imposes structural trade-offs for Linux-based scientific auth
 2. **Mode Fragmentation**: Distraction-free prose editors lack inline chunk execution, R/Python environment browsers, plot galleries, and Shiny app viewers; conversely, full IDEs expose dense chrome that impedes long-form manuscript drafting.
 3. **Format and Dependency Silos**: Researchers collaborating across computational and non-computational teams frequently exchange `.qmd`, `.Rmd`, `.ipynb`, `.tex`, `.md`, and `.rtf` files. Lightweight editors rarely support native `.rtf` WYSIWYG editing or zero-dependency `.odt`/`.odp` export when external Pandoc/LaTeX toolchains are absent or incomplete.
 
-Imladris (`v0.33.1`, `GPL-3.0-or-later`) addresses these gaps by combining a compiled GTK4/Libadwaita/Vala/C architecture with RStudio-grade analytical ergonomics, Jupyter `nbformat` 4.5 parity, bioinformatics bridges, and Apostrophe-style focus mode in a single native application.
+Imladris (`v0.49.0`, `Apache-2.0`) addresses these gaps by combining a compiled GTK4/Libadwaita/Vala/C architecture with RStudio-grade analytical ergonomics, Jupyter `nbformat` 4.5 parity, bioinformatics bridges, and Apostrophe-style focus mode in a single native application.
 
 ## 2. System Architecture and Native UI {#sec-architecture}
 
-Imladris is built as a native Meson project (`meson.build`) in Vala and C, linking directly against `gtk4 (>= 4.14)`, `libadwaita-1 (>= 1.5)`, `gtksourceview-5 (>= 5.10)`, `webkitgtk-6.0`, `javascriptcoregtk-6.0`, `libsoup-3.0`, `json-glib-1.0`, `libsecret-1 (>= 0.20)`, `gee-0.8`, `cairo`, `pangocairo`, and `zlib`.
+Imladris is built as a native Meson project (`meson.build`) in Vala and C, linking directly against `gtk4 (>= 4.18)`, `libadwaita-1 (>= 1.8)`, `gtksourceview-5 (>= 5.10)`, `webkitgtk-6.0`, `javascriptcoregtk-6.0`, `libsoup-3.0`, `json-glib-1.0`, `libsecret-1 (>= 0.20)`, `gee-0.8`, `cairo`, `pangocairo`, and `zlib`.
 
 ### 2.1 Capability-Driven Document Lifecycle (`FormatProfile`)
 

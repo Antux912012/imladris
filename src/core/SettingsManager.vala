@@ -485,6 +485,7 @@ namespace Imladris.Core {
                 }
                 if (_airgapped_mode != value) {
                     _airgapped_mode = value;
+                    GLib.Environment.set_variable ("IMLADRIS_AIRGAPPED", value ? "1" : "0", true);
                     save_ini ();
                     ai_settings_changed ();
                 }
@@ -1097,6 +1098,9 @@ namespace Imladris.Core {
                     }
                     if (config_keyfile.has_key ("Security", "airgapped_mode")) {
                         _airgapped_mode = config_keyfile.get_boolean ("Security", "airgapped_mode");
+                        if (_airgapped_mode) {
+                            GLib.Environment.set_variable ("IMLADRIS_AIRGAPPED", "1", true);
+                        }
                     }
                     if (config_keyfile.has_key ("Security", "phi_data_lock")) {
                         _phi_data_lock = config_keyfile.get_boolean ("Security", "phi_data_lock");

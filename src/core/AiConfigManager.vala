@@ -458,35 +458,8 @@ namespace Imladris.Core {
         }
 
         private void auto_detect_env_keys () {
-            // Check if user has environment variables set and use them if config has no key
-            AiProvider[] check_order = {
-                AiProvider.OPENAI_COMPATIBLE,
-                AiProvider.CLAUDE,
-                AiProvider.NVIDIA_NIM,
-                AiProvider.GITHUB,
-                AiProvider.HUGGINGFACE
-            };
-
-            foreach (var prov in check_order) {
-                string? env_var = prov.get_env_var_name ();
-                string? env_val = null;
-                if (env_var != null) {
-                    env_val = GLib.Environment.get_variable (env_var);
-                }
-                if (prov == AiProvider.CLAUDE && (env_val == null || env_val == "")) {
-                    env_val = GLib.Environment.get_variable ("CLAUDE_API_KEY");
-                }
-                if (prov == AiProvider.NVIDIA_NIM && (env_val == null || env_val == "")) {
-                    env_val = GLib.Environment.get_variable ("NIM_API_KEY");
-                }
-
-                if (env_val != null && env_val.strip ().length > 0) {
-                    var s = get_settings_for (prov);
-                    if (s.api_key == "") {
-                        s.api_key = env_val.strip ();
-                    }
-                }
-            }
+            // Environment variable fallback is resolved dynamically at read time in get_api_key_for()
+            // so secrets from process env are never persisted to ai_config.json in plaintext.
         }
 
         public ProviderSettings get_settings_for (AiProvider provider) {

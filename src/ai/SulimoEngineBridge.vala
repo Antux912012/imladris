@@ -17,6 +17,8 @@ namespace Imladris.AI {
 
         private Sulimo.Engine? _engine = null;
         private GLib.Mutex _engine_mutex = GLib.Mutex ();
+        private GLib.Cond _infer_cond = GLib.Cond ();
+        private int _active_inferences = 0;
 
         public bool is_loaded { get; private set; default = false; }
         public string loaded_model_path { get; private set; default = ""; }
@@ -215,6 +217,9 @@ namespace Imladris.AI {
             bool ok = task.propagate_boolean ();
             if (ok && state.engine != null) {
                 _engine_mutex.lock ();
+                while (_active_inferences > 0) {
+                    _infer_cond.wait (_engine_mutex);
+                }
                 if (_engine != null) {
                     _engine.unload ();
                 }
@@ -252,6 +257,9 @@ namespace Imladris.AI {
             Sulimo.Engine? eng = _engine;
             bool ready = is_loaded && eng != null;
             string hw_desc = hardware_summary;
+            if (ready && eng != null) {
+                _active_inferences++;
+            }
             _engine_mutex.unlock ();
 
             if (!ready || eng == null) {
@@ -260,6 +268,7 @@ namespace Imladris.AI {
 
             var main_ctx = GLib.MainContext.default ();
             string result_str = "";
+            GLib.Error? infer_err = null;
 
             var thread = new GLib.Thread<void> ("sulimo-infer", () => {
                 if (eng.is_infer_ready) {
@@ -295,14 +304,7 @@ namespace Imladris.AI {
                             });
                         }
                     } catch (GLib.Error e) {
-                        result_str = "[Sulimo %s] Inference error: %s".printf (hw_desc, e.message);
-                        if (on_token != null) {
-                            string msg = result_str;
-                            main_ctx.invoke (() => {
-                                on_token (msg);
-                                return GLib.Source.REMOVE;
-                            });
-                        }
+                        infer_err = e;
                     }
                 } else {
                     var tok = eng.tokenizer;
@@ -341,11 +343,25 @@ namespace Imladris.AI {
 
             yield;
             thread.join ();
+            _engine_mutex.lock ();
+            if (_active_inferences > 0) {
+                _active_inferences--;
+                if (_active_inferences == 0) {
+                    _infer_cond.broadcast ();
+                }
+            }
+            _engine_mutex.unlock ();
+            if (infer_err != null) {
+                throw infer_err;
+            }
             return result_str;
         }
 
         public void unload () {
             _engine_mutex.lock ();
+            while (_active_inferences > 0) {
+                _infer_cond.wait (_engine_mutex);
+            }
             if (_engine != null) {
                 _engine.unload ();
                 _engine = null;

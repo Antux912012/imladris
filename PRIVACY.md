@@ -30,7 +30,7 @@ Imladris is designed from first principles as a **local-first, private scientifi
 ## 3. Artificial Intelligence: Local vs. Cloud Providers
 
 ### A. Elrond Assistance (Local AI Copilot)
-* **100% Local Inference & No Cloud Fallback**: When using Elrond Assistance, inference runs on your machine via a local `llama-server` subprocess or local server (Ollama, LM Studio, Cherry Studio) over loopback (`localhost` / `127.0.0.1`). There is no silent fallback to cloud AI providers. If local inference is unavailable or fails, requests are never routed externally without explicit configuration.
+* **100% Local Inference & No Cloud Fallback**: When using Elrond Assistance, inference runs on your machine via the in-process **Sulimo** engine (`in-process://sulimo`), a local `llama-server` subprocess (`127.0.0.1:8081`), or local servers (LM Studio `1234`, Colibrì `11435`, AirLLM `11436`, Unsloth `11437`, HuggingFace `11438`) over loopback (`localhost` / `127.0.0.1`). There is no silent fallback to cloud AI providers. If local inference is unavailable or fails, requests are never routed externally without explicit configuration.
 * **Air-Gapped & Offline**: No document context, dataframes, prompts, or generated code are sent over the Internet. The model runs fully offline.
 
 ### B. Frontier Cloud AI & Free-Tier Providers
@@ -38,9 +38,9 @@ Imladris is designed from first principles as a **local-first, private scientifi
 * **Direct Encrypted Connections**: Requests are transmitted directly from your client to the provider’s official API endpoint over encrypted TLS (HTTPS). There are no intermediary proxy servers operated by Imladris.
 * **Local Credential Storage**: API keys are stored only in your local configuration directory (`~/.config/imladris/ai_config.json`) with file access restricted to your local Linux user account (POSIX permissions `0600`).
 * **Free-Tier Cloud AI APIs & Automatic Quota Failover**:
-  When cloud providers return HTTP 429 (quota exhaustion or rate limiting), automatic failover across free-tier candidates (Groq, Cerebras, OpenRouter `:free`, GitHub Models) is strictly guarded. It requires explicit user privacy opt-in via `free_api_consent_accepted` (in `ai_config.json` or Preferences) before any prompt is transmitted to an alternate free cloud endpoint. Local FreeLLMAPI proxy failover (`localhost:8000`) remains internal and does not transmit data over the public internet.
+  When cloud providers return HTTP 429 (quota exhaustion or rate limiting), automatic failover across free-tier candidates (`NVIDIA NIM`, `GitHub Models`) is strictly guarded. It requires explicit user privacy opt-in via `free_api_consent_accepted` (in `ai_config.json` or Preferences) before any prompt is transmitted to an alternate free cloud endpoint.
 * **GitHub Copilot OAuth Device Flow**:
-  When authenticating with GitHub Copilot via OAuth Device Code Flow (`https://github.com/login/device`), the resulting token is stored in the Linux OS keyring (`org.freedesktop.Secret.Service` via `libsecret`) under the schema `io.github.Antux912012.Imladris.Copilot`. If Secret Service is unavailable, the token is written to `~/.config/imladris/copilot_token` with POSIX permissions `0600`.
+  When authenticating with GitHub Copilot via OAuth Device Code Flow (`https://github.com/login/device`), the resulting token is stored in the Linux OS keyring (`org.freedesktop.Secret.Service` via `libsecret`) under the schema `io.github.Antux912012.Imladris.Copilot`. If Secret Service is unavailable, the token is written to `~/.config/imladris/.copilot_token` with POSIX permissions `0600`.
 
 ---
 
@@ -57,5 +57,10 @@ Under the European Union General Data Protection Regulation (GDPR) and equivalen
 
 ## 5. Open Source Licensing & Code Provenance
 * **Core License**: Imladris is released under the **Apache License, Version 2.0 (`Apache-2.0`)**, as specified in `LICENSE`, `NOTICE`, and `meson.build`.
-* **Bundled Assets**: Bundled Papirus symbolic icons (`data/icons/papirus/`) are distributed under the GNU GPLv3 license (`GPL-3.0-or-later`) by the Papirus Development Team.
+* **Standalone & Linked Assets**: Standalone Papirus symbolic icons (`data/icons/papirus/`) are distributed under `GPL-3.0-or-later` by the Papirus Development Team (installed separately under `datadir/imladris/icons/`, not compiled into the binary). The statically linked `Sulimo` engine (`subprojects/sulimo/`) is licensed under `MIT`.
 * **Flathub AI Disclosure**: In compliance with Flathub Generative AI policies, development transparency and code provenance details are explicitly documented in the project repository and release documentation.
+
+---
+
+## 6. Third-Party Trademark & Non-Affiliation Notice
+Imladris is an independent open-source project and is not affiliated with, sponsored by, or endorsed by Posit PBC (RStudio, Quarto), Project Jupyter, Bioconductor, the Galaxy Project, Cytoscape, GitHub/Microsoft (GitHub Copilot, VS Code), Google DeepMind / EMBL-EBI (AlphaFold), Ollama, LM Studio, or Zotero. All product names, logos, and brands are property of their respective owners.

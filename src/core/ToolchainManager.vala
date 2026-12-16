@@ -385,11 +385,15 @@ namespace Imladris.Core {
          * Ensures the micromamba binary exists at $XDG_DATA_HOME/imladris/toolchains/bin/micromamba.
          * Downloads and extracts the official static binary if absent.
          */
+        private static bool is_airgapped_env () {
+            return GLib.Environment.get_variable ("IMLADRIS_AIRGAPPED") == "1";
+        }
+
         public async bool ensure_micromamba_async (GLib.Cancellable? cancellable = null) {
             if (is_micromamba_installed ()) {
                 return true;
             }
-            if (GLib.Environment.get_variable ("IMLADRIS_AIRGAPPED") == "1") {
+            if (is_airgapped_env ()) {
                 log_output ("✖ Air-Gapped Mode blocks downloading micromamba.");
                 return false;
             }
@@ -498,6 +502,7 @@ namespace Imladris.Core {
                     pkgs.add ("r-pak");
                     pkgs.add ("r-rmarkdown");
                     pkgs.add ("r-knitr");
+                    pkgs.add ("r-biocmanager");
                     pkgs.add ("r-shiny");
                     pkgs.add ("r-rsqlite");
                     pkgs.add ("r-duckdb");
@@ -593,6 +598,11 @@ namespace Imladris.Core {
                 }
                 progress_changed ("No toolchain components selected", 1.0, "You can install runtimes later from Tools → Data Science Toolchains.");
                 return true;
+            }
+
+            if (is_airgapped_env ()) {
+                log_output ("✖ Air-Gapped Mode blocks online toolchain installation.");
+                return false;
             }
 
             bool mamba_ok = yield ensure_micromamba_async (cancellable);
@@ -743,6 +753,10 @@ namespace Imladris.Core {
             GLib.GenericArray<ToolchainComponent>? only_components = null,
             GLib.Cancellable? cancellable = null
         ) {
+            if (is_airgapped_env ()) {
+                log_output ("✖ Air-Gapped Mode blocks online toolchain updates.");
+                return false;
+            }
             bool mamba_ok = yield ensure_micromamba_async (cancellable);
             if (!mamba_ok) {
                 return false;

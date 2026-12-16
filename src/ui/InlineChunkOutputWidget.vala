@@ -93,11 +93,16 @@ namespace Imladris.UI {
             if (plot_path != null && GLib.FileUtils.test (plot_path, GLib.FileTest.EXISTS)) {
                 plot_picture.paintable = null;
                 plot_picture.set_filename (plot_path);
+                plot_picture.update_property (Gtk.AccessibleProperty.LABEL, @"Plot output for chunk $execution_count");
                 plot_picture.set_visible (true);
             } else {
                 plot_picture.paintable = null;
                 plot_picture.set_visible (false);
             }
+            string summary = (plot_path != null && GLib.FileUtils.test (plot_path, GLib.FileTest.EXISTS))
+                ? @"Chunk $execution_count finished with plot output"
+                : @"Chunk $execution_count finished";
+            this.announce (summary, Gtk.AccessibleAnnouncementPriority.MEDIUM);
         }
     }
 }

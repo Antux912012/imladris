@@ -1,0 +1,36 @@
+name: Validate Community Plugins
+
+on:
+  pull_request:
+    paths:
+      - 'community-plugins/**'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate registry.json and plugin manifests
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, sys
+          root = pathlib.Path("community-plugins")
+          reg = json.loads((root / "registry.json").read_text(encoding="utf-8"))
+          assert isinstance(reg.get("plugins"), list), "Missing plugins array"
+          errors = []
+          for entry in reg["plugins"]:
+              pid = entry.get("id", "<unknown>")
+              mpath = pathlib.Path(entry["files"]["manifest"])
+              jpath = pathlib.Path(entry["files"]["main"])
+              if not mpath.exists() or not jpath.exists():
+                  errors.append(f"{pid}: missing manifest or main.js")
+                  continue
+              man = json.loads(mpath.read_text(encoding="utf-8"))
+              for field in ("id", "version", "permissions"):
+                  if man.get(field) != entry.get(field):
+                      errors.append(f"{pid}: registry/manifest mismatch on {field}")
+          if errors:
+              print("\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print(f"Validated {len(reg['plugins'])} community plugins.")
+          PY

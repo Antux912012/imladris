@@ -97,6 +97,7 @@ namespace Imladris {
         private ulong physics_changed_hid = 0;
         private ulong ui_settings_hid = 0;
         private ulong shiny_status_hid = 0;
+        private ulong shiny_log_hid = 0;
         private ulong elrond_telemetry_hid = 0;
         private ulong elrond_toast_hid = 0;
         private ulong ws_layout_hid = 0;
@@ -181,6 +182,10 @@ namespace Imladris {
                 if (shiny_status_hid != 0) {
                     Services.ShinyService.get_default ().disconnect (shiny_status_hid);
                     shiny_status_hid = 0;
+                }
+                if (shiny_log_hid != 0) {
+                    Services.ShinyService.get_default ().disconnect (shiny_log_hid);
+                    shiny_log_hid = 0;
                 }
                 if (elrond_telemetry_hid != 0) {
                     Imladris.AI.ElrondEngineController.get_default ().disconnect (elrond_telemetry_hid);
@@ -414,6 +419,15 @@ namespace Imladris {
                         shiny_app_content.icon_name = "media-playback-start-symbolic";
                         shiny_app_content.label = compact_header_mode ? "" : "Run App";
                     }
+                }
+                if (st == Services.ShinyAppStatus.ERROR) {
+                    show_toast ("✖ Shiny app exited with an error (see Console)");
+                }
+            });
+            shiny_log_hid = shiny_svc.log_received.connect ((msg, is_err) => {
+                var d = get_active_document ();
+                if (d != null && msg.strip ().length > 0) {
+                    d.append_console_log (is_err ? @"[Shiny] ⚠ $msg" : @"[Shiny] $msg");
                 }
             });
 
@@ -998,16 +1012,39 @@ namespace Imladris {
                     var doc_split = wsm.get_split_for_doc (d.doc_id);
                     d.set_split_orientation (doc_split, false);
                     var fmt = d.get_document_format ();
-                    update_ribbon_state_machine (fmt, current_project_type);
+
+                    string doc_proj_root = d.project_root;
+                    if (doc_proj_root == "" && d.file_location != null && d.file_location.get_parent () != null) {
+                        string? p_path = d.file_location.get_parent ().get_path ();
+                        if (p_path != null) {
+                            doc_proj_root = resolve_project_root (p_path);
+                            d.project_root = doc_proj_root;
+                            d.project_type = Services.SandboxController.detect_project_type (doc_proj_root);
+                        }
+                    }
+                    if (doc_proj_root != "") {
+                        this.current_project_dir = doc_proj_root;
+                        this.current_project_type = d.project_type;
+                    }
+
+                    update_environment_badge (this.current_project_type);
+                    update_ribbon_state_machine (fmt, this.current_project_type);
                     sync_document_ui_toggles (d);
-                    if (d.file_location != null && d.file_location.get_parent () != null) {
-                        string doc_dir = d.file_location.get_parent ().get_path ();
+
+                    string work_dir = doc_proj_root;
+                    if (work_dir == "" && d.file_location != null && d.file_location.get_parent () != null) {
+                        work_dir = d.file_location.get_parent ().get_path () ?? "";
+                    }
+                    if (work_dir != "") {
                         d.panel_registry.get_session_manager ().set_working_directory (
-                            doc_dir, current_project_type
+                            work_dir, this.current_project_type
                         );
                         Services.PersistentSessionManager.get_default ().set_working_directory (
-                            doc_dir, current_project_type
+                            work_dir, this.current_project_type
                         );
+                        if (d.panel_registry.git_panel != null) {
+                            d.panel_registry.git_panel.set_directory (work_dir);
+                        }
                     }
                     if (btn_shiny_app != null) {
                         var profile = Core.FormatProfile.for_format (fmt);
@@ -1786,6 +1823,78 @@ namespace Imladris {
             }
         }
 
+        private string resolve_project_root (string start_dir) {
+            string curr = start_dir;
+            for (int depth = 0; depth < 8 && curr != "" && curr != "/"; depth++) {
+                if (GLib.FileUtils.test (GLib.Path.build_filename (curr, ".mallorn.json"), GLib.FileTest.EXISTS)
+                    || GLib.FileUtils.test (GLib.Path.build_filename (curr, "imladris.toml"), GLib.FileTest.EXISTS)
+                    || GLib.FileUtils.test (GLib.Path.build_filename (curr, "renv.lock"), GLib.FileTest.EXISTS)
+                    || GLib.FileUtils.test (GLib.Path.build_filename (curr, ".imladris-env"), GLib.FileTest.IS_DIR)) {
+                    return curr;
+                }
+                try {
+                    var d = GLib.Dir.open (curr);
+                    string? entry;
+                    while ((entry = d.read_name ()) != null) {
+                        if (entry.has_suffix (".Rproj") || entry.has_suffix (".mallorn")) {
+                            return curr;
+                        }
+                    }
+                } catch (GLib.FileError e) {
+                    // Ignore unreadable directory
+                }
+                string parent = GLib.Path.get_dirname (curr);
+                if (parent == curr) break;
+                curr = parent;
+            }
+            return Services.ShinyService.resolve_shiny_root (start_dir);
+        }
+
+        private string get_project_root_for_doc (DocumentPage doc) {
+            if (doc.project_root != "") return doc.project_root;
+            if (this.current_project_dir != "") return this.current_project_dir;
+            if (doc.file_location != null && doc.file_location.get_parent () != null) {
+                return doc.file_location.get_parent ().get_path () ?? "";
+            }
+            return "";
+        }
+
+        private string? find_primary_doc_in_dir (string dir_path, ProjectConfig? cfg = null) {
+            if (cfg != null && cfg.project_name.strip () != "") {
+                string clean = ProjectScaffolder.sanitize_dirname (cfg.project_name);
+                string named_cand = GLib.Path.build_filename (dir_path, clean + cfg.format.get_extension ());
+                if (GLib.FileUtils.test (named_cand, GLib.FileTest.EXISTS)) {
+                    return named_cand;
+                }
+            }
+            string[] candidates = {
+                "app.R", "ui.R", "server.R",
+                "analysis.qmd", "report.Rmd", "notebook.ipynb", "index.qmd",
+                "main.R", "main.py"
+            };
+            foreach (var cand in candidates) {
+                string cand_path = GLib.Path.build_filename (dir_path, cand);
+                if (GLib.FileUtils.test (cand_path, GLib.FileTest.EXISTS)) {
+                    return cand_path;
+                }
+            }
+            string[] exts = { ".qmd", ".Rmd", ".ipynb", ".R", ".py", ".tex" };
+            try {
+                var dir = GLib.Dir.open (dir_path);
+                string? entry;
+                while ((entry = dir.read_name ()) != null) {
+                    foreach (var ext in exts) {
+                        if (entry.has_suffix (ext)) {
+                            return GLib.Path.build_filename (dir_path, entry);
+                        }
+                    }
+                }
+            } catch (GLib.FileError e) {
+                // Ignore scan error
+            }
+            return null;
+        }
+
         public async void open_file_from_path (string? fpath) {
             if (fpath == null || fpath == "") return;
             try {
@@ -1802,38 +1911,65 @@ namespace Imladris {
                             fparent_path,
                             name.substring (0, name.length - 8)
                         );
-                        try {
-                            var unpacked_cfg = yield MallornManager.unpack_mallorn_archive_async (fpath, dest_dir);
-                            update_environment_badge (unpacked_cfg.project_type);
-                            var d = get_active_document ();
-                            if (d != null) {
-                                d.append_console_log (@"✔ Extracted .mallorn archive to $dest_dir");
-                            }
-                            // Search for primary notebook in the extracted directory
-                            string[] candidates = { "analysis.qmd", "report.Rmd", "notebook.ipynb", "index.qmd" };
-                            foreach (var cand in candidates) {
-                                string cand_path = GLib.Path.build_filename (dest_dir, cand);
-                                if (GLib.FileUtils.test (cand_path, GLib.FileTest.EXISTS)) {
-                                    yield open_file_from_path (cand_path);
-                                    return;
-                                }
-                            }
-                        } catch (GLib.Error e) {
-                            warning ("Failed to unpack mallorn archive: %s", e.message);
-                        }
-                    } else if (fparent_path != null) {
-                        // Opened an .Rproj or .mallorn project file in a project folder
-                        var ptype = Services.SandboxController.detect_project_type (fparent_path);
-                        update_environment_badge (ptype);
-                        string[] candidates = { "analysis.qmd", "report.Rmd", "notebook.ipynb", "index.qmd", "main.R", "main.py" };
-                        foreach (var cand in candidates) {
-                            string cand_path = GLib.Path.build_filename (fparent_path, cand);
-                            if (GLib.FileUtils.test (cand_path, GLib.FileTest.EXISTS)) {
-                                yield open_file_from_path (cand_path);
+                        if (GLib.FileUtils.test (dest_dir, GLib.FileTest.EXISTS)) {
+                            var overwrite_dlg = new Adw.AlertDialog (
+                                "Extract .mallorn Archive?",
+                                @"Target folder '$(GLib.Path.get_basename (dest_dir))' already exists. Unpacking may overwrite existing project files."
+                            );
+                            overwrite_dlg.add_response ("cancel", "Cancel");
+                            overwrite_dlg.add_response ("extract", "Extract & Overwrite");
+                            overwrite_dlg.set_response_appearance ("extract", Adw.ResponseAppearance.DESTRUCTIVE);
+                            overwrite_dlg.default_response = "cancel";
+                            string resp = yield overwrite_dlg.choose (this, null);
+                            if (resp != "extract") {
                                 return;
                             }
                         }
+                        try {
+                            var unpacked_cfg = yield MallornManager.unpack_mallorn_archive_async (fpath, dest_dir);
+                            this.current_project_dir = dest_dir;
+                            this.current_project_type = unpacked_cfg.project_type;
+                            update_environment_badge (unpacked_cfg.project_type);
+                            if (unpacked_cfg.sandboxed) {
+                                show_toast (@"Extracted sandboxed project to $(GLib.Path.get_basename (dest_dir)). Use Restore Environment if dependencies are missing.");
+                            } else {
+                                show_toast (@"Extracted .mallorn archive to $(GLib.Path.get_basename (dest_dir))");
+                            }
+                            string? primary_doc = find_primary_doc_in_dir (dest_dir, unpacked_cfg);
+                            if (primary_doc != null) {
+                                yield open_file_from_path (primary_doc);
+                            } else {
+                                show_toast (@"Project extracted to $dest_dir (no primary notebook found)");
+                            }
+                        } catch (GLib.Error e) {
+                            warning ("Failed to unpack mallorn archive: %s", e.message);
+                            show_toast (@"Failed to unpack .mallorn archive: $(e.message)");
+                        }
+                        return;
+                    } else if (fparent_path != null) {
+                        // Opened an .Rproj or .mallorn project manifest in a project folder
+                        var ptype = Services.SandboxController.detect_project_type (fparent_path);
+                        this.current_project_dir = fparent_path;
+                        this.current_project_type = ptype;
+                        update_environment_badge (ptype);
+                        ProjectConfig? manifest_cfg = null;
+                        try {
+                            string manifest_raw = "";
+                            if (GLib.FileUtils.get_contents (fpath, out manifest_raw)) {
+                                manifest_cfg = MallornManager.parse_manifest (manifest_raw);
+                            }
+                        } catch (GLib.Error e) {
+                            // Non-fatal manifest parse error
+                        }
+                        string? primary_doc = find_primary_doc_in_dir (fparent_path, manifest_cfg);
+                        if (primary_doc != null) {
+                            yield open_file_from_path (primary_doc);
+                        } else {
+                            show_toast (@"Opened project folder $fparent_path (no primary document found)");
+                        }
+                        return;
                     }
+                    return;
                 }
 
                 // Normal document opening
@@ -1848,18 +1984,25 @@ namespace Imladris {
 
                 add_document_tab (name, lang, text, file, fmt == DocumentFormat.IPYNB ? raw_text : null);
 
-                // Detect surrounding project sandbox/standard status
+                // Detect surrounding project sandbox/standard status (walking up for project/Shiny root)
                 var parent_dir = file.get_parent ();
-                if (parent_dir != null) {
-                    var ptype = Services.SandboxController.detect_project_type (parent_dir.get_path ());
+                string? parent_path = (parent_dir != null) ? parent_dir.get_path () : null;
+                if (parent_path != null) {
+                    string proj_root = resolve_project_root (parent_path);
+                    var ptype = Services.SandboxController.detect_project_type (proj_root);
                     this.current_project_type = ptype;
-                    this.current_project_dir = parent_dir.get_path ();
+                    this.current_project_dir = proj_root;
                     var active_doc = get_active_document ();
                     if (active_doc != null) {
+                        active_doc.project_root = proj_root;
+                        active_doc.project_type = ptype;
                         active_doc.panel_registry.get_session_manager ().set_working_directory (this.current_project_dir, ptype);
                         active_doc.review_service.load_for_document (file.get_path (), this.current_project_dir, text);
                         if (active_doc.review_service.store.threads.size > 0) {
                             active_doc.set_review_sidebar_visible (true);
+                        }
+                        if (active_doc.panel_registry.git_panel != null) {
+                            active_doc.panel_registry.git_panel.set_directory (this.current_project_dir);
                         }
                     }
                     Services.PersistentSessionManager.get_default ().set_working_directory (this.current_project_dir, ptype);
@@ -2074,10 +2217,10 @@ namespace Imladris {
                 return;
             }
 
-            var project_dir = doc.file_location.get_parent ();
-            string? project_dir_path = (project_dir != null) ? project_dir.get_path () : null;
-            if (project_dir == null || project_dir_path == null) return;
-            string proj_name = project_dir.get_basename () ?? "workspace";
+            string project_dir_path = get_project_root_for_doc (doc);
+            if (project_dir_path == "") return;
+            string proj_name = GLib.Path.get_basename (project_dir_path);
+            if (proj_name == "" || proj_name == "/") proj_name = "workspace";
 
             var dialog = new Gtk.FileDialog () {
                 title = "Export Portable .mallorn Archive (1:1 RStudio)",
@@ -2117,8 +2260,12 @@ namespace Imladris {
                 return;
             }
 
-            var project_dir = doc.file_location.get_parent ();
-            string proj_name = project_dir.get_basename ();
+            string project_dir_path = get_project_root_for_doc (doc);
+            if (project_dir_path == "") {
+                doc.append_console_log ("⚠ Cannot export non-local or rootless project directory.");
+                return;
+            }
+            string proj_name = GLib.Path.get_basename (project_dir_path);
 
             var dialog = new Gtk.FileDialog () {
                 title = "Export Project for RStudio",
@@ -2127,12 +2274,13 @@ namespace Imladris {
 
             try {
                 var folder = yield dialog.select_folder (this, null);
-                if (folder != null && folder.get_path () != null) {
+                string? folder_path = (folder != null) ? folder.get_path () : null;
+                if (folder_path != null) {
                     yield save_document_async ();
-                    string target_dir = Path.build_filename (folder.get_path (), proj_name);
+                    string target_dir = Path.build_filename (folder_path, proj_name);
                     doc.append_console_log (@"▶ Exporting project '$proj_name' to RStudio workspace at $target_dir...");
                     try {
-                        Services.SandboxController.export_for_rstudio (project_dir.get_path (), target_dir);
+                        Services.SandboxController.export_for_rstudio (project_dir_path, target_dir);
                         doc.append_console_log (@"✔ Successfully exported RStudio project to $target_dir");
                     } catch (GLib.Error e) {
                         doc.append_console_log (@"✖ Failed to export for RStudio: $(e.message)");
@@ -2158,8 +2306,12 @@ namespace Imladris {
                 return;
             }
 
-            var project_dir = doc.file_location.get_parent ();
-            string proj_name = project_dir.get_basename ();
+            string project_dir_path = get_project_root_for_doc (doc);
+            if (project_dir_path == "") {
+                doc.append_console_log ("⚠ Cannot export non-local or rootless project directory.");
+                return;
+            }
+            string proj_name = GLib.Path.get_basename (project_dir_path);
 
             var dialog = new Gtk.FileDialog () {
                 title = "Export Project for Jupyter Notebook",
@@ -2168,12 +2320,13 @@ namespace Imladris {
 
             try {
                 var folder = yield dialog.select_folder (this, null);
-                if (folder != null && folder.get_path () != null) {
+                string? folder_path = (folder != null) ? folder.get_path () : null;
+                if (folder_path != null) {
                     yield save_document_async ();
-                    string target_dir = Path.build_filename (folder.get_path (), proj_name);
+                    string target_dir = Path.build_filename (folder_path, proj_name);
                     doc.append_console_log (@"▶ Exporting project '$proj_name' to Jupyter workspace at $target_dir...");
                     try {
-                        Services.SandboxController.export_for_jupyter (project_dir.get_path (), target_dir);
+                        Services.SandboxController.export_for_jupyter (project_dir_path, target_dir);
                         doc.append_console_log (@"✔ Successfully exported Jupyter project to $target_dir");
                     } catch (GLib.Error e) {
                         doc.append_console_log (@"✖ Failed to export for Jupyter: $(e.message)");
@@ -2670,6 +2823,64 @@ namespace Imladris {
                 }
             });
             this.add_action (action_focus_console);
+
+            var action_focus_ai = new GLib.SimpleAction ("focus_ai", null);
+            action_focus_ai.activate.connect (() => {
+                var d = get_active_document ();
+                if (d != null) {
+                    if (d.rstudio_dock_grid != null && d.rstudio_dock_grid.dock_manager.is_panel_undocked (Core.Layout.PanelId.ELROND_AI)) {
+                        d.rstudio_dock_grid.dock_manager.focus_undocked_panel (Core.Layout.PanelId.ELROND_AI);
+                    } else if (d.dock_layout_state != null) {
+                        d.dock_layout_state.activate_panel (Core.Layout.PanelId.ELROND_AI);
+                    }
+                    if (d.assistant_panel != null) {
+                        d.assistant_panel.grab_focus ();
+                        this.announce ("Focused Elrond AI Assistant", Gtk.AccessibleAnnouncementPriority.LOW);
+                    }
+                }
+            });
+            this.add_action (action_focus_ai);
+
+            var action_focus_terminal = new GLib.SimpleAction ("focus_terminal", null);
+            action_focus_terminal.activate.connect (() => {
+                var d = get_active_document ();
+                if (d != null && d.panel_registry != null && d.panel_registry.terminal_panel != null) {
+                    if (d.dock_layout_state != null) {
+                        d.dock_layout_state.activate_panel (Core.Layout.PanelId.TERMINAL);
+                    }
+                    d.panel_registry.terminal_panel.grab_focus ();
+                    this.announce ("Focused Interactive Terminal", Gtk.AccessibleAnnouncementPriority.LOW);
+                }
+            });
+            this.add_action (action_focus_terminal);
+
+            var action_cycle_next = new GLib.SimpleAction ("cycle_pane_next", null);
+            action_cycle_next.activate.connect (() => { cycle_workbench_pane (1); });
+            this.add_action (action_cycle_next);
+
+            var action_cycle_prev = new GLib.SimpleAction ("cycle_pane_prev", null);
+            action_cycle_prev.activate.connect (() => { cycle_workbench_pane (-1); });
+            this.add_action (action_cycle_prev);
+
+            var action_speech_read = new GLib.SimpleAction ("speech_read_selection", null);
+            action_speech_read.activate.connect (() => {
+                string txt = get_active_selected_text ();
+                if (txt.strip ().length == 0) txt = get_active_editor_text ();
+                Imladris.Plugins.PluginManager.get_default ().speech_speak (txt, 0);
+            });
+            this.add_action (action_speech_read);
+
+            var action_speech_dictate = new GLib.SimpleAction ("speech_dictate", null);
+            action_speech_dictate.activate.connect (() => {
+                Imladris.Plugins.PluginManager.get_default ().speech_start_dictation ("en");
+            });
+            this.add_action (action_speech_dictate);
+
+            var action_speech_stop = new GLib.SimpleAction ("speech_stop", null);
+            action_speech_stop.activate.connect (() => {
+                Imladris.Plugins.PluginManager.get_default ().speech_stop ();
+            });
+            this.add_action (action_speech_stop);
 
             var action_zotero = new GLib.SimpleAction ("zotero_picker", null);
             action_zotero.activate.connect (() => {
@@ -3280,9 +3491,12 @@ namespace Imladris {
             string doc_text = "";
             if (doc != null) {
                 doc_text = doc.get_clean_source_text ();
+                string resolved_root = get_project_root_for_doc (doc);
+                if (resolved_root != "") {
+                    proj_dir = resolved_root;
+                }
                 if (doc.file_location != null && doc.file_location.get_path () != null) {
                     doc_path = doc.file_location.get_path ();
-                    proj_dir = GLib.Path.get_dirname (doc_path);
                 }
             }
             var dlg = new UI.GitHubPublishDialog (proj_dir, doc_path, doc_text);
@@ -3669,9 +3883,60 @@ namespace Imladris {
             }
         }
 
+        private void cycle_workbench_pane (int delta) {
+            var d = get_active_document ();
+            if (d == null) return;
+            var targets = new Gee.ArrayList<Gtk.Widget> ();
+            var names = new Gee.ArrayList<string> ();
+            if (d.rtf_editor != null && d.rtf_editor.text_view.get_mapped ()) {
+                targets.add (d.rtf_editor.text_view);
+                names.add ("Editor");
+            } else if (d.source_view != null && d.source_view.get_mapped ()) {
+                targets.add (d.source_view);
+                names.add ("Editor");
+            }
+            if (d.panel_registry != null && d.panel_registry.repl_entry != null && d.panel_registry.repl_entry.get_mapped ()) {
+                targets.add (d.panel_registry.repl_entry);
+                names.add ("Console");
+            }
+            if (d.panel_registry != null && d.panel_registry.terminal_panel != null && d.panel_registry.terminal_panel.get_mapped ()) {
+                targets.add (d.panel_registry.terminal_panel);
+                names.add ("Terminal");
+            }
+            if (d.assistant_panel != null && d.assistant_panel.get_mapped ()) {
+                targets.add (d.assistant_panel);
+                names.add ("Elrond AI Assistant");
+            }
+            if (d.web_view != null && d.web_view.get_mapped ()) {
+                targets.add (d.web_view);
+                names.add ("Live Preview");
+            }
+            if (targets.size == 0) return;
+
+            var focus_w = this.get_focus ();
+            int cur_idx = -1;
+            if (focus_w != null) {
+                for (int i = 0; i < targets.size; i++) {
+                    if (focus_w == targets[i] || focus_w.is_ancestor (targets[i])) {
+                        cur_idx = i;
+                        break;
+                    }
+                }
+            }
+            int next_idx = (cur_idx < 0)
+                ? (delta >= 0 ? 0 : targets.size - 1)
+                : (cur_idx + delta + targets.size) % targets.size;
+            targets[next_idx].grab_focus ();
+            this.announce (@"Focused $(names[next_idx])", Gtk.AccessibleAnnouncementPriority.LOW);
+        }
+
         public void show_toast (string message) {
             if (toast_overlay != null) {
                 toast_overlay.add_toast (new Adw.Toast (message));
+                var prio = (message.contains ("✖") || message.contains ("⚠") || message.down ().contains ("fail") || message.down ().contains ("error"))
+                    ? Gtk.AccessibleAnnouncementPriority.HIGH
+                    : Gtk.AccessibleAnnouncementPriority.MEDIUM;
+                this.announce (message, prio);
             }
         }
 
@@ -3682,6 +3947,7 @@ namespace Imladris {
                     action_name = action_name
                 };
                 toast_overlay.add_toast (toast);
+                this.announce (message, Gtk.AccessibleAnnouncementPriority.MEDIUM);
             }
         }
 
@@ -3708,6 +3974,9 @@ namespace Imladris {
         public async void run_r_install_and_snapshot (string r_cmd, string display_label) {
             var doc = get_active_document ();
             var sess = (doc != null) ? doc.panel_registry.get_session_manager () : Services.PersistentSessionManager.get_default ();
+            if (packages_ribbon_bar != null && packages_ribbon_bar.project_root != "" && sess.current_working_dir != packages_ribbon_bar.project_root) {
+                sess.set_working_directory (packages_ribbon_bar.project_root, current_project_type);
+            }
             if (doc != null) {
                 doc.append_console_log (@"▶ [R] Executing: $r_cmd");
             }
@@ -3724,7 +3993,7 @@ namespace Imladris {
             });
 
             try {
-                string output = yield sess.execute_r (r_cmd, out plot_file);
+                string output = yield sess.execute_r_with_options (r_cmd, null, null, 900000, false, out plot_file);
                 string trimmed_out = output.strip ();
                 if (doc != null && trimmed_out.length > 0) {
                     doc.append_console_log (trimmed_out);
@@ -3787,6 +4056,10 @@ namespace Imladris {
             dialog.add_link ("Project Documentation", "https://github.com/Antux912012/imladris#readme");
             dialog.add_link ("Technical Wiki", "https://github.com/Antux912012/imladris/wiki");
             dialog.add_link ("Flatpak Package (FlatPark)", "https://flatpark.org/apps/io.github.Antux912012.Imladris/");
+            dialog.add_link ("Snap Store (Ubuntu Snap)", "https://snapcraft.io/imladris");
+            dialog.add_link ("Privacy & GDPR Policy", "https://github.com/Antux912012/imladris/blob/main/PRIVACY.md");
+            dialog.add_link ("Security Policy (CRA)", "https://github.com/Antux912012/imladris/blob/main/SECURITY.md");
+            dialog.add_link ("License & Third-Party Notices", "https://github.com/Antux912012/imladris/blob/main/NOTICE");
             dialog.add_link ("Author GitHub Profile (@Antux912012)", "https://github.com/Antux912012");
             dialog.add_link ("Imladris Repository on GitHub", "https://github.com/Antux912012/imladris");
             dialog.add_link ("Belfalas Presentation Studio (Middle-Earth Suite)", "https://github.com/Antux912012/Belfalas");
@@ -3914,13 +4187,15 @@ namespace Imladris {
                 var launcher = new GLib.SubprocessLauncher (
                     GLib.SubprocessFlags.STDOUT_PIPE | GLib.SubprocessFlags.STDERR_MERGE
                 );
+                Core.PlatformUtils.configure_managed_env (launcher, working_dir != "" ? working_dir : null);
                 if (working_dir != "" && GLib.FileUtils.test (working_dir, GLib.FileTest.IS_DIR)) {
                     launcher.set_cwd (working_dir);
                 }
 
                 string[] spawn_args = args;
                 if (Core.PlatformUtils.is_flatpak ()) {
-                    if (args.length > 0 && GLib.Environment.find_program_in_path (args[0]) == null) {
+                    if (args.length > 0 && !GLib.FileUtils.test (args[0], GLib.FileTest.IS_EXECUTABLE)
+                        && GLib.Environment.find_program_in_path (args[0]) == null) {
                         spawn_args = Core.PlatformUtils.build_host_command (args, working_dir);
                     }
                 }
@@ -4014,6 +4289,16 @@ namespace Imladris {
             }
         }
 
+        private async void launch_shiny_after_save_async (DocumentPage? doc, bool needs_save, string target_path, Services.ShinyService service) {
+            if (needs_save) {
+                yield save_document_async ();
+            }
+            if (doc != null) {
+                doc.append_console_log (@"⚡ Launching Shiny Web Application from $target_path...");
+            }
+            yield service.launch_app_async (target_path, service.current_target);
+        }
+
         public void toggle_shiny_app_execution () {
             var service = Services.ShinyService.get_default ();
             if (service.status == Services.ShinyAppStatus.RUNNING || service.status == Services.ShinyAppStatus.STARTING) {
@@ -4022,11 +4307,13 @@ namespace Imladris {
                 if (d != null) d.append_console_log ("⏹ Stopped Shiny Web Application.");
             } else {
                 var doc = get_active_document ();
+                bool needs_save = (doc != null && doc.file_location != null && doc.source_buffer != null && doc.source_buffer.get_modified ());
                 string target_path = "";
-                if (doc != null && doc.file_location != null) {
-                    target_path = doc.file_location.get_path ();
+                string? raw_p = (doc != null && doc.file_location != null) ? doc.file_location.get_path () : null;
+                if (raw_p != null) {
+                    target_path = Services.ShinyService.resolve_shiny_root (raw_p);
                 } else if (current_project_dir != "") {
-                    target_path = current_project_dir;
+                    target_path = Services.ShinyService.resolve_shiny_root (current_project_dir);
                 } else if (doc != null) {
                     string tmp_dir = Core.PlatformUtils.get_shared_cache_dir ("tmp");
                     string tmp_app = GLib.Path.build_filename (tmp_dir, "app.R");
@@ -4039,10 +4326,9 @@ namespace Imladris {
                     }
                 }
                 if (target_path != "") {
-                    if (doc != null) {
-                        doc.append_console_log (@"⚡ Launching Shiny Web Application from $target_path...");
-                    }
-                    service.launch_app_async.begin (target_path, service.current_target);
+                    launch_shiny_after_save_async.begin (doc, needs_save, target_path, service, (obj, res) => {
+                        launch_shiny_after_save_async.end (res);
+                    });
                 }
             }
         }
@@ -4739,12 +5025,17 @@ namespace Imladris {
             if (render_content != null) {
                 render_content.label = compact_header_mode ? "" : current_render_label;
             }
+            if (btn_render_quarto != null) {
+                btn_render_quarto.update_property (Gtk.AccessibleProperty.LABEL, current_render_label);
+            }
             if (shiny_app_content != null) {
                 var st = Services.ShinyService.get_default ().status;
-                if (st == Services.ShinyAppStatus.RUNNING || st == Services.ShinyAppStatus.STARTING) {
-                    shiny_app_content.label = compact_header_mode ? "" : "Stop";
-                } else {
-                    shiny_app_content.label = compact_header_mode ? "" : "Run App";
+                string shiny_lbl = (st == Services.ShinyAppStatus.RUNNING || st == Services.ShinyAppStatus.STARTING)
+                    ? "Stop"
+                    : "Run App";
+                shiny_app_content.label = compact_header_mode ? "" : shiny_lbl;
+                if (btn_shiny_app != null) {
+                    btn_shiny_app.update_property (Gtk.AccessibleProperty.LABEL, shiny_lbl + " Shiny App");
                 }
             }
         }
@@ -4769,7 +5060,8 @@ namespace Imladris {
                     var row = new Adw.SwitchRow () {
                         title = inst.manifest.name,
                         subtitle = inst.manifest.description,
-                        active = inst.is_enabled
+                        active = inst.is_enabled,
+                        use_markup = false
                     };
                     row.notify["active"].connect (() => {
                         if (updating_plugins_popover) return;

@@ -1298,6 +1298,7 @@ namespace Imladris.UI {
             shiny_box.append (shiny_bar);
 
             shiny_webview = WebViewFactory.create ();
+            WebViewFactory.attach_shiny_handlers (shiny_webview, null);
             shiny_box.append (shiny_webview);
             bool shiny_placeholder_loaded = false;
             shiny_webview.map.connect (() => {

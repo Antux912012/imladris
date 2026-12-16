@@ -296,7 +296,7 @@ namespace Imladris.AI {
             var msg = new Soup.Message ("GET", "https://api.github.com/copilot_internal/v2/token");
             msg.request_headers.append ("Authorization", @"token $oauth");
             msg.request_headers.append ("Accept", "application/json");
-            msg.request_headers.append ("User-Agent", "Imladris/0.24.2");
+            msg.request_headers.append ("User-Agent", "Imladris/0.49.0");
             msg.request_headers.append ("Editor-Version", EDITOR_VERSION);
             msg.request_headers.append ("Editor-Plugin-Version", EDITOR_PLUGIN_VERSION);
 
@@ -344,7 +344,7 @@ namespace Imladris.AI {
                 var msg = new Soup.Message ("GET", "https://api.github.com/user");
                 msg.request_headers.append ("Authorization", @"Bearer $oauth");
                 msg.request_headers.append ("Accept", "application/vnd.github+json");
-                msg.request_headers.append ("User-Agent", "Imladris/0.24.2");
+                msg.request_headers.append ("User-Agent", "Imladris/0.49.0");
                 var bytes = yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, null);
                 if (msg.status_code == 200 && bytes != null) {
                     var parser = new Json.Parser ();

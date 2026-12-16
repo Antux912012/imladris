@@ -2,6 +2,29 @@
 
 All notable changes to **Imladris** are documented in this file.
 
+## [0.49.0] - 2026-12-16
+
+### Added & Fixed
+- **Bioconductor Default & Startup AI Setup:** Included Bioconductor by default, added AI & installed-harness auto-recognition to the streamlined 4-slide `OnboardingTourDialog`, and prioritized Scientific Toolchains setup.
+- **Project, Runtime & UI Stability:** Fixed per-tab `DocumentPage` project root/type tracking, `.mallorn`/`.Rproj` opening safety, `PackagesRibbonBar` `.imladris-env`/Flatpak provisioning, Shiny save/launch races, STT recorder reaping, Elrond probe cancellation, and `TerminalPanel` `F6` focus.
+- **Legal, Licensing & Store Compliance:** Separated standalone `GPL-3.0-or-later` Papirus icons from the `Apache-2.0` binary GResource, added `MIT` Sulimo attribution and SPDX headers, replaced trademarked plugin names with `editorial-color-themes`, expanded `purge_all_user_data()` (GDPR Art. 17) to clear `libsecret` + all GSettings keys, and enforced Air-Gapped Mode across `ToolchainManager` and `ElrondEngineController`.
+
+## [0.47.2] - 2026-12-08
+
+### Added & Changed
+- **Sulimo In-Process Local LLM Inference:** Implemented C11 + Vala transformer forward pass in `subprojects/sulimo` (LFM2 ShortConv, LFM2-MoE, LLaMA/Qwen2, AVX2 Q6_K/Q4_K) and wired `SulimoEngineBridge` for real local generation.
+- **Sandbox & Store Policy Hardening:** Updated Flatpak and Snap (`core26` strict) manifests, separated standalone `GPL-3.0-or-later` Papirus icons from the `Apache-2.0` binary GResource, and expanded legal/privacy/trademark compliance.
+
+## [0.47.1] - 2026-12-07
+
+### Added & Fixed
+- **Simplified AI Providers & Database Studio:** Streamlined providers (`OpenAI-Compatible`, `Claude`, `NVIDIA NIM`, `GitHub`, `Antigravity`, `Hermes`, `Pi Agent`, local `Sulimo`/`LM Studio`), added Database Management Window with SQL autocompletion, and added VSCode-style GitHub Publishing.
+
+## [0.47.0] - 2026-12-07
+
+### Added
+- **Sulimo Subproject Integration:** Integrated Sulimo (`v0.4.0`, `MIT`) as an in-process Meson subproject with HAL probing, prefix KV cache, BPE tokenizer, and Vulkan ANV support.
+
 ## [0.46.0] - 2026-12-02
 
 ### Added
@@ -11,7 +34,7 @@ All notable changes to **Imladris** are documented in this file.
 - **Lazy LSP Client (`LspClient`, `LspCompletionProvider`):** On-demand JSON-RPC 2.0 stdio client auto-discovering `pyright-langserver`, `pylsp`, `ruff`, and `R` (`languageserver::run()`) with `publishDiagnostics` and completion proposals—zero startup or memory overhead when servers are absent.
 - **Remote-SSH / SSHFS & HPC Slurm Bridge (`RemoteSshService`, `RemoteSshDialog`, `Ctrl+Alt+H`):** Key-based SSH profile manager (`0600` JSON), `ControlMaster=auto` multiplexing, SSHFS remote workspace mounting (with clean `unmount_all_sync()` on app shutdown), and live Slurm `squeue` job queue monitor.
 - **Taniquetil 3D Protein Structure Viewer (`Structure3DWindow`):** Self-contained, offline-safe HTML5 Canvas 3D C-alpha backbone + AlphaFold pLDDT confidence ribbon viewer with mouse orbit, scroll zoom, and residue hover inspection.
-- **Pantone Colors Theme Studio Plugin (`community-plugins/plugins/pantone-colors-theme/`):** Community plugin + `SettingsManager.apply_custom_theme_override()` supporting Light/Dark Pantone swatches including **Aqua Splash**, **Blue Navy (Classic Blue)**, **Viva Magenta**, **Very Peri**, **Living Coral**, **Mocha Mousse**, **Peach Fuzz**, **Emerald**, **Greenery**, and **Ultra Violet**.
+- **Editorial Color Swatch Studio Plugin (`community-plugins/plugins/editorial-color-themes/`):** Community plugin + `SettingsManager.apply_custom_theme_override()` supporting Light/Dark curated swatches.
 
 ## [0.45.0] - 2026-11-28
 

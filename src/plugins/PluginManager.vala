@@ -75,6 +75,9 @@ namespace Imladris.Plugins {
                     case "export":
                         parts.add ("Export Automation");
                         break;
+                    case "speech":
+                        parts.add ("Speech & Accessibility (TTS/STT)");
+                        break;
                     default:
                         parts.add (p);
                         break;
@@ -387,6 +390,55 @@ namespace Imladris.Plugins {
                     return new JSC.Value.string (plugin.context, "");
                 }, typeof (JSC.Value));
 
+                jsc_class.add_method ("speechSpeak", (instance, jsc_args) => {
+                    unowned PluginInstance plugin = (PluginInstance) instance;
+                    if (!plugin.manifest.has_permission ("speech")) {
+                        plugin.manager.show_toast (@"Plugin '$(plugin.manifest.name)' denied: missing 'speech' permission.");
+                        return new JSC.Value.boolean (plugin.context, false);
+                    }
+                    string text = (jsc_args != null && jsc_args.length > 0) ? jsc_args.get (0).to_string () : "";
+                    int rate = (jsc_args != null && jsc_args.length > 1) ? (int) jsc_args.get (1).to_double () : 0;
+                    bool ok = plugin.manager.speech_speak (text, rate);
+                    return new JSC.Value.boolean (plugin.context, ok);
+                }, typeof (JSC.Value));
+
+                jsc_class.add_method ("speechStop", (instance, jsc_args) => {
+                    unowned PluginInstance plugin = (PluginInstance) instance;
+                    if (!plugin.manifest.has_permission ("speech")) {
+                        return new JSC.Value.@null (plugin.context);
+                    }
+                    plugin.manager.speech_stop ();
+                    return new JSC.Value.@null (plugin.context);
+                }, typeof (JSC.Value));
+
+                jsc_class.add_method ("speechStartDictation", (instance, jsc_args) => {
+                    unowned PluginInstance plugin = (PluginInstance) instance;
+                    if (!plugin.manifest.has_permission ("speech") || !plugin.manifest.has_permission ("editor")) {
+                        plugin.manager.show_toast (@"Plugin '$(plugin.manifest.name)' denied: missing 'speech' or 'editor' permission.");
+                        return new JSC.Value.boolean (plugin.context, false);
+                    }
+                    string lang = (jsc_args != null && jsc_args.length > 0) ? jsc_args.get (0).to_string () : "en";
+                    bool ok = plugin.manager.speech_start_dictation (lang);
+                    return new JSC.Value.boolean (plugin.context, ok);
+                }, typeof (JSC.Value));
+
+                jsc_class.add_method ("speechStopDictation", (instance, jsc_args) => {
+                    unowned PluginInstance plugin = (PluginInstance) instance;
+                    if (!plugin.manifest.has_permission ("speech")) {
+                        return new JSC.Value.@null (plugin.context);
+                    }
+                    plugin.manager.speech_stop_dictation ();
+                    return new JSC.Value.@null (plugin.context);
+                }, typeof (JSC.Value));
+
+                jsc_class.add_method ("speechGetStatus", (instance, jsc_args) => {
+                    unowned PluginInstance plugin = (PluginInstance) instance;
+                    if (!plugin.manifest.has_permission ("speech")) {
+                        return new JSC.Value.string (plugin.context, "{}");
+                    }
+                    return new JSC.Value.string (plugin.context, plugin.manager.speech_get_status_json ());
+                }, typeof (JSC.Value));
+
                 var host_obj = new JSC.Value.object (context, this, jsc_class);
                 context.set_value ("_host", host_obj);
 
@@ -443,6 +495,15 @@ namespace Imladris.Plugins {
                         },
                         elrond: {
                             ask: function(prompt) { return _host.askElrond(String(prompt)); }
+                        },
+                        speech: {
+                            speak: function(text, rate) { return _host.speechSpeak(String(text || ""), Number(rate || 0)); },
+                            stopSpeaking: function() { return _host.speechStop(); },
+                            startDictation: function(lang) { return _host.speechStartDictation(String(lang || "en")); },
+                            stopDictation: function() { return _host.speechStopDictation(); },
+                            getStatus: function() {
+                                try { return JSON.parse(_host.speechGetStatus()); } catch (e) { return {}; }
+                            }
                         }
                     };
                 """, -1);
@@ -825,6 +886,206 @@ function onunload() {
                 active_window.insert_in_active_editor (text);
             } else {
                 test_editor_text += text;
+            }
+        }
+
+        private GLib.Subprocess? active_tts_proc = null;
+        private GLib.Subprocess? active_stt_rec_proc = null;
+        private string? active_stt_wav_path = null;
+        private string active_stt_lang = "en";
+
+        private static string? find_tts_binary () {
+            foreach (string bin in new string[] { "spd-say", "espeak-ng", "espeak" }) {
+                string? p = GLib.Environment.find_program_in_path (bin);
+                if (p != null) return bin;
+            }
+            return null;
+        }
+
+        private static string? find_stt_recorder () {
+            foreach (string bin in new string[] { "pw-record", "arecord" }) {
+                string? p = GLib.Environment.find_program_in_path (bin);
+                if (p != null) return bin;
+            }
+            return null;
+        }
+
+        private static string? find_stt_engine () {
+            foreach (string bin in new string[] { "whisper-cli", "whisper", "faster-whisper" }) {
+                string? p = GLib.Environment.find_program_in_path (bin);
+                if (p != null) return bin;
+            }
+            return null;
+        }
+
+        public string speech_get_status_json () {
+            string tts = find_tts_binary () ?? "";
+            string rec = find_stt_recorder () ?? "";
+            string stt = find_stt_engine () ?? "";
+            bool speaking = active_tts_proc != null;
+            bool listening = active_stt_rec_proc != null;
+            return "{\"ttsEngine\":\"%s\",\"sttRecorder\":\"%s\",\"sttEngine\":\"%s\",\"isSpeaking\":%s,\"isListening\":%s}"
+                .printf (tts, rec, stt, speaking ? "true" : "false", listening ? "true" : "false");
+        }
+
+        public bool speech_speak (string raw_text, int rate = 0) {
+            string text = raw_text.strip ();
+            if (text.length == 0) {
+                show_toast ("Nothing to read aloud.");
+                return false;
+            }
+            if (text.length > 8000) {
+                text = text.substring (0, 8000);
+                show_toast ("Reading first 8,000 characters.");
+            }
+            speech_stop_tts_only ();
+
+            string? bin = find_tts_binary ();
+            if (bin == null) {
+                show_toast ("No TTS engine found (install speech-dispatcher / spd-say or espeak-ng).");
+                return false;
+            }
+
+            int clamped_rate = rate.clamp (-100, 100);
+            string[] argv;
+            if (bin == "spd-say") {
+                argv = { "spd-say", "--wait", "--rate", clamped_rate.to_string (), "--", text };
+            } else {
+                int wpm = (175 + clamped_rate).clamp (80, 350);
+                argv = { bin, "-s", wpm.to_string (), "--", text };
+            }
+
+            try {
+                var launcher = new GLib.SubprocessLauncher (GLib.SubprocessFlags.STDERR_SILENCE);
+                var proc = launcher.spawnv (argv);
+                active_tts_proc = proc;
+                proc.wait_async.begin (null, (obj, res) => {
+                    try { proc.wait_async.end (res); } catch (GLib.Error e) {}
+                    if (active_tts_proc == proc) {
+                        active_tts_proc = null;
+                    }
+                });
+                return true;
+            } catch (GLib.Error e) {
+                show_toast (@"TTS failed: $(e.message)");
+                return false;
+            }
+        }
+
+        private void speech_stop_tts_only () {
+            if (active_tts_proc != null) {
+                active_tts_proc.force_exit ();
+                active_tts_proc = null;
+            }
+            if (GLib.Environment.find_program_in_path ("spd-say") != null) {
+                try {
+                    var launcher = new GLib.SubprocessLauncher (GLib.SubprocessFlags.STDERR_SILENCE);
+                    launcher.spawnv ({ "spd-say", "--cancel" });
+                } catch (GLib.Error e) {}
+            }
+        }
+
+        public void speech_stop () {
+            speech_stop_tts_only ();
+            if (active_stt_rec_proc != null) {
+                speech_stop_dictation ();
+            }
+        }
+
+        public bool speech_start_dictation (string lang = "en") {
+            if (active_stt_rec_proc != null) {
+                speech_stop_dictation ();
+                return false;
+            }
+            string? rec = find_stt_recorder ();
+            if (rec == null) {
+                show_toast ("No audio recorder found (install pipewire-utils for pw-record or alsa-utils for arecord).");
+                return false;
+            }
+            string? stt = find_stt_engine ();
+            if (stt == null) {
+                show_toast ("No offline STT engine found (install whisper-cli or whisper).");
+                return false;
+            }
+
+            string run_dir = GLib.Path.build_filename (GLib.Environment.get_user_runtime_dir (), "imladris");
+            GLib.DirUtils.create_with_parents (run_dir, 0700);
+            string wav_path = GLib.Path.build_filename (run_dir, @"dictation-$(GLib.get_monotonic_time ()).wav");
+            active_stt_lang = (lang.strip ().length > 0 && lang.length <= 12) ? lang.strip () : "en";
+
+            string[] argv = (rec == "pw-record")
+                ? new string[] { "pw-record", "--rate", "16000", "--channels", "1", wav_path }
+                : new string[] { "arecord", "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "wav", wav_path };
+
+            try {
+                show_toast ("🎙 Listening… click Stop Speech or Dictate again to transcribe.");
+                var launcher = new GLib.SubprocessLauncher (GLib.SubprocessFlags.STDERR_SILENCE);
+                var rec_proc = launcher.spawnv (argv);
+                active_stt_rec_proc = rec_proc;
+                active_stt_wav_path = wav_path;
+                rec_proc.wait_async.begin (null, (obj, res) => {
+                    try { rec_proc.wait_async.end (res); } catch (GLib.Error e) {}
+                    if (active_stt_rec_proc == rec_proc) {
+                        active_stt_rec_proc = null;
+                        active_stt_wav_path = null;
+                    }
+                });
+                return true;
+            } catch (GLib.Error e) {
+                show_toast (@"Failed to start audio capture: $(e.message)");
+                return false;
+            }
+        }
+
+        public void speech_stop_dictation () {
+            var rec_proc = active_stt_rec_proc;
+            string? wav_path = active_stt_wav_path;
+            string lang = active_stt_lang;
+            active_stt_rec_proc = null;
+            active_stt_wav_path = null;
+
+            if (rec_proc == null || wav_path == null) {
+                return;
+            }
+
+            rec_proc.send_signal (2); // SIGINT so WAV header is flushed cleanly
+            rec_proc.wait_async.begin (null, (obj, res) => {
+                try { rec_proc.wait_async.end (res); } catch (GLib.Error e) {}
+                transcribe_wav_async.begin (wav_path, lang, (t_obj, t_res) => {
+                    transcribe_wav_async.end (t_res);
+                });
+            });
+        }
+
+        private async void transcribe_wav_async (string wav_path, string lang) {
+            try {
+                string? stt = find_stt_engine ();
+                if (stt == null) {
+                    return;
+                }
+                show_toast ("Transcribing speech…");
+                string[] argv = (stt == "whisper-cli")
+                    ? new string[] { "whisper-cli", "--no-timestamps", "-l", lang, "-f", wav_path }
+                    : new string[] { stt, wav_path, "--language", lang, "--output_format", "txt" };
+
+                var launcher = new GLib.SubprocessLauncher (
+                    GLib.SubprocessFlags.STDOUT_PIPE | GLib.SubprocessFlags.STDERR_SILENCE
+                );
+                var proc = launcher.spawnv (argv);
+                string stdout_txt = "";
+                string stderr_txt = "";
+                yield proc.communicate_utf8_async (null, null, out stdout_txt, out stderr_txt);
+                string cleaned = stdout_txt.strip ();
+                if (cleaned.length > 0) {
+                    insert_in_active_editor (cleaned + " ");
+                    show_toast ("✔ Dictation inserted at cursor.");
+                } else {
+                    show_toast ("No speech recognized.");
+                }
+            } catch (GLib.Error e) {
+                show_toast (@"Transcription failed: $(e.message)");
+            } finally {
+                GLib.FileUtils.remove (wav_path);
             }
         }
 

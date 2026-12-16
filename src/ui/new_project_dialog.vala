@@ -328,7 +328,7 @@ namespace Imladris.UI {
                 author = author_row.text.strip (),
                 project_type = ptype,
                 format = get_selected_project_format (),
-                custom_project_dir = this.custom_project_dir
+                custom_project_dir = this.custom_project_dir != "" ? get_default_root_preview () : ""
             };
 
             try {

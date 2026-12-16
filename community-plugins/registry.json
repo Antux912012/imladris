@@ -58,21 +58,39 @@
       }
     },
     {
-      "id": "pantone-colors-theme",
-      "name": "Pantone Colors Theme Studio",
+      "id": "editorial-color-themes",
+      "name": "Editorial Color Swatch Studio",
       "version": "1.0.0",
       "author": "Imladris Community",
-      "description": "Curated Pantone color themes (Aqua Splash, Blue Navy, Classic Blue, Viva Magenta, Very Peri, Mocha Mousse, Peach Fuzz, Emerald) for the Imladris GTK4 workbench.",
+      "description": "Curated editorial color swatches (Coastal Aqua, Deep Navy, Crimson Berry, Periwinkle, Terracotta Coral, Warm Mocha, Soft Apricot, Emerald, Sage, Royal Violet) for the Imladris GTK4 workbench.",
       "license": "Apache-2.0",
       "icon": "preferences-desktop-theme-symbolic",
       "category": "Themes",
       "language": "JavaScript",
-      "tags": ["theme", "pantone", "aqua-splash", "blue-navy", "colors", "ui"],
+      "tags": ["theme", "editorial", "swatches", "colors", "ui"],
       "permissions": ["ui"],
-      "homepage": "https://github.com/Antux912012/imladris/tree/main/community-plugins/plugins/pantone-colors-theme",
+      "homepage": "https://github.com/Antux912012/imladris/tree/main/community-plugins/plugins/editorial-color-themes",
       "files": {
-        "manifest": "community-plugins/plugins/pantone-colors-theme/manifest.json",
-        "main": "community-plugins/plugins/pantone-colors-theme/main.js"
+        "manifest": "community-plugins/plugins/editorial-color-themes/manifest.json",
+        "main": "community-plugins/plugins/editorial-color-themes/main.js"
+      }
+    },
+    {
+      "id": "accessibility-speech",
+      "name": "Accessibility Speech (TTS & STT)",
+      "version": "1.0.0",
+      "author": "Imladris Community",
+      "description": "Accessible Text-to-Speech (Read Selection / Document via spd-say or espeak-ng) and offline Speech-to-Text dictation (pw-record/arecord + whisper).",
+      "license": "Apache-2.0",
+      "icon": "audio-input-microphone-symbolic",
+      "category": "Accessibility",
+      "language": "JavaScript",
+      "tags": ["accessibility", "tts", "stt", "speech", "dictation", "a11y"],
+      "permissions": ["editor", "ui", "speech"],
+      "homepage": "https://github.com/Antux912012/imladris/tree/main/community-plugins/plugins/accessibility-speech",
+      "files": {
+        "manifest": "community-plugins/plugins/accessibility-speech/manifest.json",
+        "main": "community-plugins/plugins/accessibility-speech/main.js"
       }
     }
   ]

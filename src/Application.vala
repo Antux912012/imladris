@@ -10,7 +10,7 @@ namespace Imladris {
 
     public class Application : Adw.Application {
 
-        public const string APP_VERSION = "0.47.1";
+        public const string APP_VERSION = "0.49.0";
         private bool first_launch_toolchain_checked = false;
         private uint mcp_dbus_id = 0;
 
@@ -152,15 +152,35 @@ namespace Imladris {
             Core.PlatformUtils.delete_directory_recursive (GLib.File.new_for_path (cache_dir));
 
             var schema_source = GLib.SettingsSchemaSource.get_default ();
-            if (schema_source != null && schema_source.lookup ("io.github.Antux912012.Imladris", true) != null) {
-                var settings = new GLib.Settings ("io.github.Antux912012.Imladris");
-                settings.reset ("hw-acceleration");
-                settings.reset ("theme");
-                settings.reset ("accent-color");
-                settings.reset ("galaxy-server-url");
+            if (schema_source != null) {
+                var schema = schema_source.lookup ("io.github.Antux912012.Imladris", true);
+                if (schema != null) {
+                    var settings = new GLib.Settings ("io.github.Antux912012.Imladris");
+                    foreach (string key in schema.list_keys ()) {
+                        settings.reset (key);
+                    }
+                }
             }
 
-            stdout.printf ("[GDPR Art. 17] All local user data, cache, and state files erased successfully.\n");
+            try {
+                var copilot_schema = new Secret.Schema (
+                    "io.github.Antux912012.Imladris.Copilot",
+                    Secret.SchemaFlags.NONE,
+                    "account", Secret.SchemaAttributeType.STRING
+                );
+                Secret.password_clear_sync (copilot_schema, null, "account", "github_copilot");
+            } catch (GLib.Error e) {}
+
+            try {
+                var galaxy_schema = new Secret.Schema (
+                    "io.github.Antux912012.Imladris.Galaxy",
+                    Secret.SchemaFlags.NONE,
+                    "server", Secret.SchemaAttributeType.STRING
+                );
+                Secret.password_clear_sync (galaxy_schema, null);
+            } catch (GLib.Error e) {}
+
+            stdout.printf ("[GDPR Art. 17] All local user data, keyring entries, cache, and state files erased successfully.\n");
         }
 
         protected override void startup () {
@@ -188,6 +208,13 @@ namespace Imladris {
             this.set_accels_for_action ("win.insert_assignment", { "<Alt>minus" });
             this.set_accels_for_action ("win.focus_editor", { "<Control>1" });
             this.set_accels_for_action ("win.focus_console", { "<Control>2" });
+            this.set_accels_for_action ("win.focus_ai", { "<Control>3" });
+            this.set_accels_for_action ("win.focus_terminal", { "<Control>4" });
+            this.set_accels_for_action ("win.cycle_pane_next", { "F6" });
+            this.set_accels_for_action ("win.cycle_pane_prev", { "<Shift>F6" });
+            this.set_accels_for_action ("win.speech_read_selection", { "<Control><Alt>s" });
+            this.set_accels_for_action ("win.speech_dictate", { "<Control><Alt>d" });
+            this.set_accels_for_action ("win.speech_stop", { "<Control><Alt>x" });
             this.set_accels_for_action ("win.zotero_picker", { "<Control><Shift>i" });
             this.set_accels_for_action ("win.doi_bib_manager", { "<Control><Shift>b" });
             this.set_accels_for_action ("win.manage_panels", { "<Control><Shift>l" });
@@ -604,19 +631,36 @@ namespace Imladris {
             if (display != null) {
                 var icon_theme = Gtk.IconTheme.get_for_display (display);
                 icon_theme.set_search_path ({});
-                icon_theme.add_resource_path ("/org/imladris/icons/papirus");
+                icon_theme.add_resource_path ("/org/imladris/icons/hicolor");
+
+                // Add standalone Papirus and AI provider icon directories (not compiled into binary GResource)
+                foreach (string data_dir in GLib.Environment.get_system_data_dirs ()) {
+                    string iml_icons = GLib.Path.build_filename (data_dir, "imladris", "icons");
+                    if (GLib.FileUtils.test (iml_icons, GLib.FileTest.IS_DIR)) {
+                        icon_theme.add_search_path (iml_icons);
+                        string ai_icons = GLib.Path.build_filename (iml_icons, "ai-providers");
+                        if (GLib.FileUtils.test (ai_icons, GLib.FileTest.IS_DIR)) {
+                            icon_theme.add_search_path (ai_icons);
+                        }
+                    }
+                }
 
                 // Also add local project data/icons path if running in development mode
                 var cur_dir = GLib.Environment.get_current_dir ();
-                var local_icon_path = GLib.Path.build_filename (cur_dir, "data", "icons", "hicolor");
-                if (GLib.FileUtils.test (local_icon_path, GLib.FileTest.IS_DIR)) {
-                    icon_theme.add_search_path (GLib.Path.build_filename (cur_dir, "data", "icons"));
+                var local_icons_root = GLib.Path.build_filename (cur_dir, "data", "icons");
+                if (GLib.FileUtils.test (local_icons_root, GLib.FileTest.IS_DIR)) {
+                    icon_theme.add_search_path (local_icons_root);
+                    string local_ai = GLib.Path.build_filename (local_icons_root, "ai-providers");
+                    if (GLib.FileUtils.test (local_ai, GLib.FileTest.IS_DIR)) {
+                        icon_theme.add_search_path (local_ai);
+                    }
                 }
+                icon_theme.add_search_path ("/app/share/imladris/icons");
+                icon_theme.add_search_path ("/app/share/imladris/icons/ai-providers");
                 icon_theme.add_search_path ("/app/share/icons");
+                icon_theme.add_search_path ("/usr/share/imladris/icons");
+                icon_theme.add_search_path ("/usr/share/imladris/icons/ai-providers");
                 icon_theme.add_search_path ("/usr/share/icons/hicolor");
-                if (GLib.FileUtils.test (local_icon_path, GLib.FileTest.IS_DIR)) {
-                    icon_theme.add_search_path (local_icon_path);
-                }
             }
         }
 

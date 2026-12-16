@@ -27,7 +27,10 @@ namespace Imladris.UI {
         }
 
         public PreferencesDialog () {
-            Object (title: "Preferences");
+            Object (
+                title: "Preferences",
+                search_enabled: true
+            );
 
             this.closed.connect (() => {
                 if (community_cancellable != null) {
@@ -56,10 +59,11 @@ namespace Imladris.UI {
                 }
             });
 
-            // Page 1: General & Rendering
+            // Page 1: Appearance (Theme, Accent & Color Palette)
             var gen_page = new Adw.PreferencesPage () {
-                title = "General",
-                icon_name = "preferences-system-symbolic"
+                name = "appearance",
+                title = "Appearance",
+                icon_name = "preferences-desktop-theme-symbolic"
             };
 
             // Appearance & Theming Group
@@ -119,10 +123,18 @@ namespace Imladris.UI {
             });
             palette_group.add (palette_selector);
             gen_page.add (palette_group);
+            this.add (gen_page);
+
+            // Page 2: Workspace & Editor
+            var workspace_page = new Adw.PreferencesPage () {
+                name = "workspace",
+                title = "Workspace",
+                icon_name = "accessories-text-editor-symbolic"
+            };
 
             var workspace_group = new Adw.PreferencesGroup () {
                 title = "Workspace &amp; Editor",
-                description = "Customize toolbar visibility, layout defaults, and editor zoom"
+                description = "Customize toolbar visibility, layout defaults, cursor behavior, and editor zoom"
             };
 
             var layout_modes = new Gtk.StringList ({
@@ -221,9 +233,46 @@ namespace Imladris.UI {
             panel_pos_row.add_suffix (pos_box);
             workspace_group.add (panel_pos_row);
 
-            gen_page.add (workspace_group);
+            var steady_cursor_row = new Adw.SwitchRow () {
+                title = "Steady Terminal and Editor Cursor",
+                subtitle = "Keep a non-blinking solid cursor in the editor and REPL console",
+                active = Core.SettingsManager.get_default ().steady_cursor
+            };
+            steady_cursor_row.notify["active"].connect (() => {
+                Core.SettingsManager.get_default ().steady_cursor = steady_cursor_row.active;
+            });
+            workspace_group.add (steady_cursor_row);
 
-            this.add (gen_page);
+            var panels_mgr_row = new Adw.ActionRow () {
+                title = "Panels &amp; Displays",
+                subtitle = "Configure multi-pane workbench grid topology, floating windows, and presets",
+                activatable = true
+            };
+            panels_mgr_row.add_suffix (new Gtk.Image.from_icon_name ("go-next-symbolic"));
+            this.map.connect (() => {
+                var win = this.root as Imladris.Window;
+                var doc = (win != null) ? win.get_active_document () : null;
+                bool has_doc = (doc != null && doc.dock_layout_state != null && doc.rstudio_dock_grid != null);
+                panels_mgr_row.sensitive = has_doc;
+                panels_mgr_row.activatable = has_doc;
+                panels_mgr_row.subtitle = has_doc
+                    ? "Configure multi-pane workbench grid topology, floating windows, and presets"
+                    : "Open a document tab to configure multi-pane workbench panels";
+            });
+            panels_mgr_row.activated.connect (() => {
+                var win = this.root as Imladris.Window;
+                if (win != null) {
+                    var doc = win.get_active_document ();
+                    if (doc != null && doc.dock_layout_state != null && doc.rstudio_dock_grid != null) {
+                        new UI.PanelManagerDialog (doc.dock_layout_state, doc.rstudio_dock_grid.dock_manager, win).present (this);
+                    }
+                }
+            });
+            workspace_group.add (panels_mgr_row);
+
+            workspace_page.add (workspace_group);
+
+            this.add (workspace_page);
 
             // Page 2: Integrations (Zotero Citations + Galaxy Project)
             var integrations_page = new Adw.PreferencesPage () {
@@ -262,7 +311,13 @@ namespace Imladris.UI {
                     }
                 });
             });
-            btn_test_zot.clicked ();
+            bool zot_probed = false;
+            integrations_page.map.connect (() => {
+                if (!zot_probed) {
+                    zot_probed = true;
+                    btn_test_zot.clicked ();
+                }
+            });
 
             zot_status_row.add_suffix (zot_badge);
             zot_status_row.add_suffix (btn_test_zot);
@@ -407,24 +462,14 @@ namespace Imladris.UI {
                 Core.SettingsManager.get_default ().animation_physics = (Core.AnimationPhysicsMode) physics_row.selected;
             });
 
-            var steady_cursor_row = new Adw.SwitchRow () {
-                title = "Steady Terminal and Editor Cursor",
-                subtitle = "Keep a non-blinking solid cursor in the editor and REPL console like Alacritty and PuTTY",
-                active = Core.SettingsManager.get_default ().steady_cursor
-            };
-            steady_cursor_row.notify["active"].connect (() => {
-                Core.SettingsManager.get_default ().steady_cursor = steady_cursor_row.active;
-            });
-
             hw_group.add (hw_row);
             hw_group.add (gpu_backend_row);
             hw_group.add (physics_row);
-            hw_group.add (steady_cursor_row);
             system_page.add (hw_group);
 
             var sm_sec = Core.SettingsManager.get_default ();
             var security_group = new Adw.PreferencesGroup () {
-                title = "Security, Air-Gapped Policy & Offline Readiness",
+                title = "Security, Air-Gapped Policy &amp; Offline Readiness",
                 description = "Enterprise compliance guardrails and offline toolchain verification"
             };
 
@@ -805,23 +850,20 @@ namespace Imladris.UI {
             });
             ai_general_group.add (provider_dropdown_row);
 
-            var temp_row = new Adw.ActionRow () {
+            var temp_row = new Adw.SpinRow.with_range (0.0, 2.0, 0.05) {
                 title = "Temperature",
-                subtitle = "Higher values increase creativity; lower values yield deterministic code"
-            };
-            var temp_spin = new Gtk.SpinButton.with_range (0.0, 2.0, 0.05) {
-                valign = Gtk.Align.CENTER,
+                subtitle = "Higher values increase creativity; lower values yield deterministic code",
+                digits = 2,
                 value = ai_config_mgr.temperature
             };
-            temp_spin.value_changed.connect (() => {
-                ai_config_mgr.temperature = temp_spin.value;
+            temp_row.notify["value"].connect (() => {
+                ai_config_mgr.temperature = temp_row.value;
             });
-            temp_row.add_suffix (temp_spin);
             ai_general_group.add (temp_row);
 
             var config_row = new Adw.ActionRow () {
-                title = "Provider Credentials and Models",
-                subtitle = "Configure API keys, custom base URLs, and model identifiers"
+                title = "Provider Credentials, Harnesses &amp; Local Engines",
+                subtitle = "Configure API keys, custom base URLs, CLI harnesses, and GGUF models"
             };
             var btn_configure_keys = new Gtk.Button.with_label ("Configure Providers...") {
                 valign = Gtk.Align.CENTER
@@ -834,116 +876,6 @@ namespace Imladris.UI {
             ai_general_group.add (config_row);
 
             ai_page.add (ai_general_group);
-
-            // Cloud API Keys Quick Links Group
-            var keys_group = new Adw.PreferencesGroup () {
-                title = "API Credentials and Portals",
-                description = "Quick access to generate and manage developer API keys"
-            };
-
-            var portals_expander = new Adw.ExpanderRow () {
-                title = "API Key Portals",
-                subtitle = "Quick links to generate and manage cloud developer API keys"
-            };
-
-            // Gemini Quick Row
-            var gemini_key_row = new Adw.ActionRow () {
-                title = "Google Gemini (Google AI Studio)",
-                subtitle = "Free API keys with generous rate limits for Gemini 2.0 Flash and 1.5 Pro"
-            };
-            var btn_gemini_link = new Gtk.Button.with_label ("Get Key ↗") { valign = Gtk.Align.CENTER };
-            btn_gemini_link.clicked.connect (() => {
-                AiConfigManager.open_url ("https://aistudio.google.com/app/apikey");
-            });
-            gemini_key_row.add_suffix (btn_gemini_link);
-            portals_expander.add_row (gemini_key_row);
-
-            // Claude Quick Row
-            var claude_key_row = new Adw.ActionRow () {
-                title = "Claude (Anthropic Console)",
-                subtitle = "Access Claude 3.5 Sonnet, Haiku, and Opus models"
-            };
-            var btn_claude_link = new Gtk.Button.with_label ("Get Key ↗") { valign = Gtk.Align.CENTER };
-            btn_claude_link.clicked.connect (() => {
-                AiConfigManager.open_url ("https://console.anthropic.com/settings/keys");
-            });
-            claude_key_row.add_suffix (btn_claude_link);
-            portals_expander.add_row (claude_key_row);
-
-            // OpenAI Quick Row
-            var openai_key_row = new Adw.ActionRow () {
-                title = "OpenAI Platform",
-                subtitle = "Access GPT-4o, GPT-4o-mini, o1, and o3-mini models"
-            };
-            var btn_openai_link = new Gtk.Button.with_label ("Get Key ↗") { valign = Gtk.Align.CENTER };
-            btn_openai_link.clicked.connect (() => {
-                AiConfigManager.open_url ("https://platform.openai.com/api-keys");
-            });
-            openai_key_row.add_suffix (btn_openai_link);
-            portals_expander.add_row (openai_key_row);
-
-            // DeepSeek Quick Row
-            var deepseek_key_row = new Adw.ActionRow () {
-                title = "DeepSeek API",
-                subtitle = "Access DeepSeek V3 and DeepSeek R1 reasoning models"
-            };
-            var btn_ds_link = new Gtk.Button.with_label ("Get Key ↗") { valign = Gtk.Align.CENTER };
-            btn_ds_link.clicked.connect (() => {
-                AiConfigManager.open_url ("https://platform.deepseek.com/api_keys");
-            });
-            deepseek_key_row.add_suffix (btn_ds_link);
-            portals_expander.add_row (deepseek_key_row);
-
-            // Kimi Quick Row
-            var kimi_key_row = new Adw.ActionRow () {
-                title = "Kimi (Moonshot AI)",
-                subtitle = "Access Moonshot v1 8k/32k/128k long-context models"
-            };
-            var btn_kimi_link = new Gtk.Button.with_label ("Get Key ↗") { valign = Gtk.Align.CENTER };
-            btn_kimi_link.clicked.connect (() => {
-                AiConfigManager.open_url ("https://platform.moonshot.cn/console/api-keys");
-            });
-            kimi_key_row.add_suffix (btn_kimi_link);
-            portals_expander.add_row (kimi_key_row);
-
-            // Qwen Quick Row
-            var qwen_key_row = new Adw.ActionRow () {
-                title = "Qwen (Alibaba DashScope)",
-                subtitle = "Access Qwen 2.5 Coder 32B/7B and Qwen-Plus/Max"
-            };
-            var btn_qwen_link = new Gtk.Button.with_label ("Get Key ↗") { valign = Gtk.Align.CENTER };
-            btn_qwen_link.clicked.connect (() => {
-                AiConfigManager.open_url ("https://dashscope.console.aliyun.com/apiKey");
-            });
-            qwen_key_row.add_suffix (btn_qwen_link);
-            portals_expander.add_row (qwen_key_row);
-
-            // Cursor Quick Row
-            var cursor_key_row = new Adw.ActionRow () {
-                title = "Cursor API Compatibility",
-                subtitle = "Use Cursor account keys or Cursor-compatible proxy endpoints"
-            };
-            var btn_cursor_link = new Gtk.Button.with_label ("Portal ↗") { valign = Gtk.Align.CENTER };
-            btn_cursor_link.clicked.connect (() => {
-                AiConfigManager.open_url ("https://cursor.com");
-            });
-            cursor_key_row.add_suffix (btn_cursor_link);
-            portals_expander.add_row (cursor_key_row);
-
-            // NVIDIA NIM Quick Row
-            var nvidia_key_row = new Adw.ActionRow () {
-                title = "NVIDIA NIM (build.nvidia.com)",
-                subtitle = "High-throughput cloud endpoints for Llama 3.3, Nemotron, and DeepSeek R1"
-            };
-            var btn_nvidia_link = new Gtk.Button.with_label ("Get Key ↗") { valign = Gtk.Align.CENTER };
-            btn_nvidia_link.clicked.connect (() => {
-                AiConfigManager.open_url ("https://build.nvidia.com");
-            });
-            nvidia_key_row.add_suffix (btn_nvidia_link);
-            portals_expander.add_row (nvidia_key_row);
-
-            keys_group.add (portals_expander);
-            ai_page.add (keys_group);
             this.add (ai_page);
 
             // Page 6: Extensions & Plugins (Obsidian-Style JSC Engine + Community Marketplace)
@@ -956,7 +888,7 @@ namespace Imladris.UI {
             // Community Plugins Search & 1-Click Installer
             community_group = new Adw.PreferencesGroup () {
                 title = "Community Plugins",
-                description = "Search and install TypeScript & JavaScript extensions published by the Imladris community."
+                description = "Search and install TypeScript &amp; JavaScript extensions published by the Imladris community."
             };
 
             var comm_header_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6) {
@@ -1011,7 +943,6 @@ namespace Imladris.UI {
             community_group.add (search_row);
 
             ext_page.add (community_group);
-            load_community_registry (false);
 
             var mgr_group = new Adw.PreferencesGroup () {
                 title = "Local Plugin Manager",
@@ -1296,7 +1227,7 @@ namespace Imladris.UI {
                 string p_icon = (p.manifest.icon != null && p.manifest.icon != "") ? p.manifest.icon : "application-x-addon-symbolic";
                 var exp_row = new Adw.ExpanderRow () {
                     title = GLib.Markup.escape_text (p.manifest.name),
-                    subtitle = @"v$(p.manifest.version) by $(GLib.Markup.escape_text (p.manifest.author)) • $(GLib.Markup.escape_text (p.manifest.license))"
+                    subtitle = @"v$(GLib.Markup.escape_text (p.manifest.version)) by $(GLib.Markup.escape_text (p.manifest.author)) • $(GLib.Markup.escape_text (p.manifest.license))"
                 };
                 exp_row.add_prefix (new Gtk.Image.from_icon_name (p_icon));
 

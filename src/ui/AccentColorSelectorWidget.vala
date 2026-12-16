@@ -65,10 +65,13 @@ namespace Imladris.UI {
         }
 
         private Gtk.Button create_accent_button (GnomeAccent accent, out Gtk.Image check_icon) {
-            var btn = new Gtk.Button ();
+            var btn = new Gtk.Button () {
+                accessible_role = Gtk.AccessibleRole.RADIO
+            };
             btn.add_css_class ("flat");
             btn.add_css_class ("accent-swatch-button");
             btn.tooltip_text = accent.get_display_name ();
+            btn.update_property (Gtk.AccessibleProperty.LABEL, accent.get_display_name ());
             btn.valign = Gtk.Align.CENTER;
 
             var overlay = new Gtk.Overlay ();
@@ -112,6 +115,7 @@ namespace Imladris.UI {
                 } else {
                     btn.remove_css_class ("is-selected");
                 }
+                btn.update_state (Gtk.AccessibleState.CHECKED, is_active ? 1 : 0);
 
                 if (check != null) {
                     check.visible = is_active;

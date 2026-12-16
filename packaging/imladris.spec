@@ -1,5 +1,5 @@
 Name:           imladris
-Version:        0.47.2
+Version:        0.49.0
 Release:        1%{?dist}
 Summary:        Native scientific notebook studio for Quarto, R, Python, and Jupyter
 
@@ -84,6 +84,7 @@ export GSETTINGS_BACKEND=memory
 %meson_test
 
 %files
+%license LICENSE COPYING NOTICE
 %doc README.md
 %{_bindir}/imladris
 %{_bindir}/sulimo-opt
