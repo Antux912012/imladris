@@ -366,3 +366,9 @@ Imladris builds on the work of the open-source maintainers, scientific toolmaker
 * **Local AI, Visualization &amp; Bioinformatics Infrastructure**: **llama.cpp**, **Ollama**, **Cytoscape** &amp; **CX2/CyREST**, **KaTeX**, **Mermaid**, **Reveal.js**, **Zotero**, **CrossRef**, **UniProtKB**, **Ensembl**, **AlphaFold DB** (EMBL-EBI / DeepMind), and the **Galaxy Project**.
 
 > **Trademark &amp; Affiliation Notice:** Imladris is an independent open-source software project. It is not affiliated with, sponsored by, or endorsed by Posit PBC, RStudio, Project Jupyter, or the Galaxy Project.
+
+---
+
+<p align="center">
+  <a href="https://lounge.ai/@antux912012"><img src="https://lounge.ai/api/badge/antux912012" alt="Antonio De Gaetano on AI Lounge" height="28"></a>
+</p>
