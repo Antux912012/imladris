@@ -74,21 +74,23 @@
         color-scheme: light;
       }
 
-      --bg: light-dark(#f6f5f2, #11151c);
-      --bg-elev: light-dark(#eceae4, #181d26);
-      --bg-panel: light-dark(#ffffff, #1e2430);
-      --border: light-dark(rgba(27, 33, 41, 0.12), rgba(226, 232, 240, 0.12));
-      --border-strong: rgba(53, 132, 228, 0.45);
-      --ink: light-dark(#1e242c, #eef2f6);
-      --ink-dim: light-dark(#556171, #9aa7b8);
-      --accent: light-dark(#3584e4, #62a0ea);
-      --accent-ink: light-dark(#ffffff, #0f141c);
-      --brass: light-dark(#8a6222, #d8b26e);
-      --ok: light-dark(#26a269, #33d17a);
-      --code-bg: light-dark(#ebe8e0, #0c0f14);
+      --bg: light-dark(#eceff4, #2e3440);
+      --bg-elev: light-dark(#e5e9f0, #3b4252);
+      --bg-panel: light-dark(#ffffff, #434c5e);
+      --border: light-dark(rgba(46, 52, 64, 0.12), rgba(216, 222, 233, 0.14));
+      --border-strong: light-dark(rgba(94, 129, 172, 0.52), rgba(136, 192, 208, 0.55));
+      --ink: light-dark(#2e3440, #eceff4);
+      --ink-dim: light-dark(#4c566a, #d8dee9);
+      --accent: light-dark(#5e81ac, #88c0d0);
+      --accent-ink: light-dark(#eceff4, #2e3440);
+      --brass: light-dark(#9a6f28, #ebcb8b);
+      --sage: light-dark(#5d7b46, #a3be8c);
+      --frost-teal: light-dark(#4f8b8a, #8fbcbb);
+      --ok: light-dark(#4f773d, #a3be8c);
+      --code-bg: light-dark(#e5e9f0, #242933);
       --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
       --mono: "JetBrains Mono", "SF Mono", "Fira Code", ui-monospace, monospace;
-      --radius: 10px;
+      --radius: 12px;
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -153,7 +155,9 @@
       position: sticky;
       top: 0;
       z-index: 40;
-      background: var(--bg);
+      background: color-mix(in srgb, var(--bg) 86%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
     }
 
@@ -260,7 +264,14 @@
 
     /* Hero */
     .hero {
-      padding: 56px 0 48px;
+      position: relative;
+      padding: 64px 0 56px;
+      background-image:
+        radial-gradient(ellipse 70% 55% at 75% 15%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%),
+        radial-gradient(ellipse 45% 40% at 15% 80%, color-mix(in srgb, var(--brass) 10%, transparent), transparent 70%),
+        linear-gradient(to right, color-mix(in srgb, var(--border) 40%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--border) 40%, transparent) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
     }
 
     .hero-grid {
@@ -271,10 +282,20 @@
     }
 
     .hero-subtitle {
-      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
       font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
       color: var(--brass);
-      margin-bottom: 10px;
+      background: color-mix(in srgb, var(--brass) 10%, var(--bg-panel));
+      border: 1px solid color-mix(in srgb, var(--brass) 28%, var(--border));
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
     }
 
     h1 {
@@ -323,8 +344,9 @@
     .shot-frame {
       border-radius: var(--radius);
       overflow: hidden;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       background: var(--bg-panel);
+      box-shadow: 0 20px 50px -18px color-mix(in srgb, #2e3440 35%, transparent);
     }
 
     .shot-frame img {
@@ -805,11 +827,16 @@
     <section class="hero" aria-labelledby="hero-title" style="border-top:none;">
       <div class="wrap hero-grid">
         <div>
-          <p class="hero-subtitle">Native GTK4 &amp; Vala Scientific Workbench</p>
-          <h1 id="hero-title">Reproducible science without browser overhead.</h1>
+          <p class="hero-subtitle">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8 0l1.8 5.2L15 7l-5.2 1.8L8 14l-1.8-5.2L1 7l5.2-1.8L8 0z"/>
+            </svg>
+            The Last Homely House of Reproducible Science
+          </p>
+          <h1 id="hero-title">Native Linux science, forged without browser overhead.</h1>
           <p class="lead">
             Compiled <strong>Vala, C, and GTK4</strong> for Quarto, R, Python, Jupyter, and LaTeX.
-            Release <strong>v0.49.1</strong> adds ALCOA+ qualitative coding, Cytoscape CyREST exchange, 11-domain F1 help, an adaptive Haswell Intel 4th-Gen to modern GPU <code>GSK_RENDERER</code> guard, and offline-first sync with Imladris on Web.
+            Release <strong>v0.49.1</strong> unites ALCOA+ qualitative coding, Cytoscape CyREST exchange, 11-domain F1 help, hardened MCP &amp; WebSync security, a Haswell-to-modern <code>GSK_RENDERER</code> guard, and offline-first sync with Imladris on Web.
           </p>
 
           <div class="hero-cta">
@@ -1111,8 +1138,8 @@ As shown in @fig-km-cohort and @smith2024, median survival improved under treatm
     <section id="fellowship" tabindex="-1">
       <div class="wrap">
         <div class="sec-head">
-          <h2>Core Subsystems</h2>
-          <p>Each module maps to a dedicated scientific or reproducible-publishing workflow.</p>
+          <h2>The Fellowship of Subsystems</h2>
+          <p>Each Middle-Earth named module maps to a dedicated, auditable scientific or reproducible-publishing engine.</p>
         </div>
 
         <div class="lore-grid">

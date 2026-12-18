@@ -95,6 +95,10 @@ For teams requiring browser-based multi-user co-authoring, inline peer review, a
 
 ## What's New in v0.49.1 (and Recent Highlights)
 
+### Security, Reliability &amp; Multi-Arch Packaging (`v0.49.1`)
+* **Hardened Execution &amp; IPC**: Tightened MCP Server auth/CSRF and WebSync path validation, Mallorn sandbox controls, and SQLite/UI reliability fixes across the workbench.
+* **Multi-Distribution Packages**: Updated `.deb`, `.rpm`, Flatpak (`io.github.Antux912012.Imladris`), Snapcraft (`core26`), AUR `PKGBUILD`, and NixOS `flake.nix` (`x86_64-linux` &amp; `aarch64-linux`).
+
 ### Coding View, PTY Terminal, Git & Lazy LSP (`v0.49.1`)
 * **Coding View (`Ctrl+Alt+3`)**: Familiar 3-column VS Code / Codium / Zed layout (`LayoutTopology.CODING_IDE`) alongside 4-Quadrant, 6-Quadrant Ultrawide, and Focus Mode.
 * **Embedded POSIX PTY Terminal (`pty_native.c` + `TerminalPanel`)**: Interactive `xterm-256color` shell (`bash`/`zsh`, `ssh`, `conda`, `squeue`) with non-blocking async I/O, ANSI SGR colors, `Ctrl+C` (`SIGINT`), and lazy spawn on `map`.
