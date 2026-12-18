@@ -119,7 +119,7 @@ namespace Imladris {
      */
     public class McpServer : GLib.Object {
 
-        public const string MCP_VERSION = "0.46.3";
+        public const string MCP_VERSION = "0.49.0";
         public const string DBUS_BUS_NAME = "io.github.Antux912012.Imladris";
         public const string DBUS_OBJECT_PATH = "/io/github/Antux912012/Imladris/McpBridge";
 
@@ -766,8 +766,10 @@ namespace Imladris {
                 while ((line = GLib.stdin.read_line ()) != null) {
                     if (line.strip ().length == 0) continue;
                     string resp = handle_json_rpc (line, host);
-                    GLib.stdout.printf ("%s\n", resp);
-                    GLib.stdout.flush ();
+                    if (resp.length > 0) {
+                        GLib.stdout.printf ("%s\n", resp);
+                        GLib.stdout.flush ();
+                    }
                 }
                 if (exit_loop != null) {
                     GLib.Idle.add (() => {

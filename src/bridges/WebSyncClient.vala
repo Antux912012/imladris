@@ -30,12 +30,18 @@ namespace Imladris.Bridges.WebSync {
         private bool _is_online = false;
 
         public static bool is_secure_or_loopback_url (string url) {
-            string lower = url.down ();
-            if (lower.has_prefix ("https://")) return true;
-            if (lower.has_prefix ("http://localhost:") || lower == "http://localhost" || lower.has_prefix ("http://localhost/")) return true;
-            if (lower.has_prefix ("http://127.0.0.1:") || lower == "http://127.0.0.1" || lower.has_prefix ("http://127.0.0.1/")) return true;
-            if (lower.has_prefix ("http://[::1]:") || lower == "http://[::1]" || lower.has_prefix ("http://[::1]/")) return true;
-            return false;
+            string clean = url.strip ();
+            if (clean.down ().has_prefix ("https://")) {
+                try {
+                    var uri = GLib.Uri.parse (clean, GLib.UriFlags.NONE);
+                    string? userinfo = uri.get_userinfo ();
+                    string? host = uri.get_host ();
+                    return (userinfo == null || userinfo.length == 0) && host != null && host.length > 0;
+                } catch (GLib.Error e) {
+                    return false;
+                }
+            }
+            return Core.SettingsManager.is_local_url (clean);
         }
 
         public string instance_url {
@@ -100,7 +106,7 @@ namespace Imladris.Bridges.WebSync {
         public WebSyncClient () {
             this.session = new Soup.Session () {
                 timeout = 18,
-                user_agent = "Imladris-Desktop/0.43 (GTK4; Vala)"
+                user_agent = "Imladris-Desktop/0.49.0 (GTK4; Vala)"
             };
             this.cookie_jar = new Soup.CookieJar ();
             this.session.add_feature (cookie_jar);
@@ -111,7 +117,7 @@ namespace Imladris.Bridges.WebSync {
 
         private string get_config_dir () {
             string dir = GLib.Path.build_filename (GLib.Environment.get_user_config_dir (), "imladris");
-            GLib.DirUtils.create_with_parents (dir, 0755);
+            GLib.DirUtils.create_with_parents (dir, 0700);
             return dir;
         }
 
@@ -166,7 +172,7 @@ namespace Imladris.Bridges.WebSync {
                 var obj = root.get_object ();
                 if (obj.has_member ("instanceUrl")) {
                     string u = obj.get_string_member ("instanceUrl").strip ();
-                    if (u.length > 0) _instance_url = u;
+                    if (u.length > 0 && is_secure_or_loopback_url (u)) _instance_url = u;
                 }
                 if (obj.has_member ("user") && !obj.get_null_member ("user")) {
                     var uo = obj.get_object_member ("user");
@@ -208,8 +214,12 @@ namespace Imladris.Bridges.WebSync {
         private void write_fallback_token (string token) {
             try {
                 string fpath = get_fallback_token_path ();
-                GLib.FileUtils.set_contents (fpath, token);
-                GLib.FileUtils.chmod (fpath, 0600);
+                var f = GLib.File.new_for_path (fpath);
+                f.replace_contents (
+                    token.data, null, false,
+                    GLib.FileCreateFlags.PRIVATE | GLib.FileCreateFlags.REPLACE_DESTINATION,
+                    null, null
+                );
             } catch (GLib.Error e) {
                 GLib.debug ("WebSyncClient: failed to save fallback session token: %s", e.message);
             }
@@ -265,9 +275,15 @@ namespace Imladris.Bridges.WebSync {
         }
 
         private void guard_governance () throws WebSyncError {
-            if (Core.SettingsManager.get_default ().airgapped_mode) {
+            var settings = Core.SettingsManager.get_default ();
+            if (settings.airgapped_mode) {
                 throw new WebSyncError.AIRGAPPED_BLOCKED (
                     "Air-Gapped Mode is enabled. Network sync to Imladris on Web is disabled by policy."
+                );
+            }
+            if (settings.phi_data_lock && !Core.SettingsManager.is_local_url (_instance_url)) {
+                throw new WebSyncError.AIRGAPPED_BLOCKED (
+                    "PHI Data Lock blocks syncing to non-local Imladris on Web instances."
                 );
             }
         }

@@ -197,14 +197,21 @@ namespace Imladris.Services {
         }
 
         public static bool is_write_statement (string sql) {
-            string up = sql.strip ().up ();
-            string[] write_prefixes = { "INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "TRUNCATE", "CREATE", "REPLACE", "ATTACH", "COPY" };
-            foreach (string p in write_prefixes) {
-                if (up.has_prefix (p + " ") || up.has_prefix (p + "\t") || up.has_prefix (p + "\n")) {
-                    return true;
-                }
+            // Strip SQL block/line comments so leading comments cannot bypass Read-Only Lock
+            string cleaned = sql;
+            try {
+                cleaned = new GLib.Regex ("/\\*[\\s\\S]*?\\*/|--[^\\n]*").replace (sql, -1, 0, " ");
+            } catch (GLib.RegexError e) {}
+            return GLib.Regex.match_simple (
+                "(?i)(?:^|[;\\s(])(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|REPLACE|ATTACH|COPY|GRANT|REVOKE)(?:[\\s(]|$)",
+                cleaned
+            );
+        }
+
+        private static void validate_cli_arg (string val, string field_name) throws GLib.Error {
+            if (val.strip ().has_prefix ("-")) {
+                throw new GLib.IOError.INVALID_ARGUMENT (@"Invalid $field_name: leading '-' is not permitted.");
             }
-            return false;
         }
 
         public async Gee.ArrayList<DbTableSchema> introspect_schema_async (DbConnectionProfile profile, Cancellable? cancellable = null) throws GLib.Error {
@@ -280,6 +287,10 @@ namespace Imladris.Services {
                     }
                 }
                 foreach (var tbl in tables) {
+                    if (cancellable != null && cancellable.is_cancelled ()) {
+                        worker_err = new GLib.IOError.CANCELLED ("SQLite introspection cancelled");
+                        break;
+                    }
                     string safe_t = tbl.name.replace ("\"", "\"\"");
                     Sqlite.Statement? cstmt = null;
                     if (db.prepare_v2 ("PRAGMA table_info(\"%s\")".printf (safe_t), -1, out cstmt) == Sqlite.OK && cstmt != null) {
@@ -380,6 +391,10 @@ namespace Imladris.Services {
                 res.columns = cols;
 
                 while ((rc = stmt.step ()) == Sqlite.ROW) {
+                    if (cancellable != null && cancellable.is_cancelled ()) {
+                        worker_err = new GLib.IOError.CANCELLED ("SQLite query cancelled");
+                        break;
+                    }
                     if (res.rows.size >= 1000) {
                         res.truncated = true;
                         break;
@@ -435,12 +450,21 @@ print(json.dumps({"columns": cols, "rows": out_rows, "truncated": trunc}))
             if (psql == null) {
                 throw new GLib.IOError.NOT_FOUND ("psql client was not found in PATH.");
             }
-            string wrapped_sql = profile.read_only ? ("BEGIN READ ONLY; " + sql + "; COMMIT;") : sql;
+            validate_cli_arg (profile.host, "host");
+            validate_cli_arg (profile.username, "username");
+            validate_cli_arg (profile.database, "database");
             string[] argv = {
                 psql, "-h", profile.host, "-p", (profile.port > 0 ? profile.port : 5432).to_string (),
-                "-U", profile.username, "-d", profile.database, "-A", "-F", "\t", "-c", wrapped_sql
+                "-U", profile.username, "-d", profile.database, "-A", "-F", "\t", "-c", sql
             };
-            return yield run_tsv_query_subprocess (argv, cancellable);
+            var extra_env = new Gee.HashMap<string, string> ();
+            if (profile.read_only) {
+                extra_env.set ("PGOPTIONS", "-c default_transaction_read_only=on");
+            }
+            if (profile.ssl_enabled) {
+                extra_env.set ("PGSSLMODE", "require");
+            }
+            return yield run_tsv_query_subprocess (argv, cancellable, extra_env);
         }
 
         private async DbQueryResult execute_mysql_async (DbConnectionProfile profile, string sql, Cancellable? cancellable) throws GLib.Error {
@@ -449,11 +473,24 @@ print(json.dumps({"columns": cols, "rows": out_rows, "truncated": trunc}))
             if (mysql == null) {
                 throw new GLib.IOError.NOT_FOUND ("mysql/mariadb client was not found in PATH.");
             }
-            string[] argv = {
-                mysql, "-h", profile.host, "-P", (profile.port > 0 ? profile.port : 3306).to_string (),
-                "-u", profile.username, "-D", profile.database, "--batch", "-e", sql
-            };
-            return yield run_tsv_query_subprocess (argv, cancellable);
+            validate_cli_arg (profile.host, "host");
+            validate_cli_arg (profile.username, "username");
+            validate_cli_arg (profile.database, "database");
+            var argv_list = new Gee.ArrayList<string> ();
+            argv_list.add (mysql);
+            argv_list.add ("-h"); argv_list.add (profile.host);
+            argv_list.add ("-P"); argv_list.add ((profile.port > 0 ? profile.port : 3306).to_string ());
+            argv_list.add ("-u"); argv_list.add (profile.username);
+            argv_list.add ("-D"); argv_list.add (profile.database);
+            if (profile.ssl_enabled) {
+                argv_list.add ("--ssl-mode=REQUIRED");
+            }
+            if (profile.read_only) {
+                argv_list.add ("--init-command=SET SESSION TRANSACTION READ ONLY");
+            }
+            argv_list.add ("--batch");
+            argv_list.add ("-e"); argv_list.add (sql);
+            return yield run_tsv_query_subprocess (argv_list.to_array (), cancellable);
         }
 
         private async DbQueryResult run_json_query_subprocess (string[] argv, Cancellable? cancellable) throws GLib.Error {
@@ -500,8 +537,13 @@ print(json.dumps({"columns": cols, "rows": out_rows, "truncated": trunc}))
             return res;
         }
 
-        private async DbQueryResult run_tsv_query_subprocess (string[] argv, Cancellable? cancellable) throws GLib.Error {
+        private async DbQueryResult run_tsv_query_subprocess (string[] argv, Cancellable? cancellable, Gee.HashMap<string, string>? extra_env = null) throws GLib.Error {
             var launcher = new SubprocessLauncher (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
+            if (extra_env != null) {
+                foreach (var entry in extra_env.entries) {
+                    launcher.setenv (entry.key, entry.value, true);
+                }
+            }
             var proc = launcher.spawnv (argv);
             string out_s, err_s;
             yield proc.communicate_utf8_async (null, cancellable, out out_s, out err_s);
@@ -552,18 +594,26 @@ print(json.dumps({"columns": cols, "rows": out_rows, "truncated": trunc}))
             return "```{sql}\n#| label: tbl-sql-query\n#| connection: con\n%s\n```\n".printf (sql.strip ());
         }
 
+        private static string escape_quoted_literal (string s) {
+            return s.replace ("\\", "\\\\").replace ("\"", "\\\"");
+        }
+
         public static string build_r_dbi_chunk (DbConnectionProfile profile, string sql) {
+            string esc_db = escape_quoted_literal (profile.database);
+            string esc_sql = escape_quoted_literal (sql.strip ());
             string conn_code = (profile.engine == DbEngineType.DUCKDB)
-                ? "con <- DBI::dbConnect(duckdb::duckdb(), dbdir = \"%s\", read_only = %s)".printf (profile.database, profile.read_only ? "TRUE" : "FALSE")
-                : "con <- DBI::dbConnect(RSQLite::SQLite(), \"%s\")".printf (profile.database);
-            return "```{r}\n#| label: db-query\nlibrary(DBI)\n%s\non.exit(DBI::dbDisconnect(con), add = TRUE)\ndf <- DBI::dbGetQuery(con, \"\n%s\n\")\nhead(df)\n```\n".printf (conn_code, sql.strip ().replace ("\"", "\\\""));
+                ? "con <- DBI::dbConnect(duckdb::duckdb(), dbdir = \"%s\", read_only = %s)".printf (esc_db, profile.read_only ? "TRUE" : "FALSE")
+                : "con <- DBI::dbConnect(RSQLite::SQLite(), \"%s\")".printf (esc_db);
+            return "```{r}\n#| label: db-query\nlibrary(DBI)\n%s\non.exit(DBI::dbDisconnect(con), add = TRUE)\ndf <- DBI::dbGetQuery(con, \"\n%s\n\")\nhead(df)\n```\n".printf (conn_code, esc_sql);
         }
 
         public static string build_python_db_chunk (DbConnectionProfile profile, string sql) {
+            string esc_db = escape_quoted_literal (profile.database);
+            string esc_sql = sql.strip ().replace ("\\", "\\\\").replace ("\"\"\"", "\\\"\\\"\\\"");
             if (profile.engine == DbEngineType.DUCKDB) {
-                return "```{python}\n#| label: py-duckdb-query\nimport duckdb\ncon = duckdb.connect(\"%s\")\ndf = con.execute(\"\"\"%s\"\"\").fetchdf()\nprint(df.head())\n```\n".printf (profile.database, sql.strip ());
+                return "```{python}\n#| label: py-duckdb-query\nimport duckdb\ncon = duckdb.connect(\"%s\")\ndf = con.execute(\"\"\"%s\"\"\").fetchdf()\nprint(df.head())\n```\n".printf (esc_db, esc_sql);
             }
-            return "```{python}\n#| label: py-sqlite-query\nimport sqlite3, pandas as pd\nwith sqlite3.connect(\"%s\") as con:\n    df = pd.read_sql_query(\"\"\"%s\"\"\", con)\nprint(df.head())\n```\n".printf (profile.database, sql.strip ());
+            return "```{python}\n#| label: py-sqlite-query\nimport sqlite3, pandas as pd\nwith sqlite3.connect(\"%s\") as con:\n    df = pd.read_sql_query(\"\"\"%s\"\"\", con)\nprint(df.head())\n```\n".printf (esc_db, esc_sql);
         }
     }
 }

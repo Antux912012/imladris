@@ -1837,10 +1837,14 @@ namespace Imladris.UI {
             } else if (norm_engine == "bash" || norm_engine == "sh" || norm_engine == "zsh") {
                 string? bash_cwd = current_browser_dir != "" ? current_browser_dir : (doc_page.current_project_dir != "" ? doc_page.current_project_dir : null);
                 string skey = GLib.Checksum.compute_for_string (GLib.ChecksumType.MD5, get_session_key ());
-                string env_cache = GLib.Path.build_filename (Core.PlatformUtils.get_shared_cache_dir ("tmp"), @"imladris_bash_env_$(skey).sh");
-                string cwd_cache = GLib.Path.build_filename (Core.PlatformUtils.get_shared_cache_dir ("tmp"), @"imladris_bash_cwd_$(skey).txt");
-                string persistent_cmd = "if [ -f " + GLib.Shell.quote (env_cache) + " ]; then source " + GLib.Shell.quote (env_cache) + " 2>/dev/null || true; fi\n" +
-                    "_imladris_save_bash() {\n  pwd > " + GLib.Shell.quote (cwd_cache) + "\n  export -p > " + GLib.Shell.quote (env_cache) + "\n}\n" +
+                string bash_cache_dir = GLib.Path.build_filename (GLib.Environment.get_user_runtime_dir (), "imladris", "bash");
+                GLib.DirUtils.create_with_parents (bash_cache_dir, 0700);
+                string env_cache = GLib.Path.build_filename (bash_cache_dir, @"imladris_bash_env_$(skey).sh");
+                string cwd_cache = GLib.Path.build_filename (bash_cache_dir, @"imladris_bash_cwd_$(skey).txt");
+                string persistent_cmd = "umask 077\n" +
+                    "if [ -f " + GLib.Shell.quote (env_cache) + " ]; then source " + GLib.Shell.quote (env_cache) + " 2>/dev/null || true; fi\n" +
+                    "_imladris_save_bash() {\n  umask 077\n  pwd > " + GLib.Shell.quote (cwd_cache) + "\n" +
+                    "  export -p | grep -Ev '^declare -x [^=]*(KEY|TOKEN|SECRET|PASSWORD|AUTH|AWS_|SSH_|PGPASS)' > " + GLib.Shell.quote (env_cache) + " || true\n}\n" +
                     "trap _imladris_save_bash EXIT\n" +
                     code;
                 string output = (yield ExecutionEngine.capture_command_in_dir_async ({ "bash", "-c", persistent_cmd }, bash_cwd, cancellable)).strip ();

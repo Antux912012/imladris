@@ -109,8 +109,12 @@ namespace Imladris.Plugins {
                 var obj = root.get_object ();
 
                 var m = new PluginManifest ();
-                m.id = (obj.has_member ("id") && obj.get_member ("id").get_node_type () == Json.NodeType.VALUE && obj.get_member ("id").get_value_type () == typeof (string))
+                string raw_id = (obj.has_member ("id") && obj.get_member ("id").get_node_type () == Json.NodeType.VALUE && obj.get_member ("id").get_value_type () == typeof (string))
                     ? obj.get_string_member ("id").strip () : "";
+                if (!is_valid_plugin_id (raw_id)) {
+                    return null;
+                }
+                m.id = raw_id;
                 m.name = (obj.has_member ("name") && obj.get_member ("name").get_node_type () == Json.NodeType.VALUE && obj.get_member ("name").get_value_type () == typeof (string))
                     ? obj.get_string_member ("name") : m.id;
                 m.version = (obj.has_member ("version") && obj.get_member ("version").get_node_type () == Json.NodeType.VALUE && obj.get_member ("version").get_value_type () == typeof (string))
@@ -1011,7 +1015,9 @@ function onunload() {
             string run_dir = GLib.Path.build_filename (GLib.Environment.get_user_runtime_dir (), "imladris");
             GLib.DirUtils.create_with_parents (run_dir, 0700);
             string wav_path = GLib.Path.build_filename (run_dir, @"dictation-$(GLib.get_monotonic_time ()).wav");
-            active_stt_lang = (lang.strip ().length > 0 && lang.length <= 12) ? lang.strip () : "en";
+            string clean_lang = lang.strip ();
+            active_stt_lang = GLib.Regex.match_simple ("^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,4})?$", clean_lang)
+                ? clean_lang : "en";
 
             string[] argv = (rec == "pw-record")
                 ? new string[] { "pw-record", "--rate", "16000", "--channels", "1", wav_path }
@@ -1049,24 +1055,35 @@ function onunload() {
             }
 
             rec_proc.send_signal (2); // SIGINT so WAV header is flushed cleanly
-            rec_proc.wait_async.begin (null, (obj, res) => {
-                try { rec_proc.wait_async.end (res); } catch (GLib.Error e) {}
+            // Wait briefly via Timeout for the single wait_async in speech_start_dictation to finish flushing WAV
+            GLib.Timeout.add (250, () => {
                 transcribe_wav_async.begin (wav_path, lang, (t_obj, t_res) => {
                     transcribe_wav_async.end (t_res);
                 });
+                return GLib.Source.REMOVE;
             });
         }
 
         private async void transcribe_wav_async (string wav_path, string lang) {
+            string? whisper_txt_path = null;
             try {
                 string? stt = find_stt_engine ();
                 if (stt == null) {
                     return;
                 }
                 show_toast ("Transcribing speech…");
-                string[] argv = (stt == "whisper-cli")
-                    ? new string[] { "whisper-cli", "--no-timestamps", "-l", lang, "-f", wav_path }
-                    : new string[] { stt, wav_path, "--language", lang, "--output_format", "txt" };
+                string out_dir = GLib.Path.get_dirname (wav_path);
+                string[] argv;
+                if (stt == "whisper-cli") {
+                    argv = new string[] { "whisper-cli", "--no-timestamps", "-l", lang, "-f", wav_path };
+                } else {
+                    string stem = GLib.Path.get_basename (wav_path);
+                    if (stem.has_suffix (".wav")) {
+                        stem = stem.substring (0, stem.length - 4);
+                    }
+                    whisper_txt_path = GLib.Path.build_filename (out_dir, stem + ".txt");
+                    argv = new string[] { stt, wav_path, "--language", lang, "--output_format", "txt", "--output_dir", out_dir };
+                }
 
                 var launcher = new GLib.SubprocessLauncher (
                     GLib.SubprocessFlags.STDOUT_PIPE | GLib.SubprocessFlags.STDERR_SILENCE
@@ -1075,7 +1092,14 @@ function onunload() {
                 string stdout_txt = "";
                 string stderr_txt = "";
                 yield proc.communicate_utf8_async (null, null, out stdout_txt, out stderr_txt);
-                string cleaned = stdout_txt.strip ();
+                string cleaned = "";
+                if (whisper_txt_path != null && GLib.FileUtils.test (whisper_txt_path, GLib.FileTest.EXISTS)) {
+                    string file_txt = "";
+                    GLib.FileUtils.get_contents (whisper_txt_path, out file_txt);
+                    cleaned = file_txt.strip ();
+                } else {
+                    cleaned = stdout_txt.strip ();
+                }
                 if (cleaned.length > 0) {
                     insert_in_active_editor (cleaned + " ");
                     show_toast ("✔ Dictation inserted at cursor.");
@@ -1086,6 +1110,9 @@ function onunload() {
                 show_toast (@"Transcription failed: $(e.message)");
             } finally {
                 GLib.FileUtils.remove (wav_path);
+                if (whisper_txt_path != null) {
+                    GLib.FileUtils.remove (whisper_txt_path);
+                }
             }
         }
 
@@ -1183,13 +1210,15 @@ function onunload() {
                 var dest_file = File.new_for_path (local_archive);
                 src_file.copy (dest_file, FileCopyFlags.OVERWRITE);
 
-                // 1. Inspect zip entries for path traversal/symlinks/zip-bombs/duplicate manifests BEFORE extracting
-                string inspect_py = "import sys, zipfile, stat\n"
+                // 1. Inspect zip entries and stream-extract into tmp_dir in a single pass
+                //    (enforcing real decompressed byte limits and rejecting symlinks/traversal/TOCTOU).
+                string inspect_py = "import os, sys, zipfile, stat\n"
+                    + "archive_path, out_dir = sys.argv[1], os.path.realpath(sys.argv[2])\n"
                     + "manifest_data = None\n"
                     + "total_uncompressed = 0\n"
                     + "MAX_BYTES = 50 * 1024 * 1024\n"
                     + "MAX_FILES = 500\n"
-                    + "with zipfile.ZipFile(sys.argv[1], 'r') as zf:\n"
+                    + "with zipfile.ZipFile(archive_path, 'r') as zf:\n"
                     + "    infos = zf.infolist()\n"
                     + "    if len(infos) > MAX_FILES:\n"
                     + "        raise ValueError('Plugin archive exceeds maximum file count')\n"
@@ -1200,32 +1229,48 @@ function onunload() {
                     + "        mode = (zi.external_attr >> 16) & 0o170000\n"
                     + "        if mode == stat.S_IFLNK:\n"
                     + "            raise ValueError('Symlinks are forbidden in plugin archives: ' + zi.filename)\n"
-                    + "        total_uncompressed += zi.file_size\n"
-                    + "        if total_uncompressed > MAX_BYTES:\n"
-                    + "            raise ValueError('Plugin archive exceeds uncompressed size limit')\n"
+                    + "        dest = os.path.realpath(os.path.join(out_dir, name))\n"
+                    + "        if dest != out_dir and not dest.startswith(out_dir + os.sep):\n"
+                    + "            raise ValueError('Path escapes extraction directory: ' + zi.filename)\n"
+                    + "        if zi.is_dir():\n"
+                    + "            os.makedirs(dest, exist_ok=True)\n"
+                    + "            continue\n"
+                    + "        os.makedirs(os.path.dirname(dest), exist_ok=True)\n"
+                    + "        with zf.open(zi, 'r') as src, open(dest, 'wb') as dst:\n"
+                    + "            while True:\n"
+                    + "                chunk = src.read(65536)\n"
+                    + "                if not chunk:\n"
+                    + "                    break\n"
+                    + "                total_uncompressed += len(chunk)\n"
+                    + "                if total_uncompressed > MAX_BYTES:\n"
+                    + "                    raise ValueError('Plugin archive exceeds uncompressed size limit')\n"
+                    + "                dst.write(chunk)\n"
                     + "        if name == 'manifest.json' or name.endswith('/manifest.json'):\n"
                     + "            if manifest_data is not None:\n"
                     + "                raise ValueError('Multiple manifest.json entries in plugin archive')\n"
-                    + "            manifest_data = zf.read(zi.filename).decode('utf-8')\n"
+                    + "            with open(dest, 'r', encoding='utf-8') as mf:\n"
+                    + "                manifest_data = mf.read()\n"
                     + "if manifest_data is None:\n"
                     + "    raise ValueError('manifest.json not found in plugin archive')\n"
                     + "sys.stdout.write(manifest_data)\n";
                 var inspect_proc = new Subprocess.newv (
-                    { "python3", "-c", inspect_py, local_archive },
+                    { "python3", "-c", inspect_py, local_archive, tmp_dir },
                     SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE
                 );
                 string manifest_json, inspect_err;
                 yield inspect_proc.communicate_utf8_async (null, null, out manifest_json, out inspect_err);
                 if (!inspect_proc.get_successful ()) {
+                    Core.PlatformUtils.delete_directory_recursive (File.new_for_path (tmp_dir));
                     throw new IOError.INVALID_DATA (@"Invalid or unsafe plugin archive: $(inspect_err ?? "verification failed")");
                 }
 
                 var manifest = PluginManifest.from_json (manifest_json);
-                if (manifest == null || manifest.id == "") {
-                    throw new IOError.INVALID_DATA ("Invalid plugin manifest: missing id or corrupted JSON.");
+                if (manifest == null || !PluginManifest.is_valid_plugin_id (manifest.id)) {
+                    Core.PlatformUtils.delete_directory_recursive (File.new_for_path (tmp_dir));
+                    throw new IOError.INVALID_DATA ("Invalid plugin manifest: missing/unsafe id or corrupted JSON.");
                 }
 
-                // Check consent via Adw.AlertDialog BEFORE extracting files
+                // Check consent via Adw.AlertDialog BEFORE installing into user_plugins_dir
                 var alert = new Adw.AlertDialog (
                     @"Install Plugin: $(manifest.name)",
                     @"Author: $(manifest.author)\n" +
@@ -1246,30 +1291,33 @@ function onunload() {
                     return false;
                 }
 
-                // Extract using python3 -m zipfile after consent & validation
-                string[] argv = { "python3", "-m", "zipfile", "-e", local_archive, tmp_dir };
-                var subp = new Subprocess.newv (argv, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE);
-                yield subp.wait_check_async ();
-
-                // Search for manifest.json and main.js, verifying it matches the inspected manifest
+                // Search for manifest.json and main.js in already-verified tmp_dir
                 string? found_manifest_path = find_manifest_file (tmp_dir);
                 if (found_manifest_path == null) {
+                    Core.PlatformUtils.delete_directory_recursive (File.new_for_path (tmp_dir));
                     throw new IOError.INVALID_DATA ("Invalid plugin archive: manifest.json not found in package.");
                 }
                 string extracted_manifest_json;
                 FileUtils.get_contents (found_manifest_path, out extracted_manifest_json);
                 if (extracted_manifest_json != manifest_json) {
+                    Core.PlatformUtils.delete_directory_recursive (File.new_for_path (tmp_dir));
                     throw new IOError.INVALID_DATA ("Security Error: Extracted manifest.json does not match inspected archive manifest.");
                 }
 
                 string plugin_root_extracted = Path.get_dirname (found_manifest_path);
                 string main_js_path = Path.build_filename (plugin_root_extracted, "main.js");
                 if (!FileUtils.test (main_js_path, FileTest.EXISTS)) {
+                    Core.PlatformUtils.delete_directory_recursive (File.new_for_path (tmp_dir));
                     throw new IOError.INVALID_DATA ("Invalid plugin archive: main.js not found alongside manifest.json.");
                 }
 
-                // Destination
+                // Destination (strictly confined inside user_plugins_dir)
                 string target_dir = Path.build_filename (user_plugins_dir, manifest.id);
+                string norm_plugins = Path.build_filename (user_plugins_dir, "");
+                if (!target_dir.has_prefix (norm_plugins)) {
+                    Core.PlatformUtils.delete_directory_recursive (File.new_for_path (tmp_dir));
+                    throw new IOError.PERMISSION_DENIED ("Security Error: Plugin target path escapes plugins directory.");
+                }
                 var target_file = File.new_for_path (target_dir);
                 if (target_file.query_exists ()) {
                     if (plugins.has_key (manifest.id)) {

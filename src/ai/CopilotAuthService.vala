@@ -126,8 +126,12 @@ namespace Imladris.AI {
             if (!stored_in_keyring) {
                 try {
                     string path = get_fallback_token_path ();
-                    GLib.FileUtils.set_contents (path, cached_oauth_token);
-                    GLib.FileUtils.chmod (path, 0600);
+                    var f = GLib.File.new_for_path (path);
+                    f.replace_contents (
+                        cached_oauth_token.data, null, false,
+                        GLib.FileCreateFlags.PRIVATE | GLib.FileCreateFlags.REPLACE_DESTINATION,
+                        null, null
+                    );
                 } catch (GLib.Error e) {}
             }
 

@@ -923,8 +923,8 @@ import sqlite3
 import pandas as pd
 import statsmodels.formula.api as smf
 
-with sqlite3.connect(os.path.expanduser("~/.imladris-qual.db")) as con:
-    qual_df = pd.read_sql_query("SELECT document_id, COUNT(*) AS qual_theme_count FROM codings GROUP BY document_id", con)
+with sqlite3.connect(os.path.join(os.getcwd(), ".imladris-qual.db")) as con:
+    qual_df = pd.read_sql_query("SELECT file_path AS document_id, COUNT(*) AS qual_theme_count FROM spans GROUP BY file_path", con)
 
 triang_df = %s.merge(qual_df, left_on="%s", right_on="document_id", how="left")
 triang_df["qual_theme_count"] = triang_df["qual_theme_count"].fillna(0)

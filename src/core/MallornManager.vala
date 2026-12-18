@@ -465,74 +465,73 @@ author = "%s"
             bool is_zstd = (bytes_read >= 4 && header[0] == 0x28 && header[1] == 0xb5 && header[2] == 0x2f && header[3] == 0xfd);
 
             if (is_zstd) {
-                // Validate archive member types (reject symlinks/hardlinks/devices) and paths before extraction
-                string[] list_argv = { "tar", "--zstd", "-tvf", mallorn_path };
-                var list_proc = new Subprocess.newv (list_argv, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
+                // Inspect tar member types and paths via Python tarfile (rejects symlinks/hardlinks/devices/traversal)
+                string[] inspect_tar = {
+                    "sh", "-c",
+                    "zstd -dc -- \"$1\" | python3 -c \"" +
+                    "import os, sys, tarfile\\n" +
+                    "with tarfile.open(fileobj=sys.stdin.buffer, mode='r|') as tf:\\n" +
+                    "    for m in tf:\\n" +
+                    "        if m.issym() or m.islnk() or m.isdev() or m.isfifo():\\n" +
+                    "            sys.stderr.write('Rejected unsafe link/device entry: ' + m.name)\\n" +
+                    "            sys.exit(2)\\n" +
+                    "        p = m.name.replace('\\\\\\\\', '/')\\n" +
+                    "        if os.path.isabs(p) or p.startswith('~') or '..' in p.split('/'):\\n" +
+                    "            sys.stderr.write('Rejected unsafe path: ' + m.name)\\n" +
+                    "            sys.exit(2)\\n" +
+                    "\"",
+                    "_", mallorn_path
+                };
+                var list_proc = new Subprocess.newv (inspect_tar, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_PIPE);
                 string list_out, list_err;
                 list_proc.communicate_utf8 (null, null, out list_out, out list_err);
                 if (!list_proc.get_successful ()) {
-                    throw new GLib.IOError.FAILED (@"Failed to inspect .mallorn archive: $list_err");
+                    throw new GLib.IOError.PERMISSION_DENIED (@"Rejected unsafe .mallorn archive: $list_err");
                 }
-                foreach (string raw_line in (list_out ?? "").split ("\n")) {
-                    string line = raw_line.strip ();
-                    if (line.length == 0) continue;
-                    char ftype = line[0];
-                    if (ftype == 'l' || ftype == 'h' || ftype == 'b' || ftype == 'c' || ftype == 'p') {
-                        throw new GLib.IOError.PERMISSION_DENIED (@"Rejected unsafe link/device archive entry: $line");
-                    }
-                    // Parse `tar -tvf` line: 5 whitespace-separated fields (perms, owner, size, date, time) then member path
-                    string trimmed_line = line.strip ();
-                    int field_count = 0;
-                    int idx = 0;
-                    bool in_ws = false;
-                    while (idx < trimmed_line.length && field_count < 5) {
-                        bool ws = (trimmed_line[idx] == ' ' || trimmed_line[idx] == '\t');
-                        if (!ws && !in_ws) {
-                            in_ws = false;
-                        } else if (ws && !in_ws) {
-                            field_count++;
-                            in_ws = true;
-                        } else if (!ws && in_ws) {
-                            in_ws = false;
-                        }
-                        idx++;
-                    }
-                    while (idx < trimmed_line.length && (trimmed_line[idx] == ' ' || trimmed_line[idx] == '\t')) {
-                        idx++;
-                    }
-                    string entry = (field_count == 5 && idx < trimmed_line.length) ? trimmed_line.substring (idx) : trimmed_line;
-                    string norm = entry.strip ().replace ("\\", "/");
-                    if (norm.has_prefix ("/") || norm.has_prefix ("~")) {
-                        throw new GLib.IOError.PERMISSION_DENIED (@"Rejected unsafe absolute archive path: $entry");
-                    }
-                    foreach (string seg in norm.split ("/")) {
-                        if (seg == "..") {
-                            throw new GLib.IOError.PERMISSION_DENIED (@"Rejected archive path traversal entry: $entry");
-                        }
-                    }
-                }
-                string[] argv = { "tar", "-C", target_dir, "--zstd", "-xf", mallorn_path };
+                string[] argv = { "tar", "-C", target_dir, "--zstd", "--no-same-owner", "--no-same-permissions", "-xf", mallorn_path };
                 var proc = new Subprocess.newv (argv, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_PIPE);
                 proc.wait_check ();
             } else if (is_zip) {
-                // Validate zip member paths against traversal / absolute paths before extraction
-                string[] check_argv = {
+                // Single-pass safe ZIP extraction: rejects symlinks, path traversal, and zip-bombs
+                string[] safe_unzip = {
                     "python3", "-c",
-                    "import sys, zipfile, os\n" +
-                    "with zipfile.ZipFile(sys.argv[1]) as z:\n" +
-                    "    for n in z.namelist():\n" +
-                    "        p = n.replace('\\\\', '/')\n" +
+                    "import os, stat, sys, zipfile\n" +
+                    "archive_path, out_dir = sys.argv[1], os.path.realpath(sys.argv[2])\n" +
+                    "MAX_FILES, MAX_BYTES = 2000, 250 * 1024 * 1024\n" +
+                    "total = 0\n" +
+                    "with zipfile.ZipFile(archive_path, 'r') as z:\n" +
+                    "    infos = z.infolist()\n" +
+                    "    if len(infos) > MAX_FILES:\n" +
+                    "        raise ValueError('Too many files in archive')\n" +
+                    "    for zi in infos:\n" +
+                    "        p = zi.filename.replace('\\\\', '/')\n" +
                     "        if os.path.isabs(p) or p.startswith('~') or '..' in p.split('/'):\n" +
-                    "            sys.exit(1)\n",
-                    mallorn_path
+                    "            raise ValueError('Unsafe path: ' + zi.filename)\n" +
+                    "        mode = (zi.external_attr >> 16) & 0o170000\n" +
+                    "        if mode == stat.S_IFLNK:\n" +
+                    "            raise ValueError('Symlinks forbidden: ' + zi.filename)\n" +
+                    "        dest = os.path.realpath(os.path.join(out_dir, p))\n" +
+                    "        if dest != out_dir and not dest.startswith(out_dir + os.sep):\n" +
+                    "            raise ValueError('Escapes target_dir: ' + zi.filename)\n" +
+                    "        if zi.is_dir():\n" +
+                    "            os.makedirs(dest, exist_ok=True)\n" +
+                    "            continue\n" +
+                    "        os.makedirs(os.path.dirname(dest), exist_ok=True)\n" +
+                    "        with z.open(zi, 'r') as src, open(dest, 'wb') as dst:\n" +
+                    "            while True:\n" +
+                    "                chunk = src.read(65536)\n" +
+                    "                if not chunk:\n" +
+                    "                    break\n" +
+                    "                total += len(chunk)\n" +
+                    "                if total > MAX_BYTES:\n" +
+                    "                    raise ValueError('Archive exceeds size limit')\n" +
+                    "                dst.write(chunk)\n",
+                    mallorn_path, target_dir
                 };
-                var check_proc = new Subprocess.newv (check_argv, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_PIPE);
-                if (!check_proc.wait_check ()) {
-                    throw new GLib.IOError.PERMISSION_DENIED ("Rejected unsafe zip archive entry containing path traversal or absolute path.");
+                var proc = new Subprocess.newv (safe_unzip, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_PIPE);
+                if (!proc.wait_check ()) {
+                    throw new GLib.IOError.PERMISSION_DENIED ("Rejected unsafe or oversized .mallorn zip archive.");
                 }
-                string[] argv = { "python3", "-m", "zipfile", "-e", mallorn_path, target_dir };
-                var proc = new Subprocess.newv (argv, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_PIPE);
-                proc.wait_check ();
             } else {
                 // If it's a plain DCF text file, copy into target_dir
                 string content;

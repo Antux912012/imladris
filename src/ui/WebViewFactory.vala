@@ -43,14 +43,24 @@ namespace Imladris.UI {
         public static void attach_shiny_handlers (WebKit.WebView web_view, Gtk.Window? parent_win = null) {
             var session = web_view.get_network_session ();
             if (session != null) {
-                session.download_started.connect ((download) => {
+                var weak_view = GLib.WeakRef (web_view);
+                ulong dl_hid = 0;
+                dl_hid = session.download_started.connect ((download) => {
+                    var view = (WebKit.WebView?) weak_view.get ();
+                    if (view == null) {
+                        session.disconnect (dl_hid);
+                        return;
+                    }
+                    if (download.get_web_view () != view) {
+                        return;
+                    }
                     download.decide_destination.connect ((suggested_filename) => {
                         string dl_dir = GLib.Environment.get_user_special_dir (GLib.UserDirectory.DOWNLOAD)
                             ?? GLib.Environment.get_home_dir ();
                         string fname = (suggested_filename != null && suggested_filename.strip ().length > 0)
                             ? Path.get_basename (suggested_filename)
                             : @"shiny-export-$(GLib.get_monotonic_time ()).bin";
-                        string dest_path = Path.build_filename (dl_dir, fname);
+                        string dest_path = deduplicate_download_path (dl_dir, fname);
                         download.set_destination (GLib.File.new_for_path (dest_path).get_uri ());
                         return true;
                     });
@@ -64,7 +74,7 @@ namespace Imladris.UI {
                     if (nav != null) {
                         string? uri = nav.navigation_action.get_request ().uri;
                         if (uri != null && (uri.has_prefix ("http://") || uri.has_prefix ("https://")) &&
-                            !uri.has_prefix ("http://127.0.0.1") && !uri.has_prefix ("http://localhost")) {
+                            !Core.SettingsManager.is_local_url (uri)) {
                             try {
                                 GLib.AppInfo.launch_default_for_uri (uri, null);
                             } catch (GLib.Error e) {}
@@ -75,6 +85,23 @@ namespace Imladris.UI {
                 }
                 return false;
             });
+        }
+
+        private static string deduplicate_download_path (string dir, string fname) {
+            string candidate = Path.build_filename (dir, fname);
+            if (!GLib.FileUtils.test (candidate, GLib.FileTest.EXISTS)) {
+                return candidate;
+            }
+            int dot = fname.last_index_of_char ('.');
+            string stem = (dot > 0) ? fname.substring (0, dot) : fname;
+            string ext = (dot > 0) ? fname.substring (dot) : "";
+            for (int n = 1; n < 10000; n++) {
+                string next = Path.build_filename (dir, @"$stem ($n)$ext");
+                if (!GLib.FileUtils.test (next, GLib.FileTest.EXISTS)) {
+                    return next;
+                }
+            }
+            return Path.build_filename (dir, @"$stem-$(GLib.get_monotonic_time ())$ext");
         }
 
         private static void apply_policy (WebKit.Settings settings, bool hw_accel) {
