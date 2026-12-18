@@ -106,7 +106,7 @@ namespace Imladris.Bridges.WebSync {
         public WebSyncClient () {
             this.session = new Soup.Session () {
                 timeout = 18,
-                user_agent = "Imladris-Desktop/0.49.0 (GTK4; Vala)"
+                user_agent = "Imladris-Desktop/0.49.1 (GTK4; Vala)"
             };
             this.cookie_jar = new Soup.CookieJar ();
             this.session.add_feature (cookie_jar);

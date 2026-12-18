@@ -1,5 +1,5 @@
 Name:           imladris
-Version:        0.49.0
+Version:        0.49.1
 Release:        1%{?dist}
 Summary:        Native scientific notebook studio for Quarto, R, Python, and Jupyter
 
@@ -95,16 +95,19 @@ export GSETTINGS_BACKEND=memory
 %{_datadir}/imladris/
 
 %changelog
+* Fri Dec 18 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.49.1-1
+- Release 0.49.1: Deep security & stability fixes (JSC plugin sandbox hardening, SQLite/WebView/Mallorn/MCP/Copilot fixes) and multi-distro packaging updates.
+
 * Mon Dec 07 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.47.0-1
 - Release 0.47.0: Sulimo (v0.4.0) in-process local inference engine integration and Elrond-mini-test-llm support.
 
 * Sun Dec 06 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.46.4-1
 - Release 0.46.4: Security hardening, bug fixes, GTK4/Libadwaita 4.18/1.8 modernization, ASD-STE100 documentation, and Snap/Flatpak manifest optimizations.
 
-* Fri Nov 28 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.45.0-1
+* Sat Nov 28 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.45.0-1
 - Release 0.45.0: Qualitative Analysis Engine, Bidirectional Cytoscape Bridge, 11-Domain Help Hub, security hardening, and Haswell-to-modern optimizations.
 
-* Tue Nov 26 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.44.0-1
+* Thu Nov 26 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.44.0-1
 - Release 0.44.0: Multi-screen popouts, packaging, and UI refinements.
 
 * Wed Nov 25 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.43.2-1

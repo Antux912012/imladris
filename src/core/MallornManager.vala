@@ -467,20 +467,27 @@ author = "%s"
             if (is_zstd) {
                 // Inspect tar member types and paths via Python tarfile (rejects symlinks/hardlinks/devices/traversal)
                 string[] inspect_tar = {
-                    "sh", "-c",
-                    "zstd -dc -- \"$1\" | python3 -c \"" +
-                    "import os, sys, tarfile\\n" +
-                    "with tarfile.open(fileobj=sys.stdin.buffer, mode='r|') as tf:\\n" +
-                    "    for m in tf:\\n" +
-                    "        if m.issym() or m.islnk() or m.isdev() or m.isfifo():\\n" +
-                    "            sys.stderr.write('Rejected unsafe link/device entry: ' + m.name)\\n" +
-                    "            sys.exit(2)\\n" +
-                    "        p = m.name.replace('\\\\\\\\', '/')\\n" +
-                    "        if os.path.isabs(p) or p.startswith('~') or '..' in p.split('/'):\\n" +
-                    "            sys.stderr.write('Rejected unsafe path: ' + m.name)\\n" +
-                    "            sys.exit(2)\\n" +
-                    "\"",
-                    "_", mallorn_path
+                    "python3", "-c",
+                    "import os, subprocess, sys, tarfile\n" +
+                    "proc = subprocess.Popen(['zstd', '-dc', '--', sys.argv[1]], stdout=subprocess.PIPE)\n" +
+                    "try:\n" +
+                    "    with tarfile.open(fileobj=proc.stdout, mode='r|') as tf:\n" +
+                    "        for m in tf:\n" +
+                    "            if m.issym() or m.islnk() or m.isdev() or m.isfifo():\n" +
+                    "                sys.stderr.write('Rejected unsafe link/device entry: ' + m.name)\n" +
+                    "                sys.exit(2)\n" +
+                    "            p = m.name.replace('\\\\', '/')\n" +
+                    "            if os.path.isabs(p) or p.startswith('~') or '..' in p.split('/'):\n" +
+                    "                sys.stderr.write('Rejected unsafe path: ' + m.name)\n" +
+                    "                sys.exit(2)\n" +
+                    "finally:\n" +
+                    "    if proc.stdout is not None:\n" +
+                    "        proc.stdout.close()\n" +
+                    "rc = proc.wait()\n" +
+                    "if rc != 0:\n" +
+                    "    sys.stderr.write('zstd decompression failed')\n" +
+                    "    sys.exit(rc)\n",
+                    mallorn_path
                 };
                 var list_proc = new Subprocess.newv (inspect_tar, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_PIPE);
                 string list_out, list_err;

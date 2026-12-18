@@ -329,7 +329,7 @@ numpy>=1.24.0
             }
 
             if (errs.len > 0) {
-                GLib.warning ("Environment restore issues in %s: %s", project_path, errs.str.strip ());
+                GLib.message ("Environment restore issues in %s: %s", project_path, errs.str.strip ());
             }
         }
 

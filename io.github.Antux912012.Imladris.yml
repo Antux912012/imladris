@@ -36,7 +36,7 @@ modules:
     sources:
       - type: git
         url: https://github.com/Antux912012/imladris.git
-        tag: v0.49.0
+        tag: v0.49.1
       - type: git
         url: https://github.com/Antux912012/Sulimo.git
         commit: d56f949363470bda3101da767cf31196083b3050
