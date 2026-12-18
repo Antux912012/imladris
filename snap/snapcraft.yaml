@@ -1,3 +1,8 @@
+# Snapcraft manifest for Imladris (strict confinement on core26 + gnome extension).
+# Multi-arch (amd64, arm64); for local destructive-mode builds pass:
+#   snapcraft pack --destructive-mode --platform=amd64
+# For remote Launchpad builds:
+#   snapcraft remote-build --launchpad-accept-public-upload
 name: imladris
 title: Imladris
 base: core26
