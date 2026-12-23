@@ -87,7 +87,6 @@ export GSETTINGS_BACKEND=memory
 %license LICENSE COPYING NOTICE
 %doc README.md
 %{_bindir}/imladris
-%{_bindir}/sulimo-opt
 %{_datadir}/applications/io.github.Antux912012.Imladris.desktop
 %{_datadir}/metainfo/io.github.Antux912012.Imladris.metainfo.xml
 %{_datadir}/glib-2.0/schemas/io.github.Antux912012.Imladris.gschema.xml
