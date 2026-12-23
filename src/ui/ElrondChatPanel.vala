@@ -26,7 +26,7 @@ namespace Imladris.UI {
      * tactile ElrondComposer, throttled 30ms streaming Markdown, collapsible
      * reasoning row, and native GtkSource.View code blocks.
      */
-    public class ElrondChatPanel : Adw.Bin {
+    public class ElrondChatPanel : Adw.Bin, ElrondAgentBackend {
 
         private static bool css_loaded = false;
         private static GLib.Regex? cached_bold_rx = null;
@@ -43,6 +43,7 @@ namespace Imladris.UI {
         private Gtk.Box message_list;
         private Gtk.Button scroll_bottom_btn;
         private ElrondComposer composer;
+        private Gtk.ToggleButton agent_mode_btn;
 
         private unowned DocumentPage doc_page;
         private unowned PersistentPanelRegistry panel_reg;
@@ -52,9 +53,11 @@ namespace Imladris.UI {
         private Gee.ArrayList<ElrondChatSession> sessions = new Gee.ArrayList<ElrondChatSession> ();
         private ElrondChatSession active_session;
         private bool is_busy = false;
+        private uint64 active_request_id = 0;
         private bool auto_scroll_paused = false;
         private uint scroll_idle_id = 0;
         private uint stream_throttle_id = 0;
+        private AiClient shared_ai_client = new AiClient ();
 
         public override void dispose () {
             if (scroll_idle_id != 0) {
@@ -83,7 +86,12 @@ namespace Imladris.UI {
             ensure_css_loaded ();
 
             active_session = new ElrondChatSession ("Current Session");
-            sessions.add (active_session);
+            load_persisted_sessions ();
+            if (sessions.size == 0) {
+                sessions.add (active_session);
+            } else {
+                active_session = sessions.get (0);
+            }
 
             toolbar_view = new Adw.ToolbarView ();
             toolbar_view.add_top_bar (build_top_bar ());
@@ -110,6 +118,9 @@ namespace Imladris.UI {
             toolbar_view.add_bottom_bar (composer);
             this.set_child (toolbar_view);
 
+            if (active_session.turns.size > 0) {
+                switch_to_session (active_session);
+            }
             refresh_context_meter ();
         }
 
@@ -170,7 +181,14 @@ namespace Imladris.UI {
             };
             header.pack_start (session_btn);
 
-            // Right: New Chat + Elrond Settings
+            // Right: Agent Mode + New Chat + Elrond Settings
+            agent_mode_btn = new Gtk.ToggleButton () {
+                icon_name = "system-run-symbolic",
+                tooltip_text = "Agent Mode: allow multi-step tool use (read docs/env, insert chunks, run code with approval)",
+                css_classes = { "flat" }
+            };
+            header.pack_end (agent_mode_btn);
+
             var btn_new = new Gtk.Button.from_icon_name ("list-add-symbolic") {
                 tooltip_text = "New Chat",
                 css_classes = { "flat" }
@@ -342,16 +360,28 @@ namespace Imladris.UI {
         }
 
         private void start_new_chat () {
-            if (is_busy && cancellable != null) {
-                cancellable.cancel ();
+            active_request_id++;
+            if (stream_throttle_id != 0) {
+                GLib.Source.remove (stream_throttle_id);
+                stream_throttle_id = 0;
             }
+            if (cancellable != null) {
+                cancellable.cancel ();
+                cancellable = null;
+            }
+            is_busy = false;
+            composer.set_streaming (false);
             active_session = new ElrondChatSession (@"Session $(sessions.size + 1)");
             sessions.insert (0, active_session);
+            while (sessions.size > 20) {
+                sessions.remove_at (sessions.size - 1);
+            }
             session_btn.label = active_session.title;
             clear_message_widgets ();
             content_stack.set_visible_child_name ("empty");
             rebuild_session_list ();
             refresh_context_meter ();
+            save_persisted_sessions ();
         }
 
         public void clear_chat_history () {
@@ -386,18 +416,26 @@ namespace Imladris.UI {
             submit_prompt_async.begin (prompt.strip ());
         }
 
+        private int get_active_context_budget_chars () {
+            var controller = ElrondEngineController.get_default ();
+            if (controller.is_ready) {
+                return (controller.active_mode == Core.ElrondMode.SULIMO) ? 10000 : 14000;
+            }
+            return 32000;
+        }
+
         private void refresh_context_meter () {
             int chars = 0;
             if (composer.has_context_kind (ElrondContextKind.ACTIVE_SELECTION)) {
                 chars += doc_page.get_selected_text ().length;
             }
             if (composer.has_context_kind (ElrondContextKind.ACTIVE_FILE)) {
-                chars += int.min (4000, doc_page.get_clean_source_text ().length);
+                chars += int.min (6000, doc_page.get_clean_source_text ().length);
             }
             foreach (var t in active_session.turns) {
                 chars += t.content.length;
             }
-            composer.update_context_meter (chars, 16000);
+            composer.update_context_meter (chars, get_active_context_budget_chars ());
         }
 
         private async void submit_prompt_async (string raw_prompt) {
@@ -420,8 +458,10 @@ namespace Imladris.UI {
             scroll_to_bottom (true);
 
             is_busy = true;
+            uint64 my_req_id = ++active_request_id;
             composer.set_streaming (true);
             cancellable = new Cancellable ();
+            var req_cancellable = cancellable;
 
             string env_summary = "";
             string ctx_summary = "";
@@ -443,6 +483,7 @@ namespace Imladris.UI {
 
                 if (!controller.is_ready && cfg.active_provider.is_free_tier () && !cfg.free_api_consent_accepted) {
                     bool accepted = yield ensure_free_api_consent_async ();
+                    if (my_req_id != active_request_id) return;
                     if (!accepted) {
                         ensure_inline_regexes ();
                         assistant_msg.finish_response (
@@ -455,23 +496,44 @@ namespace Imladris.UI {
 
                 string response = "";
                 var target_session = active_session;
-                if (controller.is_ready) {
-                    var stream_sb = new StringBuilder ();
-                    bool stream_dirty = false;
+                var stream_sb = new StringBuilder ();
+                bool stream_dirty = false;
 
-                    // Throttle UI updates during streaming to 30ms intervals
-                    stream_throttle_id = GLib.Timeout.add (30, () => {
-                        if (stream_dirty) {
-                            stream_dirty = false;
-                            assistant_msg.update_streaming_preview (stream_sb.str);
-                            scroll_to_bottom (false);
-                        }
-                        return GLib.Source.CONTINUE;
-                    });
+                // Throttle UI updates during streaming to 30ms intervals
+                stream_throttle_id = GLib.Timeout.add (30, () => {
+                    if (my_req_id != active_request_id) {
+                        stream_throttle_id = 0;
+                        return GLib.Source.REMOVE;
+                    }
+                    if (stream_dirty) {
+                        stream_dirty = false;
+                        assistant_msg.update_streaming_preview (stream_sb.str);
+                        scroll_to_bottom (false);
+                    }
+                    return GLib.Source.CONTINUE;
+                });
 
-                    try {
+                try {
+                    StreamTokenCallback on_tok = (delta) => {
+                        if (my_req_id != active_request_id) return;
+                        stream_sb.append (delta);
+                        stream_dirty = true;
+                    };
+
+                    if (agent_mode_btn != null && agent_mode_btn.active && !controller.is_ready && (has_cloud_or_local_api || has_failover_backup)) {
+                        string agent_sys = "You are Elrond Agent inside Imladris IDE (R, Python, Quarto, LaTeX, Biostats). Use tools to inspect the active document, tabs, or environment before proposing or applying edits. Keep explanations concise.";
+                        response = yield ElrondAgentLoop.run_async (
+                            agent_sys,
+                            combined_prompt,
+                            target_session.turns,
+                            this,
+                            null,
+                            on_tok,
+                            req_cancellable
+                        );
+                    } else if (controller.is_ready) {
                         string doc_narrative = (!composer.has_context_kind (ElrondContextKind.ACTIVE_FILE) ||
-                            combined_prompt.contains ("[ACTIVE_FILE:"))
+                            combined_prompt.contains ("[Active File Content"))
                             ? ""
                             : doc_page.get_clean_source_text ();
                         response = yield controller.write_with_elrond_stream_async (
@@ -480,25 +542,30 @@ namespace Imladris.UI {
                             env_summary,
                             combined_prompt,
                             target_session.turns,
-                            (delta) => {
-                                stream_sb.append (delta);
-                                stream_dirty = true;
-                            },
-                            cancellable
+                            on_tok,
+                            req_cancellable
                         );
-                    } finally {
-                        if (stream_throttle_id != 0) {
-                            GLib.Source.remove (stream_throttle_id);
-                            stream_throttle_id = 0;
-                        }
+                    } else if (has_cloud_or_local_api || has_failover_backup) {
+                        string sys_prompt = "You are Elrond AI, an expert scientific writing and data science copilot inside Imladris (R, Python, Quarto, LaTeX, Biostats). Give concise, accurate answers with fenced ```r or ```python code blocks when helpful.";
+                        response = yield shared_ai_client.send_chat_stream_async (
+                            sys_prompt,
+                            combined_prompt,
+                            target_session.turns,
+                            on_tok,
+                            req_cancellable,
+                            4096
+                        );
+                    } else {
+                        response = yield ElrondEngineController.run_agy_prompt_async (combined_prompt, req_cancellable);
                     }
-                } else if (has_cloud_or_local_api || has_failover_backup) {
-                    var ai_client = new AiClient ();
-                    string sys_prompt = "You are Elrond AI, an expert scientific writing and data science copilot inside Imladris (R, Python, Quarto, LaTeX, Biostats). Give concise, accurate answers with fenced ```r or ```python code blocks when helpful.";
-                    response = yield ai_client.send_chat_completion_async (sys_prompt, combined_prompt, cancellable);
-                } else {
-                    response = yield ElrondEngineController.run_agy_prompt_async (combined_prompt, cancellable);
+                } finally {
+                    if (stream_throttle_id != 0) {
+                        GLib.Source.remove (stream_throttle_id);
+                        stream_throttle_id = 0;
+                    }
                 }
+
+                if (my_req_id != active_request_id) return;
 
                 ensure_inline_regexes ();
                 assistant_msg.finish_response (response, cached_code_rx, cached_bold_rx);
@@ -506,10 +573,12 @@ namespace Imladris.UI {
 
                 target_session.turns.add (new ElrondChatTurn ("user", prompt));
                 target_session.turns.add (new ElrondChatTurn ("assistant", response));
-                while (target_session.turns.size > 16) {
+                while (target_session.turns.size > 24) {
                     target_session.turns.remove_at (0);
                 }
+                save_persisted_sessions ();
             } catch (GLib.Error e) {
+                if (my_req_id != active_request_id) return;
                 ensure_inline_regexes ();
                 if (e is GLib.IOError.CANCELLED) {
                     assistant_msg.finish_response ("*Generation cancelled.*", cached_code_rx, cached_bold_rx);
@@ -520,11 +589,13 @@ namespace Imladris.UI {
                     );
                 }
             } finally {
-                is_busy = false;
-                composer.set_streaming (false);
-                composer.refresh_model_pill ();
-                refresh_context_meter ();
-                scroll_to_bottom (false);
+                if (my_req_id == active_request_id) {
+                    is_busy = false;
+                    composer.set_streaming (false);
+                    composer.refresh_model_pill ();
+                    refresh_context_meter ();
+                    scroll_to_bottom (false);
+                }
             }
         }
 
@@ -768,6 +839,193 @@ namespace Imladris.UI {
                 if (cached_code_rx == null) cached_code_rx = new GLib.Regex ("`([^`]+?)`");
                 if (cached_bold_rx == null) cached_bold_rx = new GLib.Regex ("\\*\\*(.+?)\\*\\*");
             } catch (GLib.RegexError e) {}
+        }
+
+        public async AiTurnResult send_turn_async (
+            string system_prompt,
+            Gee.ArrayList<AiChatMessage> messages,
+            Json.Array tools,
+            StreamTokenCallback? on_token,
+            Cancellable? cancellable
+        ) throws GLib.Error {
+            return yield shared_ai_client.send_agent_turn_async (system_prompt, messages, tools, on_token, cancellable, 4096);
+        }
+
+        public async string execute_tool_async (string tool_name, string args_json) throws GLib.Error {
+            if (tool_name == "get_active_document") {
+                if (parent_window != null) {
+                    return parent_window.get_active_document_json ();
+                }
+                return doc_page.get_clean_source_text ();
+            }
+            if (tool_name == "get_open_tabs") {
+                if (parent_window != null) {
+                    return parent_window.get_open_tabs_json ();
+                }
+                return "[]";
+            }
+            if (tool_name == "get_environment_summary") {
+                if (panel_reg != null && panel_reg.environment_controller != null) {
+                    var vars = panel_reg.environment_controller.get_cached_variables ();
+                    var sb = new StringBuilder ();
+                    foreach (var v in vars) {
+                        string cols = (v.columns_csv != null && v.columns_csv.length > 0) ? @" cols=[$(v.columns_csv)]" : "";
+                        sb.append (@"$(v.name) ($(v.var_type): $(v.dimensions)$cols)\n");
+                    }
+                    return sb.len > 0 ? sb.str : "No active environment variables.";
+                }
+                return "Environment inspector unavailable.";
+            }
+            if (tool_name == "read_workspace_file") {
+                string fp = ElrondAgentLoop.get_json_string_arg (args_json, "file_path", "");
+                if (fp == "") return "Error: Missing file_path.";
+                string? err_msg = null;
+                string? safe_path = McpServer.validate_headless_path (fp, true, out err_msg);
+                if (safe_path == null) {
+                    return err_msg ?? "Security Error: Invalid workspace file_path.";
+                }
+                string content;
+                GLib.FileUtils.get_contents (safe_path, out content);
+                return content;
+            }
+            if (tool_name == "insert_code_chunk") {
+                string engine = ElrondAgentLoop.get_json_string_arg (args_json, "engine", "r");
+                string code = ElrondAgentLoop.get_json_string_arg (args_json, "code", "");
+                insert_code_at_cursor (code, engine);
+                return @"Inserted $(engine) code chunk at cursor.";
+            }
+            if (tool_name == "execute_code") {
+                string cmd = ElrondAgentLoop.get_json_string_arg (args_json, "command", "");
+                if (cmd == "") return "Error: Missing command.";
+                string[] parts;
+                GLib.Shell.parse_argv (cmd, out parts);
+                if (parts.length == 0) return "Error: Empty command.";
+                if (parts[0].contains ("/") || parts[0].contains ("\\")) {
+                    return @"Security Error: Path-qualified binaries are blocked ($(parts[0])).";
+                }
+                string bin = parts[0];
+                if (bin != "Rscript" && bin != "python3" && bin != "quarto") {
+                    return @"Security Error: Only Rscript, python3, or quarto are permitted (got '$bin').";
+                }
+                if (parent_window != null) {
+                    return parent_window.execute_command_from_mcp (parts);
+                }
+                return "Error: No active window to execute command.";
+            }
+            return @"Unknown tool: $tool_name";
+        }
+
+        public async bool request_permission_async (string tool_name, string args_json) {
+            if (parent_window == null) return false;
+            string detail = args_json.length > 300 ? args_json.substring (0, 300) + "…" : args_json;
+            var dlg = new Adw.AlertDialog (
+                "Approve Elrond Agent Action",
+                @"Elrond wants to run '$(tool_name)' with arguments:\n\n$(detail)"
+            );
+            dlg.add_response ("deny", "Deny");
+            dlg.add_response ("allow", "Allow");
+            dlg.set_response_appearance ("allow", Adw.ResponseAppearance.SUGGESTED);
+            dlg.default_response = "deny";
+            dlg.close_response = "deny";
+            string choice = yield dlg.choose (parent_window, null);
+            return choice == "allow";
+        }
+
+        private static string get_sessions_file_path () {
+            string dir = GLib.Path.build_filename (GLib.Environment.get_user_data_dir (), "imladris");
+            GLib.DirUtils.create_with_parents (dir, 0700);
+            return GLib.Path.build_filename (dir, "elrond_sessions.json");
+        }
+
+        public static string serialize_sessions_json (Gee.ArrayList<ElrondChatSession> list) {
+            var b = new Json.Builder ();
+            b.begin_array ();
+            int count = 0;
+            foreach (var s in list) {
+                if (s.turns.size == 0) continue;
+                b.begin_object ();
+                b.set_member_name ("title");
+                b.add_string_value (s.title);
+                b.set_member_name ("turns");
+                b.begin_array ();
+                foreach (var t in s.turns) {
+                    b.begin_object ();
+                    b.set_member_name ("role");
+                    b.add_string_value (t.role);
+                    b.set_member_name ("content");
+                    b.add_string_value (t.content);
+                    b.end_object ();
+                }
+                b.end_array ();
+                b.end_object ();
+                count++;
+                if (count >= 20) break;
+            }
+            b.end_array ();
+            var gen = new Json.Generator ();
+            gen.set_root (b.get_root ());
+            return gen.to_data (null);
+        }
+
+        public static Gee.ArrayList<ElrondChatSession> deserialize_sessions_json (string json_str) {
+            var res = new Gee.ArrayList<ElrondChatSession> ();
+            try {
+                var parser = new Json.Parser ();
+                parser.load_from_data (json_str, -1);
+                var root = parser.get_root ();
+                if (root == null || root.get_node_type () != Json.NodeType.ARRAY) return res;
+                var arr = root.get_array ();
+                for (uint i = 0; i < arr.get_length (); i++) {
+                    var el = arr.get_element (i);
+                    if (el == null || el.get_node_type () != Json.NodeType.OBJECT) continue;
+                    var obj = el.get_object ();
+                    string title = obj.has_member ("title") ? (obj.get_string_member ("title") ?? "Chat") : "Chat";
+                    var sess = new ElrondChatSession (title);
+                    if (obj.has_member ("turns") && obj.get_member ("turns").get_node_type () == Json.NodeType.ARRAY) {
+                        var t_arr = obj.get_array_member ("turns");
+                        for (uint j = 0; j < t_arr.get_length (); j++) {
+                            var tel = t_arr.get_element (j);
+                            if (tel == null || tel.get_node_type () != Json.NodeType.OBJECT) continue;
+                            var tobj = tel.get_object ();
+                            string r = tobj.has_member ("role") ? (tobj.get_string_member ("role") ?? "user") : "user";
+                            string c = tobj.has_member ("content") ? (tobj.get_string_member ("content") ?? "") : "";
+                            sess.turns.add (new ElrondChatTurn (r, c));
+                        }
+                    }
+                    res.add (sess);
+                }
+            } catch (GLib.Error e) {
+                GLib.debug ("Failed to parse persisted Elrond sessions: %s", e.message);
+            }
+            return res;
+        }
+
+        private void load_persisted_sessions () {
+            string path = get_sessions_file_path ();
+            if (!GLib.FileUtils.test (path, GLib.FileTest.IS_REGULAR)) return;
+            try {
+                string raw;
+                GLib.FileUtils.get_contents (path, out raw);
+                var loaded = deserialize_sessions_json (raw);
+                foreach (var s in loaded) {
+                    sessions.add (s);
+                }
+            } catch (GLib.Error e) {}
+        }
+
+        private void save_persisted_sessions () {
+            try {
+                string path = get_sessions_file_path ();
+                string data = serialize_sessions_json (sessions);
+                var f = GLib.File.new_for_path (path);
+                f.replace_contents (
+                    data.data, null, false,
+                    GLib.FileCreateFlags.PRIVATE | GLib.FileCreateFlags.REPLACE_DESTINATION,
+                    null, null
+                );
+            } catch (GLib.Error e) {
+                GLib.debug ("Failed to save Elrond sessions: %s", e.message);
+            }
         }
 
         private void scroll_to_bottom (bool force) {

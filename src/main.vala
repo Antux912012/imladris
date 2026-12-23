@@ -4,11 +4,14 @@
 namespace Imladris {
     public static int main (string[] args) {
         // Inside Flatpak, WebKitGTK 6.0 uses the Flatpak sandbox portal natively.
-        // Only disable bwrap sandbox on host builds where unprivileged userns may be restricted.
-        // Like Apostrophe, leave DMABUF enabled by default when GPU acceleration is on,
-        // only disabling it when the user selects software rendering or overrides via env.
+        // Only disable bwrap sandbox on host/Snap builds where unprivileged userns may be restricted.
+        // Inside strict Snap confinement, also disable DMA-BUF renderer to avoid mesa-2604
+        // WebProcess stalls/blank windows on launch.
         if (!GLib.FileUtils.test ("/.flatpak-info", GLib.FileTest.EXISTS)) {
             GLib.Environment.set_variable ("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", "1", false);
+        }
+        if (GLib.Environment.get_variable ("SNAP") != null) {
+            GLib.Environment.set_variable ("WEBKIT_DISABLE_DMABUF_RENDERER", "1", false);
         }
 
         if ("--mcp-server" in args) {

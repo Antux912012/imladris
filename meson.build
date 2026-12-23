@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 project('imladris', 'vala', 'c',
-  version: '0.49.1',
+  version: '0.49.2',
   license: 'Apache-2.0',
   default_options: ['warning_level=1']
 )
@@ -15,12 +15,6 @@ if host_machine.cpu_family() == 'x86_64' and get_option('buildtype') == 'release
 endif
 m_dep = cc.find_library('m', required: false)
 core_inc = include_directories('src/core')
-
-sulimo_sub = subproject('sulimo', default_options: [
-  'enable_valinor=false',
-  'enable_tests=false',
-  'enable_vulkan=true',
-])
 
 deps = [
   dependency('gtk4', version: '>= 4.18'),
@@ -40,9 +34,6 @@ deps = [
   dependency('zlib'),
   dependency('sqlite3'),
   m_dep,
-  sulimo_sub.get_variable('sulimo_kernels_vala_dep'),
-  sulimo_sub.get_variable('sulimo_core_dep'),
-  sulimo_sub.get_variable('sulimo_vk_vala_dep'),
 ]
 
 resources = gnome.compile_resources(
@@ -64,7 +55,9 @@ sources = files(
   'src/runners/TypeScriptRunner.vala',
   'src/AiClient.vala',
   'src/ai/ElrondEngineController.vala',
+  'src/ai/ElrondAgentLoop.vala',
   'src/ai/SulimoEngineBridge.vala',
+  'src/ai/HarnessAndServerDetector.vala',
   'src/ai/ElrondHardwareProbe.vala',
   'src/ai/ElrondOptimizer.vala',
   'src/ai/LocalModelManager.vala',
@@ -317,7 +310,9 @@ ai_test_sources = files(
   'src/AiClient.vala',
   'src/ai/CopilotAuthService.vala',
   'src/ai/ElrondEngineController.vala',
+  'src/ai/ElrondAgentLoop.vala',
   'src/ai/SulimoEngineBridge.vala',
+  'src/ai/HarnessAndServerDetector.vala',
   'src/ai/ElrondHardwareProbe.vala',
   'src/ai/ElrondOptimizer.vala',
   'src/ai/LocalModelManager.vala',

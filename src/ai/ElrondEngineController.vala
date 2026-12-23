@@ -170,9 +170,12 @@ namespace Imladris.AI {
                 // Priority 1: Sulimo In-Process Engine (Elrond Mini / Standard)
                 connected = yield probe_sulimo_async ();
 
-                // Priority 2: LM Studio (localhost:1234)
+                // Priority 2: LM Studio (localhost:1234) & Ollama (localhost:11434)
                 if (!connected && !local_cancellable.is_cancelled ()) {
                     connected = yield probe_local_port_async (ElrondMode.LM_STUDIO, "LM Studio", 1234, "default", local_cancellable);
+                }
+                if (!connected && !local_cancellable.is_cancelled ()) {
+                    connected = yield probe_local_port_async (ElrondMode.CUSTOM, "Ollama", 11434, "default", local_cancellable);
                 }
 
                 // Priority 3: Colibri / AirLLM / Unsloth / HuggingFace local servers
@@ -187,6 +190,11 @@ namespace Imladris.AI {
                 }
                 if (!connected && !local_cancellable.is_cancelled ()) {
                     connected = yield probe_local_port_async (ElrondMode.HUGGINGFACE, "HuggingFace", 11438, "default", local_cancellable);
+                }
+
+                // Priority 4: Managed llama-server if a local GGUF model is configured
+                if (!connected && !local_cancellable.is_cancelled () && settings.managed_model_path.strip ().length > 0) {
+                    connected = yield probe_managed_llama_async ();
                 }
 
                 // Priority 4: Agent Harnesses (Antigravity agy, Hermes, Pi)
@@ -840,7 +848,12 @@ namespace Imladris.AI {
 
             string stdout_buf;
             string stderr_buf;
-            yield proc.communicate_utf8_async (null, cancellable, out stdout_buf, out stderr_buf);
+            try {
+                yield proc.communicate_utf8_async (null, cancellable, out stdout_buf, out stderr_buf);
+            } catch (GLib.Error e) {
+                proc.force_exit ();
+                throw e;
+            }
 
             if (!proc.get_if_exited () || proc.get_exit_status () != 0) {
                 string err_msg = stderr_buf.strip ().length > 0 ? stderr_buf.strip () : "Process exited with code %d".printf (proc.get_exit_status ());
@@ -864,7 +877,12 @@ namespace Imladris.AI {
             var proc = launcher.spawnv (argv);
             string stdout_buf;
             string stderr_buf;
-            yield proc.communicate_utf8_async (null, cancellable, out stdout_buf, out stderr_buf);
+            try {
+                yield proc.communicate_utf8_async (null, cancellable, out stdout_buf, out stderr_buf);
+            } catch (GLib.Error e) {
+                proc.force_exit ();
+                throw e;
+            }
             if (!proc.get_if_exited () || proc.get_exit_status () != 0) {
                 string err_msg = stderr_buf.strip ().length > 0 ? stderr_buf.strip () : "Process exited with code %d".printf (proc.get_exit_status ());
                 throw new GLib.IOError.FAILED ("%s error: %s", binary_name, err_msg);
@@ -918,6 +936,31 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
                 default:
                     return base_prompt + "\nProvide concise, accurate scientific and coding guidance.";
             }
+        }
+
+        /**
+         * Prunes oldest conversation turns so total history fits within `max_history_chars`,
+         * always preserving as many recent turns as possible.
+         */
+        public static Gee.ArrayList<ElrondChatTurn> prune_history_for_budget (
+            Gee.ArrayList<ElrondChatTurn>? history,
+            int max_history_chars
+        ) {
+            var kept = new Gee.ArrayList<ElrondChatTurn> ();
+            if (history == null || history.size == 0 || max_history_chars <= 0) {
+                return kept;
+            }
+            int used = 0;
+            for (int i = history.size - 1; i >= 0; i--) {
+                var t = history.get (i);
+                int len = t.content.length + 16;
+                if (used + len > max_history_chars && kept.size > 0) {
+                    break;
+                }
+                used += len;
+                kept.insert (0, t);
+            }
+            return kept;
         }
 
         private string build_chat_payload (
@@ -1080,9 +1123,14 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
                 ? AiClient.redact_phi_pii (user_context)
                 : user_context;
 
+            int local_ctx_chars = (active_mode == ElrondMode.SULIMO) ? 10000 : 14000;
+            int reserved_chars = safe_system.length + safe_user.length + level.get_max_tokens () * 4;
+            int history_budget = int.max (1000, local_ctx_chars - reserved_chars);
+            var pruned_history = prune_history_for_budget (history, history_budget);
+
             bool use_stream = (on_token != null);
             string payload = build_chat_payload (
-                safe_system, safe_user, level.get_max_tokens (), use_stream, history
+                safe_system, safe_user, level.get_max_tokens (), use_stream, pruned_history
             );
 
             string completions_url = active_endpoint.has_suffix ("/chat/completions")
@@ -1091,73 +1139,72 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
 
             var msg = new Soup.Message ("POST", completions_url);
             msg.set_request_body_from_bytes ("application/json", new Bytes (payload.data));
+            if (active_mode == ElrondMode.CUSTOM) {
+                string custom_key = AiConfigManager.get_default ().get_api_key_for (AiProvider.OPENAI_COMPATIBLE);
+                if (custom_key.length > 0) {
+                    msg.request_headers.append ("Authorization", @"Bearer $custom_key");
+                }
+            }
 
             if (use_stream) {
                 InputStream stream = yield soup_session.send_async (msg, Priority.DEFAULT, cancellable);
                 if (msg.status_code < 200 || msg.status_code >= 300) {
+                    var err_dis = new DataInputStream (stream);
+                    var err_sb = new StringBuilder ();
+                    try {
+                        string? eline;
+                        while ((eline = yield err_dis.read_line_async (Priority.DEFAULT, cancellable)) != null) {
+                            err_sb.append (eline);
+                            if (err_sb.len > 2048) break;
+                        }
+                    } catch (GLib.Error e) {}
+                    string err_detail = err_sb.str.strip ();
+                    if (err_detail.length > 0) {
+                        throw new IOError.FAILED ("Local AI server error (HTTP %u: %s) — %s", msg.status_code, msg.reason_phrase, err_detail);
+                    }
                     throw new IOError.FAILED ("Local AI server error (HTTP %u: %s)", msg.status_code, msg.reason_phrase);
                 }
 
                 var dis = new DataInputStream (stream);
                 var full_sb = new StringBuilder ();
+                var reasoning_sb = new StringBuilder ();
+                var tool_acc = new Gee.HashMap<int, AiToolCall> ();
+                string finish_reason = "";
                 string? stream_err_msg = null;
+                bool reasoning_header_emitted = false;
+                bool answer_header_emitted = false;
                 string? line;
                 while ((line = yield dis.read_line_async (Priority.DEFAULT, cancellable)) != null) {
-                    string trimmed = line.strip ();
-                    if (trimmed.length == 0 || trimmed == "data: [DONE]") {
-                        if (trimmed == "data: [DONE]") break;
-                        continue;
+                    bool is_done = false;
+                    string? err_out = null;
+                    AiClient.parse_openai_sse_line (line, full_sb, reasoning_sb, tool_acc, ref finish_reason, out is_done, out err_out, (delta, is_reasoning) => {
+                        if (is_reasoning) {
+                            if (!reasoning_header_emitted) {
+                                reasoning_header_emitted = true;
+                                on_token ("💭 *Reasoning Process:*\n");
+                            }
+                            on_token (delta);
+                        } else {
+                            if (reasoning_header_emitted && !answer_header_emitted) {
+                                answer_header_emitted = true;
+                                on_token ("\n\n");
+                            }
+                            on_token (delta);
+                        }
+                    });
+                    if (err_out != null) {
+                        stream_err_msg = err_out;
+                        break;
                     }
-                    string json_part = trimmed.has_prefix ("data:") ? trimmed.substring (5).strip () : trimmed;
-                    if (!json_part.has_prefix ("{")) continue;
-
-                    try {
-                        var parser = new Json.Parser ();
-                        parser.load_from_data (json_part, -1);
-                        var root = parser.get_root ();
-                        if (root == null || root.get_node_type () != Json.NodeType.OBJECT) continue;
-                        var obj = root.get_object ();
-                        if (obj.has_member ("error") && !obj.get_null_member ("error")) {
-                            var err_node = obj.get_member ("error");
-                            if (err_node.get_node_type () == Json.NodeType.OBJECT) {
-                                var eobj = err_node.get_object ();
-                                if (eobj.has_member ("message") && !eobj.get_null_member ("message")) {
-                                    stream_err_msg = eobj.get_string_member ("message");
-                                }
-                            } else if (err_node.get_node_type () == Json.NodeType.VALUE) {
-                                stream_err_msg = err_node.get_string ();
-                            }
-                            if (stream_err_msg != null) break;
-                        }
-                        if (!obj.has_member ("choices") || obj.get_null_member ("choices")) continue;
-                        var choices = obj.get_array_member ("choices");
-                        if (choices.get_length () == 0) continue;
-                        var ch0 = choices.get_object_element (0);
-                        if (ch0.has_member ("delta") && !ch0.get_null_member ("delta")) {
-                            var delta = ch0.get_object_member ("delta");
-                            if (delta.has_member ("content") && !delta.get_null_member ("content")) {
-                                string? tok = delta.get_string_member ("content");
-                                if (tok != null && tok.length > 0) {
-                                    full_sb.append (tok);
-                                    on_token (tok);
-                                }
-                            }
-                        } else if (ch0.has_member ("message") && !ch0.get_null_member ("message")) {
-                            var mobj = ch0.get_object_member ("message");
-                            if (mobj.has_member ("content") && !mobj.get_null_member ("content")) {
-                                string? whole = mobj.get_string_member ("content");
-                                if (whole != null && whole.length > 0) {
-                                    full_sb.append (whole);
-                                    on_token (whole);
-                                }
-                            }
-                        }
-                    } catch (GLib.Error e) {
-                        // Ignore malformed SSE chunk and continue reading stream
+                    if (is_done) {
+                        break;
                     }
                 }
                 if (stream_err_msg != null) {
                     throw new IOError.FAILED ("Local AI stream error: %s", stream_err_msg);
+                }
+                if (reasoning_sb.str.strip ().length > 0) {
+                    return @"💭 *Reasoning Process:*\n$(reasoning_sb.str.strip ())\n\n$(full_sb.str)";
                 }
                 return full_sb.str;
             }
@@ -1280,6 +1327,11 @@ You specialize in R (tidyverse, ggplot2, biostatistics), Python (pandas, numpy, 
             builder.add_double_value (0.1);
             builder.set_member_name ("max_tokens");
             builder.add_int_value (128);
+            builder.set_member_name ("stop");
+            builder.begin_array ();
+            builder.add_string_value ("\n\n");
+            builder.add_string_value ("```");
+            builder.end_array ();
             builder.set_member_name ("messages");
             builder.begin_array ();
 

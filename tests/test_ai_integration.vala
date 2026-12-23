@@ -44,6 +44,9 @@ namespace Imladris.Tests {
         GLib.Test.add_func ("/ai/elrond_hardware_auto_optimizer", test_elrond_hardware_auto_optimizer);
         GLib.Test.add_func ("/core/flatpak_host_bridge_and_router", test_flatpak_host_bridge_and_router);
         GLib.Test.add_func ("/security/airgapped_policy_and_phi_guard", test_airgapped_policy_and_phi_guard);
+        GLib.Test.add_func ("/ai/sse_streaming_and_tool_delta_parsing", test_sse_streaming_and_tool_delta_parsing);
+        GLib.Test.add_func ("/ai/history_budget_pruning", test_history_budget_pruning);
+        GLib.Test.add_func ("/ai/agent_loop_permissions_and_doom_loop", test_agent_loop_permissions_and_doom_loop);
 
         return GLib.Test.run ();
     }
@@ -917,5 +920,132 @@ namespace Imladris.Tests {
         var r_pkgs = new GLib.GenericArray<string> ();
         ToolchainManager.append_packages_for_component (r_pkgs, ToolchainComponent.R);
         assert (r_pkgs[0] == "r-base");
+    }
+
+    private static void test_sse_streaming_and_tool_delta_parsing () {
+        var content_sb = new StringBuilder ();
+        var reasoning_sb = new StringBuilder ();
+        var tool_acc = new Gee.HashMap<int, Imladris.AiToolCall> ();
+        string finish_reason = "";
+        bool is_done = false;
+        string? err_out = null;
+
+        Imladris.AiClient.parse_openai_sse_line (
+            "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"Thinking...\"}}]}",
+            content_sb, reasoning_sb, tool_acc, ref finish_reason, out is_done, out err_out
+        );
+        assert (!is_done && err_out == null);
+        assert (reasoning_sb.str == "Thinking...");
+
+        Imladris.AiClient.parse_openai_sse_line (
+            "data: {\"choices\":[{\"delta\":{\"content\":\"Hello \"}}]}",
+            content_sb, reasoning_sb, tool_acc, ref finish_reason, out is_done, out err_out
+        );
+        Imladris.AiClient.parse_openai_sse_line (
+            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"function\":{\"name\":\"get_active_\",\"arguments\":\"{\\\"file\"}}]}}]}",
+            content_sb, reasoning_sb, tool_acc, ref finish_reason, out is_done, out err_out
+        );
+        Imladris.AiClient.parse_openai_sse_line (
+            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"document\",\"arguments\":\"_path\\\":\\\"a.qmd\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+            content_sb, reasoning_sb, tool_acc, ref finish_reason, out is_done, out err_out
+        );
+        Imladris.AiClient.parse_openai_sse_line (
+            "data: [DONE]",
+            content_sb, reasoning_sb, tool_acc, ref finish_reason, out is_done, out err_out
+        );
+
+        assert (is_done);
+        assert (content_sb.str == "Hello ");
+        assert (finish_reason == "tool_calls");
+        assert (tool_acc.has_key (0));
+        assert (tool_acc.get (0).id == "call_1");
+        assert (tool_acc.get (0).name == "get_active_document");
+        assert (tool_acc.get (0).arguments_json == "{\"file_path\":\"a.qmd\"}");
+    }
+
+    private static void test_history_budget_pruning () {
+        var hist = new Gee.ArrayList<Imladris.AI.ElrondChatTurn> ();
+        hist.add (new Imladris.AI.ElrondChatTurn ("user", "turn1-old"));
+        hist.add (new Imladris.AI.ElrondChatTurn ("assistant", "turn1-resp-very-long-content-1234567890"));
+        hist.add (new Imladris.AI.ElrondChatTurn ("user", "turn2"));
+        hist.add (new Imladris.AI.ElrondChatTurn ("assistant", "resp2"));
+
+        var pruned = Imladris.AI.ElrondEngineController.prune_history_for_budget (hist, 60);
+        assert (pruned.size == 2);
+        assert (pruned.get (0).content == "turn2");
+        assert (pruned.get (1).content == "resp2");
+    }
+
+    private class MockAgentBackend : GLib.Object, Imladris.AI.ElrondAgentBackend {
+        public int step_num = 0;
+        public int exec_calls = 0;
+
+        public async Imladris.AiTurnResult send_turn_async (
+            string system_prompt,
+            Gee.ArrayList<Imladris.AiChatMessage> messages,
+            Json.Array tools,
+            Imladris.AI.StreamTokenCallback? on_token,
+            GLib.Cancellable? cancellable
+        ) throws GLib.Error {
+            step_num++;
+            var turn = new Imladris.AiTurnResult ();
+            if (step_num == 1) {
+                turn.tool_calls.add (new Imladris.AiToolCall ("c1", "get_active_document", "{}"));
+                turn.tool_calls.add (new Imladris.AiToolCall ("c2", "execute_code", "{\"command\":\"Rscript -e 1\"}"));
+            } else if (step_num <= 4) {
+                turn.tool_calls.add (new Imladris.AiToolCall (@"c_loop_$step_num", "get_open_tabs", "{}"));
+            } else {
+                turn.content = "Finished safely.";
+            }
+            return turn;
+        }
+
+        public async string execute_tool_async (string tool_name, string args_json) throws GLib.Error {
+            if (tool_name == "execute_code") exec_calls++;
+            return @"ok:$tool_name";
+        }
+
+        public async bool request_permission_async (string tool_name, string args_json) {
+            return false;
+        }
+    }
+
+    private static void test_agent_loop_permissions_and_doom_loop () {
+        assert (Imladris.AI.ElrondAgentLoop.is_mutating_tool ("get_active_document") == false);
+        assert (Imladris.AI.ElrondAgentLoop.is_mutating_tool ("execute_code") == true);
+        assert (Imladris.AI.ElrondAgentLoop.is_mutating_tool ("insert_code_chunk") == true);
+
+        string big = string.nfill (500, 'x');
+        string trunc = Imladris.AI.ElrondAgentLoop.truncate_tool_output (big, 100);
+        assert (trunc.contains ("[truncated 400 bytes of tool output]"));
+
+        var loop = new GLib.MainLoop ();
+        string final_out = "";
+        var backend = new MockAgentBackend ();
+
+        Imladris.AI.ElrondAgentLoop.run_async.begin (
+            "sys",
+            "Check doc and run code",
+            null,
+            backend,
+            null,
+            null,
+            null,
+            8,
+            (obj, res) => {
+                try {
+                    final_out = Imladris.AI.ElrondAgentLoop.run_async.end (res);
+                } catch (GLib.Error e) {
+                    assert_not_reached ();
+                }
+                loop.quit ();
+            }
+        );
+        loop.run ();
+
+        assert (backend.exec_calls == 0);
+        assert (final_out.contains ("Denied:** `execute_code`"));
+        assert (final_out.contains ("Agent stopped repeated tool call:** `get_open_tabs`"));
+        assert (final_out.contains ("Finished safely."));
     }
 }

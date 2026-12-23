@@ -1,5 +1,5 @@
 Name:           imladris
-Version:        0.49.1
+Version:        0.49.2
 Release:        1%{?dist}
 Summary:        Native scientific notebook studio for Quarto, R, Python, and Jupyter
 

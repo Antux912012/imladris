@@ -147,7 +147,7 @@ namespace Imladris.Bridges.Cytoscape {
             // Push & apply Nord Visual Style
             yield apply_nord_style_async (suid);
 
-            // Trigger layout automation
+            // Trigger layout automation and fit view to viewport
             string clean_layout = layout_algorithm.strip () != "" ? layout_algorithm.strip () : "force-directed";
             var lmsg = new Soup.Message ("GET", @"$(base_url ())/apply/layouts/$(GLib.Uri.escape_string (clean_layout, null, false))/$suid");
             try {
@@ -160,7 +160,106 @@ namespace Imladris.Bridges.Cytoscape {
                 throw new CyRestError.HTTP_FAILED (@"Failed to apply layout '$clean_layout': $(le.message)");
             }
 
+            yield fit_content_async (suid);
             return suid;
+        }
+
+        public async void fit_content_async (int64 suid = -1) {
+            int64 target_suid = suid > 0 ? suid : last_network_suid;
+            if (target_suid <= 0) return;
+            var msg = new Soup.Message ("GET", @"$(base_url ())/apply/fit/$target_suid");
+            try {
+                yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, null);
+            } catch (GLib.Error e) {
+                GLib.debug ("CyREST fit view failed: %s", e.message);
+            }
+        }
+
+        public async Gee.ArrayList<int64?> list_networks_async () throws CyRestError {
+            var ids = new Gee.ArrayList<int64?> ();
+            var msg = new Soup.Message ("GET", @"$(base_url ())/networks");
+            msg.request_headers.append ("Accept", "application/json");
+            GLib.Bytes? bytes = null;
+            try {
+                bytes = yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, null);
+            } catch (GLib.Error e) {
+                throw new CyRestError.OFFLINE (e.message);
+            }
+            if (msg.status_code < 200 || msg.status_code >= 300 || bytes == null) {
+                throw new CyRestError.HTTP_FAILED (@"GET /networks returned HTTP $(msg.status_code)");
+            }
+            try {
+                var p = new Json.Parser ();
+                p.load_from_data (bytes_to_utf8 (bytes), -1);
+                if (p.get_root () != null && p.get_root ().get_node_type () == Json.NodeType.ARRAY) {
+                    var arr = p.get_root ().get_array ();
+                    for (uint i = 0; i < arr.get_length (); i++) {
+                        ids.add (arr.get_int_element (i));
+                    }
+                }
+            } catch (GLib.Error pe) {
+                throw new CyRestError.PARSE_ERROR (pe.message);
+            }
+            return ids;
+        }
+
+        public async bool delete_network_async (int64 suid) throws CyRestError {
+            var msg = new Soup.Message ("DELETE", @"$(base_url ())/networks/$suid");
+            try {
+                yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, null);
+                if (msg.status_code >= 200 && msg.status_code < 300) {
+                    if (last_network_suid == suid) last_network_suid = 0;
+                    return true;
+                }
+                return false;
+            } catch (GLib.Error e) {
+                throw new CyRestError.OFFLINE (e.message);
+            }
+        }
+
+        public async string pull_network_cx2_async (int64 suid = -1) throws CyRestError {
+            int64 target_suid = suid > 0 ? suid : last_network_suid;
+            if (target_suid <= 0) {
+                throw new CyRestError.HTTP_FAILED ("No active Cytoscape network SUID.");
+            }
+            var msg = new Soup.Message ("GET", @"$(base_url ())/networks/$target_suid.cx2");
+            msg.request_headers.append ("Accept", "application/json");
+            try {
+                var bytes = yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, null);
+                if (msg.status_code < 200 || msg.status_code >= 300 || bytes == null) {
+                    throw new CyRestError.HTTP_FAILED (@"GET /networks/$target_suid.cx2 returned HTTP $(msg.status_code)");
+                }
+                return bytes_to_utf8 (bytes);
+            } catch (GLib.Error e) {
+                if (e is CyRestError) throw (CyRestError) e;
+                throw new CyRestError.OFFLINE (e.message);
+            }
+        }
+
+        public async void select_nodes_async (Gee.List<string> node_names, int64 suid = -1) throws CyRestError {
+            int64 target_suid = suid > 0 ? suid : last_network_suid;
+            if (target_suid <= 0) {
+                throw new CyRestError.HTTP_FAILED ("No active Cytoscape network SUID.");
+            }
+            var builder = new Json.Builder ();
+            builder.begin_array ();
+            foreach (string name in node_names) {
+                builder.add_string_value (name);
+            }
+            builder.end_array ();
+            var gen = new Json.Generator ();
+            gen.set_root (builder.get_root ());
+            var msg = new Soup.Message ("PUT", @"$(base_url ())/networks/$target_suid/nodes/selected");
+            msg.set_request_body_from_bytes ("application/json", new GLib.Bytes (gen.to_data (null).data));
+            try {
+                yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, null);
+                if (msg.status_code < 200 || msg.status_code >= 300) {
+                    throw new CyRestError.HTTP_FAILED (@"PUT selected nodes returned HTTP $(msg.status_code)");
+                }
+            } catch (GLib.Error e) {
+                if (e is CyRestError) throw (CyRestError) e;
+                throw new CyRestError.OFFLINE (e.message);
+            }
         }
 
         private int64 extract_suid_from_response (GLib.Bytes bytes) throws CyRestError {

@@ -67,13 +67,29 @@ parts:
       - pkg-config
       - valac
       - zlib1g-dev
+    # Note: gnome-core26 (gnome extension) already provides GTK4, Libadwaita,
+    # WebKitGTK 6.0, JavaScriptCoreGTK 6.0, GLib, libsoup-3.0, libsecret-1,
+    # json-glib, and sqlite3. Staging them again pulls duplicate core libraries
+    # into $SNAP/usr/lib and causes ABI collisions at startup.
     stage-packages:
       - libgee-0.8-2
       - libgtksourceview-5-0
-      - libjavascriptcoregtk-6.0-1
-      - libjson-glib-1.0-0
-      - libsecret-1-0
-      - libsoup-3.0-0
-      - libsqlite3-0
-      - libvulkan1
-      - libwebkitgtk-6.0-4
+    prime:
+      - -usr/lib/*/libglib-2.0*
+      - -usr/lib/*/libgobject-2.0*
+      - -usr/lib/*/libgio-2.0*
+      - -usr/lib/*/libgmodule-2.0*
+      - -usr/lib/*/libgtk-4*
+      - -usr/lib/*/libadwaita-1*
+      - -usr/lib/*/libcairo*
+      - -usr/lib/*/libpango*
+      - -usr/lib/*/libgdk_pixbuf*
+      - -usr/lib/*/libwayland*
+      - -usr/lib/*/libwebkitgtk-6.0*
+      - -usr/lib/*/libjavascriptcoregtk-6.0*
+      - -usr/lib/*/libvulkan*
+      - -usr/share/doc
+      - -usr/share/man
+      - -etc/X11
+      - -etc/apt
+      - -etc/dpkg

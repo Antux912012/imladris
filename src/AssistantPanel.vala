@@ -30,6 +30,7 @@ namespace Imladris {
         private bool updating_model_list = false;
         private ulong config_changed_hid = 0;
         private ulong provider_changed_hid = 0;
+        private Cancellable? active_cancellable = null;
 
         public void cleanup () {
             if (config_changed_hid != 0) {
@@ -39,6 +40,9 @@ namespace Imladris {
             if (provider_changed_hid != 0) {
                 config_mgr.disconnect (provider_changed_hid);
                 provider_changed_hid = 0;
+            }
+            if (active_cancellable != null && !active_cancellable.is_cancelled ()) {
+                active_cancellable.cancel ();
             }
             if (ai_client != null) {
                 ai_client.cancel_current_request ();
@@ -252,6 +256,9 @@ namespace Imladris {
             };
             stop_btn.add_css_class ("destructive-action");
             stop_btn.clicked.connect (() => {
+                if (active_cancellable != null && !active_cancellable.is_cancelled ()) {
+                    active_cancellable.cancel ();
+                }
                 ai_client.cancel_current_request ();
             });
             input_box.append (stop_btn);
@@ -411,10 +418,11 @@ namespace Imladris {
                 string doc_lang = doc != null ? doc.doc_type : "markdown";
                 string doc_text = doc != null ? doc.get_clean_source_text () : "";
 
-                elrond_engine.write_with_elrond.begin (doc_lang, doc_text, "", user_prompt, (obj, res) => {
+                active_cancellable = new Cancellable ();
+                elrond_engine.write_with_elrond_stream_async.begin (doc_lang, doc_text, "", user_prompt, null, null, active_cancellable, (obj, res) => {
                     set_generating_state (false);
                     try {
-                        string response = elrond_engine.write_with_elrond.end (res);
+                        string response = elrond_engine.write_with_elrond_stream_async.end (res);
                         append_to_chat (@"🧙 Elrond ($model_name):\n$response\n");
                         status_lbl.label = @"Ready (Elrond Local AI - $model_name)";
                     } catch (GLib.IOError.CANCELLED c_err) {
@@ -448,7 +456,8 @@ namespace Imladris {
 
             string sys_prompt = "You are Elrond Assistance (AI), an expert data science and scientific writing copilot inside Imladris IDE (R, Python, SQL, HTML, Quarto, R Markdown). Deliver concise, correct code, statistical functions, visualizations, and explanations.";
 
-            ai_client.send_chat_completion_async.begin (sys_prompt, user_prompt, null, (obj, res) => {
+            active_cancellable = new Cancellable ();
+            ai_client.send_chat_completion_async.begin (sys_prompt, user_prompt, active_cancellable, (obj, res) => {
                 set_generating_state (false);
                 try {
                     string response = ai_client.send_chat_completion_async.end (res);

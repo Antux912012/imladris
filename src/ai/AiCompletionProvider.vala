@@ -22,6 +22,8 @@ namespace Imladris.AI {
 
     public class AiCompletionProvider : GLib.Object, GtkSource.CompletionProvider {
 
+        private AiClient? shared_client = null;
+
         public AiCompletionProvider () {
         }
 
@@ -162,17 +164,25 @@ namespace Imladris.AI {
                 return store;
             }
 
+            string lang_id = "";
+            var src_buf = buffer as GtkSource.Buffer;
+            if (src_buf != null && src_buf.language != null) {
+                lang_id = src_buf.language.id ?? "";
+            }
+
             string completion_code = "";
             try {
                 if (elrond_ready) {
-                    completion_code = yield elrond.complete_code_async (prefix, suffix, "", cancellable);
+                    completion_code = yield elrond.complete_code_async (prefix, suffix, lang_id, cancellable);
                 } else if (cloud_ready) {
                     var cfg = Core.AiConfigManager.get_default ();
                     if (cfg.active_provider.is_free_tier () && !cfg.free_api_consent_accepted) {
                         return store;
                     }
-                    var client = new AiClient ();
-                    completion_code = yield client.complete_code_async (prefix, suffix, cancellable);
+                    if (shared_client == null) {
+                        shared_client = new AiClient ();
+                    }
+                    completion_code = yield shared_client.complete_code_async (prefix, suffix, cancellable, lang_id);
                 }
             } catch (GLib.IOError.CANCELLED c) {
                 return store;
