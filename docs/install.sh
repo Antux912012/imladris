@@ -16,7 +16,7 @@
 
 set -euo pipefail
 
-VERSION="0.49.3-gnome51"
+VERSION="0.49.4"
 REPO="Antux912012/imladris"
 FLATPARK_REPO="https://dl.flatpark.org/flatpark.flatpakrepo"
 APP_ID="io.github.Antux912012.Imladris"
