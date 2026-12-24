@@ -49,7 +49,11 @@ namespace Imladris.Bridges.Cytoscape {
         }
 
         public string base_url () {
-            return @"http://$(host):$(port)/v1";
+            string h = host.strip ();
+            if (h.contains (":") && !h.has_prefix ("[") && !h.has_suffix ("]")) {
+                h = @"[$(h)]";
+            }
+            return @"http://$(h):$(port)/v1";
         }
 
         private static string bytes_to_utf8 (GLib.Bytes b) {
@@ -64,8 +68,13 @@ namespace Imladris.Bridges.Cytoscape {
         public void start_background_discovery (uint interval_seconds = 15) {
             if (poll_timer_id != 0) return;
             probe_health_async.begin ();
+            var weak_self = GLib.WeakRef (this);
             poll_timer_id = GLib.Timeout.add_seconds (interval_seconds, () => {
-                probe_health_async.begin ();
+                var self_ref = (CyRestClient?) weak_self.get ();
+                if (self_ref == null) {
+                    return GLib.Source.REMOVE;
+                }
+                self_ref.probe_health_async.begin ();
                 return GLib.Source.CONTINUE;
             });
         }
@@ -91,7 +100,12 @@ namespace Imladris.Bridges.Cytoscape {
                         var root = p.get_root ();
                         if (root != null && root.get_node_type () == Json.NodeType.OBJECT) {
                             var obj = root.get_object ();
-                            if (obj.has_member ("apiVersion")) ver = obj.get_string_member ("apiVersion");
+                            if (obj.has_member ("apiVersion") && !obj.get_null_member ("apiVersion")) {
+                                var node = obj.get_member ("apiVersion");
+                                if (node.get_value_type () == typeof (string)) {
+                                    ver = obj.get_string_member ("apiVersion");
+                                }
+                            }
                         }
                     } catch (GLib.Error pe) {}
 
@@ -194,7 +208,10 @@ namespace Imladris.Bridges.Cytoscape {
                 if (p.get_root () != null && p.get_root ().get_node_type () == Json.NodeType.ARRAY) {
                     var arr = p.get_root ().get_array ();
                     for (uint i = 0; i < arr.get_length (); i++) {
-                        ids.add (arr.get_int_element (i));
+                        var el = arr.get_element (i);
+                        if (el != null && el.get_node_type () == Json.NodeType.VALUE) {
+                            ids.add (el.get_int ());
+                        }
                     }
                 }
             } catch (GLib.Error pe) {
@@ -271,11 +288,16 @@ namespace Imladris.Bridges.Cytoscape {
 
                 if (root.get_node_type () == Json.NodeType.OBJECT) {
                     var obj = root.get_object ();
-                    if (obj.has_member ("networkSUID")) return obj.get_int_member ("networkSUID");
+                    if (obj.has_member ("networkSUID") && !obj.get_null_member ("networkSUID")) {
+                        return obj.get_int_member ("networkSUID");
+                    }
                     if (obj.has_member ("data") && obj.get_member ("data").get_node_type () == Json.NodeType.ARRAY) {
                         var darr = obj.get_array_member ("data");
-                        if (darr.get_length () > 0 && darr.get_object_element (0).has_member ("networkSUID")) {
-                            return darr.get_object_element (0).get_int_member ("networkSUID");
+                        if (darr.get_length () > 0 && darr.get_element (0).get_node_type () == Json.NodeType.OBJECT) {
+                            var first = darr.get_object_element (0);
+                            if (first.has_member ("networkSUID") && !first.get_null_member ("networkSUID")) {
+                                return first.get_int_member ("networkSUID");
+                            }
                         }
                     }
                 } else if (root.get_node_type () == Json.NodeType.ARRAY) {
@@ -434,6 +456,7 @@ namespace Imladris.Bridges.Cytoscape {
                         if (tp.get_root () != null && tp.get_root ().get_node_type () == Json.NodeType.ARRAY) {
                             var rows = tp.get_root ().get_array ();
                             for (uint i = 0; i < rows.get_length (); i++) {
+                                if (rows.get_element (i).get_node_type () != Json.NodeType.OBJECT) continue;
                                 var r = rows.get_object_element (i);
                                 if (r.has_member ("SUID") && !r.get_null_member ("SUID") && r.has_member ("name") && !r.get_null_member ("name")) {
                                     int64 r_suid = r.get_int_member ("SUID");
@@ -481,11 +504,24 @@ namespace Imladris.Bridges.Cytoscape {
                     throw new CyRestError.HTTP_FAILED (@"CyREST image export returned HTTP $(msg.status_code)");
                 }
                 string parent = GLib.Path.get_dirname (dest_path);
-                if (parent != "" && parent != ".") GLib.DirUtils.create_with_parents (parent, 0755);
-                GLib.FileUtils.set_data (dest_path, bytes.get_data ());
+                if (parent != "" && parent != ".") {
+                    var parent_file = GLib.File.new_for_path (parent);
+                    if (!parent_file.query_exists ()) {
+                        parent_file.make_directory_with_parents (null);
+                    }
+                }
+                var out_file = GLib.File.new_for_path (dest_path);
+                yield out_file.replace_contents_bytes_async (
+                    bytes,
+                    null,
+                    false,
+                    GLib.FileCreateFlags.REPLACE_DESTINATION,
+                    null,
+                    null
+                );
             } catch (GLib.Error e) {
                 if (e is CyRestError) throw (CyRestError) e;
-                throw new CyRestError.OFFLINE (e.message);
+                throw new CyRestError.HTTP_FAILED (@"CyREST image export failed: $(e.message)");
             }
 
             return @"\n![$caption (Cytoscape SUID $target_suid)]($relative_md_path){#fig-qual-network-$target_suid}\n";

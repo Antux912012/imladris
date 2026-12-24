@@ -73,6 +73,14 @@ namespace Imladris.Editor {
                 return false;
             }
             if (ch == '@') {
+                // Ignore '@' embedded inside email addresses or identifiers (e.g. foo@bar.edu)
+                Gtk.TextIter prev = iter;
+                if (prev.backward_char ()) {
+                    unichar prev_ch = prev.get_char ();
+                    if (prev_ch.isalnum () || prev_ch == '.' || prev_ch == '_' || prev_ch == '-') {
+                        return false;
+                    }
+                }
                 return true;
             }
             // Keep citation popup alive for citekeys with '-', ':', '.' (e.g. @smith-2024)

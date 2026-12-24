@@ -22,15 +22,6 @@ Hybrid Open-Core & Enterprise Policy:
   and proprietary LIMS/ELN connectors) are licensed separately.
 
 Third-Party & Bundled Components:
-- Sulimo Inference Engine (`subprojects/sulimo/`): Copyright (c) 2026 Arda's Breath Contributors,
-  licensed under the MIT License (`MIT`).
-  Permission is hereby granted, free of charge, to any person obtaining a copy of this
-  software and associated documentation files (the "Software"), to deal in the Software
-  without restriction, including without limitation the rights to use, copy, modify,
-  merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
-  permit persons to whom the Software is furnished to do so, subject to the following
-  conditions: The above copyright notice and this permission notice shall be included
-  in all copies or substantial portions of the Software.
 - Papirus Symbolic Icons (`data/icons/papirus/`): Copyright (C) Papirus Development Team,
   licensed under the GNU General Public License v3.0 (GPL-3.0-or-later). Installed as
   standalone icon-theme data files (`datadir/imladris/icons/papirus/`, with full GPL-3.0

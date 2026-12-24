@@ -1,0 +1,97 @@
+---
+title: "Human Hemoglobin: Allosteric Oxygen Transport and Inherited Hemoglobinopathies"
+subtitle: "From Quaternary Structure to Sickle Cell Disease, Thalassemia, and Gene Editing"
+author: "Arda-Tech Scientific Review Group"
+date: "2026-12-24"
+format:
+  pdf:
+    toc: true
+    number-sections: true
+  html:
+    toc: true
+    number-sections: true
+bibliography: references.bib
+keywords: [hemoglobin, sickle cell disease, thalassemia, Hill equation, Bohr effect, CRISPR]
+abstract: |
+  Adult human hemoglobin (HbA, $\alpha_2\beta_2$) is a tetrameric metalloprotein
+  that binds oxygen cooperatively to sustain aerobic metabolism across a wide
+  physiological partial-pressure gradient. Mutations in the $\alpha$-globin
+  (*HBA1/HBA2*) or $\beta$-globin (*HBB*) gene clusters produce structural
+  hemoglobinopathies such as sickle cell disease and quantitative defects such
+  as the thalassemias. Here we review hemoglobin biophysics, major disease
+  mechanisms, diagnostic biomarkers, and modern curative therapies.
+---
+
+# Introduction
+
+Efficient systemic oxygen delivery requires a carrier that binds $\mathrm{O}_2$
+avidly in pulmonary capillaries ($P_{\mathrm{O}_2} \approx 100\;\mathrm{mmHg}$)
+yet releases it readily in metabolically active tissues
+($P_{\mathrm{O}_2} \approx 20\text{--}40\;\mathrm{mmHg}$). Hemoglobin solves this
+design constraint through reversible quaternary transitions between a
+low-affinity tense state (**T-state**) and a high-affinity relaxed state
+(**R-state**) [@perutz1970stereochemistry].
+
+# Cooperative Oxygen Binding and the Bohr Effect
+
+Fractional oxygen saturation ($Y_{\mathrm{O}_2}$) as a function of partial
+pressure ($p_{\mathrm{O}_2}$) is classically approximated by the Hill equation:
+
+$$
+Y_{\mathrm{O}_2} = \frac{p_{\mathrm{O}_2}^{\,n_H}}{P_{50}^{\,n_H} + p_{\mathrm{O}_2}^{\,n_H}}
+$$
+
+where $P_{50} \approx 26\text{--}27\;\mathrm{mmHg}$ for adult HbA at
+physiological pH 7.4 and $n_H \approx 2.8$ quantifies positive cooperativity
+[@hill1910possible]. Elevated $\mathrm{H}^+$ (lower pH), $\mathrm{CO}_2$,
+temperature, and 2,3-bisphosphoglycerate (2,3-BPG) stabilize the T-state and
+shift the dissociation curve rightward (the Bohr effect), enhancing tissue
+oxygen unloading during exertion or hypoxia.
+
+# Major Hemoglobin-Related Diseases
+
+Inherited disorders of hemoglobin rank among the most prevalent monogenic
+diseases globally [@weatherall2001inherited]:
+
+| Disorder | Molecular Basis | Key Pathophysiology | Primary Lab Hallmarks |
+| :--- | :--- | :--- | :--- |
+| **Sickle Cell Disease (HbSS)** | *HBB* c.20A>T (p.Glu6Val) | Deoxy-HbS polymerization; vaso-occlusion | HbS > 80%, sickled RBCs, hemolysis |
+| **$\beta$-Thalassemia Major** | *HBB* promoter/splice/nonsense | Excess free $\alpha$-chains precipitate | Severe microcytic anemia, elevated HbF |
+| **$\alpha$-Thalassemia** | *HBA1/HBA2* deletions (1–4 genes) | Excess $\beta$/$\gamma$ tetramers (HbH / Bart's) | Microcytosis; hydrops fetalis (4-gene loss) |
+| **Methemoglobinemia** | $\mathrm{Fe}^{2+} \to \mathrm{Fe}^{3+}$ oxidation | Loss of $\mathrm{O}_2$ binding; left-shift | Chocolate-colored blood, refractory cyanosis |
+
+```mermaid
+flowchart LR
+    MUT["HBB E6V (HbS)"] --> DEOXY["Deoxygenated T-State"]
+    DEOXY --> POLY["Hydrophobic Polymerization"]
+    POLY --> RBC["Sickled Erythrocytes"]
+    RBC --> VOC["Vaso-Occlusion & Hemolysis"]
+    VOC --> COMPL["Pain Crises, Stroke & Organ Damage"]
+```
+
+# Diagnostic Evaluation and Contemporary Therapeutics
+
+First-line screening relies on complete blood count (CBC) indices (MCV, MCH,
+RDW) paired with cation-exchange HPLC or capillary electrophoresis to quantify
+HbA, HbA$_2$, HbF, and variant fractions. Molecular confirmation resolves
+compound heterozygotes and silent $\alpha$-globin deletions.
+
+Disease-modifying and curative strategies include:
+
+1. **Hydroxyurea:** Upregulates fetal hemoglobin (HbF, $\alpha_2\gamma_2$),
+   which sterically inhibits HbS polymerization [@charache1995hydroxyurea].
+2. **Allogeneic HSCT:** Established curative option when matched donors are
+   available.
+3. **Gene Addition and *BCL11A* Editing:** Ex vivo CRISPR–Cas9 disruption of
+   the erythroid-specific *BCL11A* enhancer reactivates endogenous HbF and
+   achieves durable transfusion independence in severe SCD and
+   $\beta$-thalassemia [@frangoul2021crispr].
+
+# Conclusion
+
+Hemoglobin stands at the intersection of structural biophysics, human
+evolutionary genetics, and modern gene medicine. Combining rapid newborn
+screening with equitable access to hydroxyurea and emerging gene-editing
+therapies remains the central global health priority.
+
+# References

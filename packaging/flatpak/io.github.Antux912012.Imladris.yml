@@ -19,6 +19,7 @@ finish-args:
   - --socket=wayland
   - --device=dri
   - --filesystem=home
+  - --talk-name=org.freedesktop.secrets
   - --env=PATH=/app/bin:/app/toolchain/bin:/usr/bin
 cleanup:
   - /include
@@ -36,8 +37,4 @@ modules:
     sources:
       - type: git
         url: https://github.com/Antux912012/imladris.git
-        tag: v0.49.1
-      - type: git
-        url: https://github.com/Antux912012/Sulimo.git
-        commit: d56f949363470bda3101da767cf31196083b3050
-        dest: subprojects/sulimo
+        tag: v0.49.3

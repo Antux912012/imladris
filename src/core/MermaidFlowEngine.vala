@@ -360,7 +360,7 @@ namespace Imladris.Core {
                 case MermaidNodeShape.DIAMOND:
                     return @"$id{\"$safe_label\"}";
                 case MermaidNodeShape.DATABASE:
-                    return @"$id([(\"$safe_label\")])".replace ("([(", "[(").replace (")])", ")]");
+                    return @"$id[(\"$safe_label\")]";
                 case MermaidNodeShape.SUBROUTINE:
                     return @"$id[[\"$safe_label\"]]";
                 case MermaidNodeShape.HEXAGON:

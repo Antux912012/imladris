@@ -258,7 +258,20 @@ namespace Imladris.Core {
 
         private static void apply_option (CodeChunk chunk, string key, string value) {
             string normalized_key = key.down ();
-            string normalized_value = value.down ().replace ("\"", "").replace ("'", "");
+            string cleaned = value.strip ();
+            // Strip unquoted trailing YAML comment (e.g. "false # temporarily skip")
+            bool in_sq = false;
+            bool in_dq = false;
+            for (int ci = 0; ci < cleaned.length; ci++) {
+                char c = cleaned[ci];
+                if (c == '\'' && !in_dq) in_sq = !in_sq;
+                else if (c == '"' && !in_sq) in_dq = !in_dq;
+                else if (c == '#' && !in_sq && !in_dq && (ci == 0 || cleaned[ci - 1] == ' ' || cleaned[ci - 1] == '\t')) {
+                    cleaned = cleaned.substring (0, ci).strip ();
+                    break;
+                }
+            }
+            string normalized_value = cleaned.down ().replace ("\"", "").replace ("'", "");
             bool enabled = normalized_value != "false" &&
                            normalized_value != "f" &&
                            normalized_value != "no" &&

@@ -417,7 +417,9 @@ namespace Imladris.Core {
                 .replace ("#", "\\#")
                 .replace ("_", "\\_")
                 .replace ("{", "\\{")
-                .replace ("}", "\\}");
+                .replace ("}", "\\}")
+                .replace ("~", "\\textasciitilde{}")
+                .replace ("^", "\\textasciicircum{}");
         }
 
         /**

@@ -1,8 +1,16 @@
-# Snapcraft manifest for Imladris (strict confinement on core26 + gnome extension).
+# Snapcraft manifest for Imladris v0.49.3 (strict confinement on core26 + gnome extension).
 # Multi-arch (amd64, arm64); for local destructive-mode builds pass:
 #   snapcraft pack --destructive-mode --platform=amd64
+# Verify squashfs before upload (meta/snap.yaml, meta/gui/icon.png, .desktop, bin):
+#   unsquashfs -cat imladris_0.49.3_amd64.snap meta/snap.yaml
+#   unsquashfs -l imladris_0.49.3_amd64.snap | grep -E 'meta/|usr/bin/'
+# Store publication (authenticate via SNAPCRAFT_STORE_CREDENTIALS; never hardcode creds):
+#   snapcraft upload --release=latest/stable imladris_0.49.3_amd64.snap
+#   snapcraft upload-metadata imladris_0.49.3_amd64.snap --force
 # For remote Launchpad builds:
 #   snapcraft remote-build --launchpad-accept-public-upload
+# Plug note: password-manager-service and removable-media are manual-connect by default
+# on Snap Store unless auto-connection is approved via forum.snapcraft.io.
 name: imladris
 title: Imladris
 base: core26
@@ -59,7 +67,6 @@ parts:
       - libsecret-1-dev
       - libsoup-3.0-dev
       - libsqlite3-dev
-      - libvulkan-dev
       - libwebkitgtk-6.0-dev
       - linux-libc-dev
       - meson
@@ -87,7 +94,6 @@ parts:
       - -usr/lib/*/libwayland*
       - -usr/lib/*/libwebkitgtk-6.0*
       - -usr/lib/*/libjavascriptcoregtk-6.0*
-      - -usr/lib/*/libvulkan*
       - -usr/share/doc
       - -usr/share/man
       - -etc/X11

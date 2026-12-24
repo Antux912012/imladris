@@ -167,13 +167,8 @@ namespace Imladris.AI {
             bool connected = false;
 
             if (mode == ElrondMode.AUTO_DETECT) {
-                // Priority 1: Sulimo In-Process Engine (Elrond Mini / Standard)
-                connected = yield probe_sulimo_async ();
-
-                // Priority 2: LM Studio (localhost:1234) & Ollama (localhost:11434)
-                if (!connected && !local_cancellable.is_cancelled ()) {
-                    connected = yield probe_local_port_async (ElrondMode.LM_STUDIO, "LM Studio", 1234, "default", local_cancellable);
-                }
+                // Priority 1: LM Studio (localhost:1234) & Ollama (localhost:11434)
+                connected = yield probe_local_port_async (ElrondMode.LM_STUDIO, "LM Studio", 1234, "default", local_cancellable);
                 if (!connected && !local_cancellable.is_cancelled ()) {
                     connected = yield probe_local_port_async (ElrondMode.CUSTOM, "Ollama", 11434, "default", local_cancellable);
                 }

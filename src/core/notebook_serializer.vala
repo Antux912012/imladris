@@ -482,6 +482,7 @@ namespace Imladris.Core {
                             );
                         }
                         current_source.truncate ();
+                        current_cell_id = "";
                     }
 
                     in_code_chunk = true;

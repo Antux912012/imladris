@@ -185,8 +185,8 @@ namespace Imladris.UI {
 
             top_config_bar.append (new Gtk.Label ("Diagram:") { css_classes = { "dim-label", "caption" } });
             var kind_model = new Gtk.StringList ({
-                "Flowchart (draw.io)",
-                "Mindmap (Hierarchical)",
+                "Flowchart",
+                "Mindmap",
                 "Sequence Diagram",
                 "State Machine"
             });

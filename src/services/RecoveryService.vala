@@ -193,7 +193,8 @@ namespace Imladris.Services {
         public Gee.ArrayList<RecoveryRecord> check_recoverable_sessions () {
             var records = new Gee.ArrayList<RecoveryRecord> ();
             try {
-                var dir = GLib.File.new_for_path (cache_dir);
+                string active_dir = resolve_recovery_dir ();
+                var dir = GLib.File.new_for_path (active_dir);
                 if (!dir.query_exists ()) return records;
 
                 var enumerator = dir.enumerate_children (GLib.FileAttribute.STANDARD_NAME, GLib.FileQueryInfoFlags.NONE);
@@ -202,9 +203,9 @@ namespace Imladris.Services {
                     while ((info = enumerator.next_file ()) != null) {
                         string name = info.get_name ();
                         if (name.has_suffix (".tmp")) {
-                            GLib.FileUtils.remove (GLib.Path.build_filename (cache_dir, name));
+                            GLib.FileUtils.remove (GLib.Path.build_filename (active_dir, name));
                         } else if (name.has_suffix (".shadow")) {
-                            string path = GLib.Path.build_filename (cache_dir, name);
+                            string path = GLib.Path.build_filename (active_dir, name);
                             var rec = parse_shadow_file (path);
                             if (rec != null) {
                                 records.add (rec);

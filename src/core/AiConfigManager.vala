@@ -37,7 +37,7 @@ namespace Imladris.Core {
                 case AIRLLM: return "airllm";
                 case UNSLOTH: return "unsloth";
                 case HUGGINGFACE: return "huggingface";
-                default: return "sulimo";
+                default: return "openai_compatible";
             }
         }
 
@@ -99,7 +99,7 @@ namespace Imladris.Core {
                 case "hf":
                     return HUGGINGFACE;
                 default:
-                    return SULIMO;
+                    return OPENAI_COMPATIBLE;
             }
         }
 
@@ -368,7 +368,7 @@ namespace Imladris.Core {
     public class AiConfigManager : GLib.Object {
         private static AiConfigManager? _instance = null;
 
-        private AiProvider _active_provider = AiProvider.SULIMO;
+        private AiProvider _active_provider = AiProvider.OPENAI_COMPATIBLE;
         public AiProvider active_provider {
             get { return _active_provider; }
             set {
@@ -688,14 +688,30 @@ namespace Imladris.Core {
                 generator.pretty = true;
                 string json_data = generator.to_data (null);
 
-                GLib.FileUtils.set_contents (config_file, json_data);
-
-                // Ensure file is only readable by current user (0600)
+                // Write atomically with 0600 permissions (GLib.FileCreateFlags.PRIVATE) to avoid umask TOCTOU
                 try {
                     var gfile = GLib.File.new_for_path (config_file);
-                    gfile.set_attribute_uint32 (GLib.FileAttribute.UNIX_MODE, 0600, GLib.FileQueryInfoFlags.NONE, null);
-                } catch (GLib.Error err) {
-                    // Ignore filesystem attribute errors
+                    gfile.replace_contents (
+                        json_data.data,
+                        null,
+                        false,
+                        GLib.FileCreateFlags.PRIVATE | GLib.FileCreateFlags.REPLACE_DESTINATION,
+                        null,
+                        null
+                    );
+                } catch (GLib.Error io_err) {
+                    GLib.FileUtils.set_contents (config_file, json_data);
+                    try {
+                        var gfile = GLib.File.new_for_path (config_file);
+                        gfile.set_attribute_uint32 (
+                            GLib.FileAttribute.UNIX_MODE,
+                            0600,
+                            GLib.FileQueryInfoFlags.NONE,
+                            null
+                        );
+                    } catch (GLib.Error err) {
+                        // Ignore filesystem attribute errors
+                    }
                 }
             } catch (GLib.Error e) {
                 GLib.warning ("Failed to save AI configuration: %s", e.message);

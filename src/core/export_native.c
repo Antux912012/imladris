@@ -591,6 +591,549 @@ pdf_render_rule (PdfRenderCtx *ctx)
     ctx->y += 7.0;
 }
 
+typedef struct {
+    char *key;
+    char *author;
+    char *title;
+    char *journal;
+    char *year;
+    char *volume;
+    char *number;
+    char *pages;
+    char *doi;
+    int   cite_num;
+} PdfBibEntry;
+
+static void
+pdf_bib_entry_free (PdfBibEntry *e)
+{
+    if (e == NULL) return;
+    g_free (e->key);
+    g_free (e->author);
+    g_free (e->title);
+    g_free (e->journal);
+    g_free (e->year);
+    g_free (e->volume);
+    g_free (e->number);
+    g_free (e->pages);
+    g_free (e->doi);
+    g_free (e);
+}
+
+static char *
+pdf_clean_bib_value (const char *raw, gboolean is_author)
+{
+    if (raw == NULL) return g_strdup ("");
+    GString *out = g_string_new ("");
+    for (const char *p = raw; *p != '\0'; p++) {
+        if (*p == '{' || *p == '}') continue;
+        if (*p == '\n' || *p == '\r' || *p == '\t') {
+            if (out->len > 0 && out->str[out->len - 1] != ' ')
+                g_string_append_c (out, ' ');
+            continue;
+        }
+        if (*p == ' ' && out->len > 0 && out->str[out->len - 1] == ' ') continue;
+        g_string_append_c (out, *p);
+    }
+    char *s = g_string_free (out, FALSE);
+    g_strstrip (s);
+    GString *clean = g_string_new ("");
+    for (const char *q = s; *q != '\0'; ) {
+        if (q[0] == '-' && q[1] == '-') {
+            g_string_append (clean, "\xe2\x80\x93");
+            q += 2;
+        } else if (g_str_has_prefix (q, "$\\beta$")) {
+            g_string_append (clean, "\xce\xb2");
+            q += 7;
+        } else if (g_str_has_prefix (q, "$\\alpha$")) {
+            g_string_append (clean, "\xce\xb1");
+            q += 8;
+        } else if (is_author && g_str_has_prefix (q, " and others")) {
+            g_string_append (clean, " et al.");
+            q += 11;
+        } else if (is_author && g_str_has_prefix (q, " and ")) {
+            g_string_append (clean, ", ");
+            q += 5;
+        } else {
+            g_string_append_c (clean, *q++);
+        }
+    }
+    g_free (s);
+    return g_string_free (clean, FALSE);
+}
+
+static GPtrArray *
+pdf_load_bib_entries (const char *bib_path)
+{
+    GPtrArray *list = g_ptr_array_new_with_free_func ((GDestroyNotify) pdf_bib_entry_free);
+    if (bib_path == NULL || !g_file_test (bib_path, G_FILE_TEST_EXISTS)) {
+        return list;
+    }
+    g_autofree char *content = NULL;
+    if (!g_file_get_contents (bib_path, &content, NULL, NULL) || content == NULL) {
+        return list;
+    }
+
+    const char *p = content;
+    while ((p = strchr (p, '@')) != NULL) {
+        p++;
+        while (g_ascii_isalpha (*p)) p++;
+        while (*p == ' ' || *p == '\t') p++;
+        if (*p != '{') continue;
+        p++;
+        const char *key_start = p;
+        while (*p != '\0' && *p != ',' && *p != '}' && !g_ascii_isspace (*p)) p++;
+        if (p == key_start) continue;
+        char *key = g_strndup (key_start, (gsize) (p - key_start));
+        while (*p != '\0' && *p != ',' && *p != '}') p++;
+        if (*p == ',') p++;
+
+        /* Locate matching closing brace for this entry */
+        int depth = 1;
+        const char *entry_start = p;
+        while (*p != '\0' && depth > 0) {
+            if (*p == '{') depth++;
+            else if (*p == '}') depth--;
+            if (depth > 0) p++;
+        }
+        g_autofree char *body = g_strndup (entry_start, (gsize) (p - entry_start));
+        if (*p == '}') p++;
+
+        PdfBibEntry *e = g_new0 (PdfBibEntry, 1);
+        e->key = key;
+
+        /* Parse field = {value} or field = "value" pairs */
+        const char *f = body;
+        while (*f != '\0') {
+            while (*f != '\0' && (g_ascii_isspace (*f) || *f == ',')) f++;
+            if (*f == '\0') break;
+            const char *name_s = f;
+            while (g_ascii_isalnum (*f) || *f == '_' || *f == '-') f++;
+            if (f == name_s) { f++; continue; }
+            g_autofree char *fname = g_ascii_strdown (name_s, (gssize) (f - name_s));
+            while (*f == ' ' || *f == '\t') f++;
+            if (*f != '=') { while (*f != '\0' && *f != ',') f++; continue; }
+            f++;
+            while (*f == ' ' || *f == '\t') f++;
+
+            g_autofree char *val = NULL;
+            if (*f == '{') {
+                f++;
+                int fd = 1;
+                const char *vs = f;
+                while (*f != '\0' && fd > 0) {
+                    if (*f == '{') fd++;
+                    else if (*f == '}') fd--;
+                    if (fd > 0) f++;
+                }
+                val = g_strndup (vs, (gsize) (f - vs));
+                if (*f == '}') f++;
+            } else if (*f == '"') {
+                f++;
+                const char *vs = f;
+                while (*f != '\0' && *f != '"') f++;
+                val = g_strndup (vs, (gsize) (f - vs));
+                if (*f == '"') f++;
+            } else {
+                const char *vs = f;
+                while (*f != '\0' && *f != ',' && *f != '\n' && *f != '\r') f++;
+                val = g_strndup (vs, (gsize) (f - vs));
+            }
+
+            if (g_strcmp0 (fname, "author") == 0) { g_free (e->author); e->author = pdf_clean_bib_value (val, TRUE); }
+            else if (g_strcmp0 (fname, "title") == 0) { g_free (e->title); e->title = pdf_clean_bib_value (val, FALSE); }
+            else if (g_strcmp0 (fname, "journal") == 0) { g_free (e->journal); e->journal = pdf_clean_bib_value (val, FALSE); }
+            else if (g_strcmp0 (fname, "year") == 0) { g_free (e->year); e->year = pdf_clean_bib_value (val, FALSE); }
+            else if (g_strcmp0 (fname, "volume") == 0) { g_free (e->volume); e->volume = pdf_clean_bib_value (val, FALSE); }
+            else if (g_strcmp0 (fname, "number") == 0) { g_free (e->number); e->number = pdf_clean_bib_value (val, FALSE); }
+            else if (g_strcmp0 (fname, "pages") == 0) { g_free (e->pages); e->pages = pdf_clean_bib_value (val, FALSE); }
+            else if (g_strcmp0 (fname, "doi") == 0) { g_free (e->doi); e->doi = pdf_clean_bib_value (val, FALSE); }
+        }
+        g_ptr_array_add (list, e);
+    }
+    return list;
+}
+
+static char *
+pdf_latex_math_to_unicode (const char *expr)
+{
+    if (expr == NULL) return g_strdup ("");
+    static const struct { const char *cmd; const char *uni; } map[] = {
+        { "\\mathrm{", "" },
+        { "\\text{--}", "\xe2\x80\x93" },
+        { "\\text{", "" },
+        { "\\alpha", "\xce\xb1" },
+        { "\\beta", "\xce\xb2" },
+        { "\\gamma", "\xce\xb3" },
+        { "\\delta", "\xce\xb4" },
+        { "\\Delta", "\xce\x94" },
+        { "\\approx", "\xe2\x89\x88" },
+        { "\\to", "\xe2\x86\x92" },
+        { "\\cdot", "\xc2\xb7" },
+        { "\\times", "\xc3\x97" },
+        { "\\leq", "\xe2\x89\xa4" },
+        { "\\geq", "\xe2\x89\xa5" },
+        { "\\neq", "\xe2\x89\xa0" },
+        { "\\pm", "\xc2\xb1" },
+        { "\\infty", "\xe2\x88\x9e" },
+        { "\\,", " " },
+        { "\\;", " " },
+        { NULL, NULL }
+    };
+
+    GString *out = g_string_new ("");
+    const char *p = expr;
+    while (*p != '\0') {
+        /* Handle \frac{num}{den} -> (num) / (den) */
+        if (g_str_has_prefix (p, "\\frac{")) {
+            p += 6;
+            int d = 1;
+            const char *ns = p;
+            while (*p != '\0' && d > 0) { if (*p == '{') d++; else if (*p == '}') d--; if (d > 0) p++; }
+            g_autofree char *num_raw = g_strndup (ns, (gsize) (p - ns));
+            if (*p == '}') p++;
+            if (*p == '{') {
+                p++;
+                d = 1;
+                const char *ds = p;
+                while (*p != '\0' && d > 0) { if (*p == '{') d++; else if (*p == '}') d--; if (d > 0) p++; }
+                g_autofree char *den_raw = g_strndup (ds, (gsize) (p - ds));
+                if (*p == '}') p++;
+                g_autofree char *num = pdf_latex_math_to_unicode (num_raw);
+                g_autofree char *den = pdf_latex_math_to_unicode (den_raw);
+                g_string_append_printf (out, "(%s) / (%s)", num, den);
+                continue;
+            }
+        }
+
+        gboolean matched = FALSE;
+        for (int i = 0; map[i].cmd != NULL; i++) {
+            size_t clen = strlen (map[i].cmd);
+            if (strncmp (p, map[i].cmd, clen) == 0) {
+                g_string_append (out, map[i].uni);
+                p += clen;
+                matched = TRUE;
+                break;
+            }
+        }
+        if (matched) continue;
+
+        /* Subscripts: _2 -> ₂, _{50} -> ₅₀, _{\mathrm{HR}} -> _HR */
+        if (*p == '_') {
+            p++;
+            gboolean braced = (*p == '{');
+            if (braced) {
+                p++;
+                int sd = 1;
+                const char *ss = p;
+                while (*p != '\0' && sd > 0) {
+                    if (*p == '{') sd++;
+                    else if (*p == '}') sd--;
+                    if (sd > 0) p++;
+                }
+                g_autofree char *sub_raw = g_strndup (ss, (gsize) (p - ss));
+                if (*p == '}') p++;
+                g_autofree char *sub_u = pdf_latex_math_to_unicode (sub_raw);
+                if (g_strcmp0 (sub_u, "0") == 0) g_string_append (out, "\xe2\x82\x80");
+                else if (g_strcmp0 (sub_u, "1") == 0) g_string_append (out, "\xe2\x82\x81");
+                else if (g_strcmp0 (sub_u, "2") == 0) g_string_append (out, "\xe2\x82\x82");
+                else if (g_strcmp0 (sub_u, "50") == 0) g_string_append (out, "\xe2\x82\x85\xe2\x82\x80");
+                else if (g_strcmp0 (sub_u, "O2") == 0 || g_strcmp0 (sub_u, "O\xe2\x82\x82") == 0) g_string_append (out, "O\xe2\x82\x82");
+                else g_string_append_printf (out, "_%s", sub_u);
+            } else {
+                if (*p == '0') g_string_append (out, "\xe2\x82\x80");
+                else if (*p == '1') g_string_append (out, "\xe2\x82\x81");
+                else if (*p == '2') g_string_append (out, "\xe2\x82\x82");
+                else if (*p == '3') g_string_append (out, "\xe2\x82\x83");
+                else if (*p == '4') g_string_append (out, "\xe2\x82\x84");
+                else if (*p == 'H') g_string_append (out, "\xe2\x82\x95");
+                else g_string_append_c (out, *p);
+                if (*p != '\0') p++;
+            }
+            continue;
+        }
+
+        /* Superscripts: ^{2+} -> ²⁺, ^+ -> ⁺ */
+        if (*p == '^') {
+            p++;
+            gboolean braced = (*p == '{');
+            if (braced) p++;
+            while (*p != '\0' && (braced ? (*p != '}') : (g_ascii_isalnum (*p) || *p == '+' || *p == '-'))) {
+                if (*p == '0') g_string_append (out, "\xe2\x81\xb0");
+                else if (*p == '1') g_string_append (out, "\xc2\xb9");
+                else if (*p == '2') g_string_append (out, "\xc2\xb2");
+                else if (*p == '3') g_string_append (out, "\xc2\xb3");
+                else if (*p == '+') g_string_append (out, "\xe2\x81\xba");
+                else if (*p == '-') g_string_append (out, "\xe2\x81\xbb");
+                else if (*p == '\\' || *p == ' ' || *p == ',') {}
+                else g_string_append_c (out, *p);
+                p++;
+                if (!braced) break;
+            }
+            if (braced && *p == '}') p++;
+            continue;
+        }
+
+        if (*p == '{' || *p == '}') { p++; continue; }
+        g_string_append_c (out, *p++);
+    }
+    return g_string_free (out, FALSE);
+}
+
+static char *
+pdf_preprocess_inline (const char *line, GPtrArray *bib_entries, int *next_cite_num)
+{
+    GString *out = g_string_new ("");
+    const char *p = line != NULL ? line : "";
+    while (*p != '\0') {
+        /* Resolve [@key] or [@key1; @key2] citations */
+        if (p[0] == '[' && p[1] == '@' && bib_entries != NULL && bib_entries->len > 0) {
+            const char *end = strchr (p + 1, ']');
+            if (end != NULL) {
+                g_autofree char *inner = g_strndup (p + 1, (gsize) (end - (p + 1)));
+                g_auto (GStrv) parts = g_strsplit (inner, ";", -1);
+                GString *nums = g_string_new ("");
+                gboolean any_resolved = FALSE;
+                for (int i = 0; parts[i] != NULL; i++) {
+                    g_autofree char *tok = g_strdup (parts[i]);
+                    g_strstrip (tok);
+                    if (tok[0] == '@') {
+                        const char *k = tok + 1;
+                        for (guint j = 0; j < bib_entries->len; j++) {
+                            PdfBibEntry *be = g_ptr_array_index (bib_entries, j);
+                            if (g_strcmp0 (be->key, k) == 0) {
+                                if (be->cite_num == 0) {
+                                    be->cite_num = (*next_cite_num)++;
+                                }
+                                if (nums->len > 0) g_string_append (nums, ", ");
+                                g_string_append_printf (nums, "%d", be->cite_num);
+                                any_resolved = TRUE;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (any_resolved) {
+                    g_string_append_printf (out, "[%s]", nums->str);
+                    g_string_free (nums, TRUE);
+                    p = end + 1;
+                    continue;
+                }
+                g_string_free (nums, TRUE);
+            }
+        }
+        /* Convert inline $...$ LaTeX math to Unicode */
+        if (p[0] == '$' && p[1] != '$') {
+            const char *end = strchr (p + 1, '$');
+            if (end != NULL && end > p + 1) {
+                g_autofree char *raw_math = g_strndup (p + 1, (gsize) (end - (p + 1)));
+                g_autofree char *uni = pdf_latex_math_to_unicode (raw_math);
+                g_string_append (out, uni);
+                p = end + 1;
+                continue;
+            }
+        }
+        g_string_append_c (out, *p++);
+    }
+    return g_string_free (out, FALSE);
+}
+
+static void
+pdf_render_display_math (PdfRenderCtx *ctx, const char *raw_math)
+{
+    g_autofree char *uni = pdf_latex_math_to_unicode (raw_math);
+    g_strstrip (uni);
+    if (uni[0] == '\0') return;
+
+    PangoLayout *layout = pdf_create_layout (ctx);
+    PangoFontDescription *fd = pango_font_description_from_string ("Serif Italic 11.5");
+    pango_layout_set_font_description (layout, fd);
+    pango_layout_set_alignment (layout, PANGO_ALIGN_CENTER);
+    pango_layout_set_width (layout, (int) ((PDF_CONTENT_W - 24.0) * PANGO_SCALE));
+    pango_layout_set_text (layout, uni, -1);
+
+    int pw = 0, ph = 0;
+    pango_layout_get_pixel_size (layout, &pw, &ph);
+    double box_h = (double) ph + 16.0;
+    pdf_ensure_space (ctx, box_h + 10.0);
+
+    cairo_save (ctx->cr);
+    cairo_set_source_rgb (ctx->cr, 0.96, 0.97, 0.99);
+    cairo_rectangle (ctx->cr, PDF_MARGIN_X, ctx->y, PDF_CONTENT_W, box_h);
+    cairo_fill_preserve (ctx->cr);
+    cairo_set_source_rgb (ctx->cr, 0.82, 0.86, 0.92);
+    cairo_set_line_width (ctx->cr, 0.6);
+    cairo_stroke (ctx->cr);
+    cairo_set_source_rgb (ctx->cr, 0.08, 0.12, 0.22);
+    cairo_move_to (ctx->cr, PDF_MARGIN_X + 12.0, ctx->y + 8.0);
+    pango_cairo_show_layout (ctx->cr, layout);
+    cairo_restore (ctx->cr);
+
+    ctx->y += box_h + 10.0;
+    pango_font_description_free (fd);
+    g_object_unref (layout);
+}
+
+static void
+pdf_render_table (PdfRenderCtx *ctx, GPtrArray *raw_rows, GPtrArray *bib_entries, int *next_cite_num)
+{
+    if (raw_rows == NULL || raw_rows->len == 0) return;
+
+    GPtrArray *parsed = g_ptr_array_new_with_free_func ((GDestroyNotify) g_strfreev);
+    int ncols = 0;
+    for (guint i = 0; i < raw_rows->len; i++) {
+        const char *line = g_ptr_array_index (raw_rows, i);
+        g_autofree char *t = g_strdup (line);
+        g_strstrip (t);
+        const char *ts = t;
+        if (ts[0] == '|') ts++;
+        g_autofree char *inner = g_strdup (ts);
+        size_t len = strlen (inner);
+        if (len > 0 && inner[len - 1] == '|') inner[len - 1] = '\0';
+        g_auto (GStrv) cells = g_strsplit (inner, "|", -1);
+        gboolean is_sep = TRUE;
+        int cnt = 0;
+        for (int c = 0; cells[c] != NULL; c++) {
+            g_strstrip (cells[c]);
+            cnt++;
+            for (const char *s = cells[c]; *s != '\0'; s++) {
+                if (*s != '-' && *s != ':' && *s != ' ') is_sep = FALSE;
+            }
+        }
+        if (is_sep && cnt > 0) continue;
+        if (cnt > ncols) ncols = cnt;
+        g_ptr_array_add (parsed, g_strdupv (cells));
+    }
+    if (ncols == 0 || parsed->len == 0) {
+        g_ptr_array_unref (parsed);
+        return;
+    }
+
+    double col_w = PDF_CONTENT_W / (double) ncols;
+    for (guint r = 0; r < parsed->len; r++) {
+        char **cells = g_ptr_array_index (parsed, r);
+        gboolean is_hdr = (r == 0);
+        double row_h = 0.0;
+        PangoLayout **layouts = g_new0 (PangoLayout *, ncols);
+        PangoFontDescription *fd = pango_font_description_from_string (is_hdr ? "Sans Bold 9" : "Sans 8.8");
+
+        for (int c = 0; c < ncols; c++) {
+            const char *raw_cell = (cells[c] != NULL) ? cells[c] : "";
+            g_autofree char *pre = pdf_preprocess_inline (raw_cell, bib_entries, next_cite_num);
+            g_autofree char *mk = markdown_inline_to_pango (pre);
+            PangoLayout *ly = pdf_create_layout (ctx);
+            pango_layout_set_font_description (ly, fd);
+            pango_layout_set_width (ly, (int) ((col_w - 10.0) * PANGO_SCALE));
+            pango_layout_set_wrap (ly, PANGO_WRAP_WORD_CHAR);
+            pango_layout_set_markup (ly, mk, -1);
+            int pw = 0, ph = 0;
+            pango_layout_get_pixel_size (ly, &pw, &ph);
+            if ((double) ph + 10.0 > row_h) row_h = (double) ph + 10.0;
+            layouts[c] = ly;
+        }
+        pdf_ensure_space (ctx, row_h + 2.0);
+        cairo_save (ctx->cr);
+        if (is_hdr) {
+            cairo_set_source_rgb (ctx->cr, 0.90, 0.93, 0.97);
+        } else if (r % 2 == 0) {
+            cairo_set_source_rgb (ctx->cr, 0.98, 0.985, 0.995);
+        } else {
+            cairo_set_source_rgb (ctx->cr, 1.0, 1.0, 1.0);
+        }
+        cairo_rectangle (ctx->cr, PDF_MARGIN_X, ctx->y, PDF_CONTENT_W, row_h);
+        cairo_fill_preserve (ctx->cr);
+        cairo_set_source_rgb (ctx->cr, 0.78, 0.82, 0.88);
+        cairo_set_line_width (ctx->cr, 0.5);
+        cairo_stroke (ctx->cr);
+
+        cairo_set_source_rgb (ctx->cr, 0.08, 0.12, 0.20);
+        for (int c = 0; c < ncols; c++) {
+            double x = PDF_MARGIN_X + c * col_w;
+            cairo_move_to (ctx->cr, x + 5.0, ctx->y + 5.0);
+            pango_cairo_show_layout (ctx->cr, layouts[c]);
+            g_object_unref (layouts[c]);
+        }
+        cairo_restore (ctx->cr);
+        pango_font_description_free (fd);
+        g_free (layouts);
+        ctx->y += row_h;
+    }
+    ctx->y += 8.0;
+    g_ptr_array_unref (parsed);
+}
+
+static void
+pdf_render_mermaid_flow (PdfRenderCtx *ctx, const char *code_text)
+{
+    GPtrArray *labels = g_ptr_array_new_with_free_func (g_free);
+    g_auto (GStrv) lines = g_strsplit (code_text != NULL ? code_text : "", "\n", -1);
+    for (int i = 0; lines[i] != NULL; i++) {
+        const char *q = strchr (lines[i], '"');
+        while (q != NULL) {
+            const char *q2 = strchr (q + 1, '"');
+            if (q2 == NULL) break;
+            char *lbl = g_strndup (q + 1, (gsize) (q2 - (q + 1)));
+            gboolean dup = FALSE;
+            for (guint j = 0; j < labels->len; j++) {
+                if (g_strcmp0 (g_ptr_array_index (labels, j), lbl) == 0) { dup = TRUE; break; }
+            }
+            if (!dup) g_ptr_array_add (labels, lbl);
+            else g_free (lbl);
+            q = strchr (q2 + 1, '"');
+        }
+    }
+    if (labels->len == 0) {
+        g_ptr_array_unref (labels);
+        pdf_render_code_block (ctx, code_text);
+        return;
+    }
+
+    GString *flow = g_string_new ("");
+    for (guint i = 0; i < labels->len; i++) {
+        if (i > 0) g_string_append (flow, "  \xe2\x86\x92  ");
+        g_string_append_printf (flow, "[ %s ]", (const char *) g_ptr_array_index (labels, i));
+    }
+
+    PangoLayout *ly = pdf_create_layout (ctx);
+    PangoFontDescription *fd = pango_font_description_from_string ("Sans Bold 8.8");
+    pango_layout_set_font_description (ly, fd);
+    pango_layout_set_width (ly, (int) ((PDF_CONTENT_W - 24.0) * PANGO_SCALE));
+    pango_layout_set_alignment (ly, PANGO_ALIGN_CENTER);
+    pango_layout_set_wrap (ly, PANGO_WRAP_WORD_CHAR);
+    pango_layout_set_text (ly, flow->str, -1);
+
+    int pw = 0, ph = 0;
+    pango_layout_get_pixel_size (ly, &pw, &ph);
+    double box_h = (double) ph + 20.0;
+    pdf_ensure_space (ctx, box_h + 10.0);
+
+    cairo_save (ctx->cr);
+    cairo_set_source_rgb (ctx->cr, 0.94, 0.96, 0.99);
+    cairo_rectangle (ctx->cr, PDF_MARGIN_X, ctx->y, PDF_CONTENT_W, box_h);
+    cairo_fill_preserve (ctx->cr);
+    cairo_set_source_rgb (ctx->cr, 0.36, 0.55, 0.78);
+    cairo_set_line_width (ctx->cr, 0.85);
+    cairo_stroke (ctx->cr);
+    cairo_set_source_rgb (ctx->cr, 0.12, 0.22, 0.38);
+    cairo_move_to (ctx->cr, PDF_MARGIN_X + 12.0, ctx->y + 10.0);
+    pango_cairo_show_layout (ctx->cr, ly);
+    cairo_restore (ctx->cr);
+
+    ctx->y += box_h + 10.0;
+    pango_font_description_free (fd);
+    g_object_unref (ly);
+    g_string_free (flow, TRUE);
+    g_ptr_array_unref (labels);
+}
+
+static gint
+pdf_compare_bib_by_num (gconstpointer a, gconstpointer b)
+{
+    const PdfBibEntry *ea = *(const PdfBibEntry **) a;
+    const PdfBibEntry *eb = *(const PdfBibEntry **) b;
+    return ea->cite_num - eb->cite_num;
+}
+
 gboolean
 imladris_export_render_pdf (const char  *output_path,
                             const char  *title,
@@ -650,19 +1193,67 @@ imladris_export_render_pdf (const char  *output_path,
 
     g_auto (GStrv) lines = g_strsplit (markdown_body != NULL ? markdown_body : "", "\n", -1);
     gboolean in_code = FALSE;
+    gboolean in_mermaid = FALSE;
+    gboolean in_math = FALSE;
     GString *code_buf = g_string_new ("");
+    GString *math_buf = g_string_new ("");
+    GPtrArray *table_rows = g_ptr_array_new_with_free_func (g_free);
+    int start_line = 0;
+    g_autofree char *bib_rel = NULL;
 
-    for (int i = 0; lines[i] != NULL; i++) {
+    /* Skip leading UTF-8 BOM + YAML frontmatter block if caller passed raw .qmd/.Rmd */
+    if (lines[0] != NULL) {
+        g_autofree char *first = g_strdup (lines[0]);
+        if ((unsigned char) first[0] == 0xEF &&
+            (unsigned char) first[1] == 0xBB &&
+            (unsigned char) first[2] == 0xBF) {
+            memmove (first, first + 3, strlen (first + 3) + 1);
+        }
+        g_strstrip (first);
+        if (g_strcmp0 (first, "---") == 0) {
+            for (int k = 1; lines[k] != NULL; k++) {
+                g_autofree char *cand = g_strdup (lines[k]);
+                g_strstrip (cand);
+                if (g_str_has_prefix (cand, "bibliography:")) {
+                    g_free (bib_rel);
+                    bib_rel = g_strdup (cand + 13);
+                    g_strstrip (bib_rel);
+                }
+                if (g_strcmp0 (cand, "---") == 0) {
+                    start_line = k + 1;
+                    break;
+                }
+            }
+        }
+    }
+
+    g_autofree char *out_dir = g_path_get_dirname (output_path);
+    g_autofree char *bib_path = bib_rel != NULL ? g_build_filename (out_dir, bib_rel, NULL) : NULL;
+    GPtrArray *bib_entries = pdf_load_bib_entries (bib_path);
+    int next_cite_num = 1;
+    gboolean saw_references_heading = FALSE;
+
+    for (int i = start_line; lines[i] != NULL; i++) {
         g_autofree char *trimmed = g_strdup (lines[i]);
         g_strstrip (trimmed);
 
         if (g_str_has_prefix (trimmed, "```")) {
+            if (table_rows->len > 0) {
+                pdf_render_table (&ctx, table_rows, bib_entries, &next_cite_num);
+                g_ptr_array_set_size (table_rows, 0);
+            }
             if (in_code) {
-                pdf_render_code_block (&ctx, code_buf->str);
+                if (in_mermaid) {
+                    pdf_render_mermaid_flow (&ctx, code_buf->str);
+                } else {
+                    pdf_render_code_block (&ctx, code_buf->str);
+                }
                 g_string_truncate (code_buf, 0);
                 in_code = FALSE;
+                in_mermaid = FALSE;
             } else {
                 in_code = TRUE;
+                in_mermaid = g_str_has_prefix (trimmed + 3, "mermaid");
             }
             continue;
         }
@@ -675,41 +1266,116 @@ imladris_export_render_pdf (const char  *output_path,
             continue;
         }
 
+        if (g_strcmp0 (trimmed, "$$") == 0) {
+            if (table_rows->len > 0) {
+                pdf_render_table (&ctx, table_rows, bib_entries, &next_cite_num);
+                g_ptr_array_set_size (table_rows, 0);
+            }
+            if (in_math) {
+                pdf_render_display_math (&ctx, math_buf->str);
+                g_string_truncate (math_buf, 0);
+                in_math = FALSE;
+            } else {
+                in_math = TRUE;
+            }
+            continue;
+        }
+
+        if (in_math) {
+            if (math_buf->len > 0) g_string_append_c (math_buf, ' ');
+            g_string_append (math_buf, trimmed);
+            continue;
+        }
+
+        if (trimmed[0] == '|') {
+            g_ptr_array_add (table_rows, g_strdup (trimmed));
+            continue;
+        }
+        if (table_rows->len > 0) {
+            pdf_render_table (&ctx, table_rows, bib_entries, &next_cite_num);
+            g_ptr_array_set_size (table_rows, 0);
+        }
+
         if (trimmed[0] == '\0') {
             ctx.y += 4.0;
             continue;
         }
 
-        if (g_strcmp0 (trimmed, "---") == 0 || g_strcmp0 (trimmed, "***") == 0) {
+        g_autofree char *proc = pdf_preprocess_inline (trimmed, bib_entries, &next_cite_num);
+
+        if (g_strcmp0 (proc, "---") == 0 || g_strcmp0 (proc, "***") == 0) {
             pdf_render_rule (&ctx);
-        } else if (g_str_has_prefix (trimmed, "#### ")) {
-            pdf_render_text_block (&ctx, trimmed + 5, "Sans Bold 11.5", 0.06, 0.09, 0.16,
+        } else if (g_str_has_prefix (proc, "#### ")) {
+            pdf_render_text_block (&ctx, proc + 5, "Sans Bold 11.5", 0.06, 0.09, 0.16,
                                    0.0, PDF_CONTENT_W, 8.0, 4.0, TRUE, FALSE);
-        } else if (g_str_has_prefix (trimmed, "### ")) {
-            pdf_render_text_block (&ctx, trimmed + 4, "Sans Bold 13", 0.06, 0.09, 0.16,
+        } else if (g_str_has_prefix (proc, "### ")) {
+            pdf_render_text_block (&ctx, proc + 4, "Sans Bold 13", 0.06, 0.09, 0.16,
                                    0.0, PDF_CONTENT_W, 10.0, 4.0, TRUE, FALSE);
-        } else if (g_str_has_prefix (trimmed, "## ")) {
-            pdf_render_text_block (&ctx, trimmed + 3, "Sans Bold 15", 0.06, 0.09, 0.16,
+        } else if (g_str_has_prefix (proc, "## ")) {
+            pdf_render_text_block (&ctx, proc + 3, "Sans Bold 15", 0.06, 0.09, 0.16,
                                    0.0, PDF_CONTENT_W, 12.0, 5.0, TRUE, FALSE);
-        } else if (g_str_has_prefix (trimmed, "# ")) {
-            pdf_render_text_block (&ctx, trimmed + 2, "Sans Bold 18", 0.06, 0.09, 0.16,
+        } else if (g_str_has_prefix (proc, "# ")) {
+            if (g_ascii_strcasecmp (proc + 2, "References") == 0) {
+                saw_references_heading = TRUE;
+            }
+            pdf_render_text_block (&ctx, proc + 2, "Sans Bold 18", 0.06, 0.09, 0.16,
                                    0.0, PDF_CONTENT_W, 14.0, 6.0, TRUE, FALSE);
-        } else if (g_str_has_prefix (trimmed, "> ")) {
-            pdf_render_text_block (&ctx, trimmed + 2, "Sans Italic 10.5", 0.32, 0.38, 0.48,
+        } else if (g_str_has_prefix (proc, "> ")) {
+            pdf_render_text_block (&ctx, proc + 2, "Sans Italic 10.5", 0.32, 0.38, 0.48,
                                    14.0, PDF_CONTENT_W - 14.0, 4.0, 6.0, TRUE, TRUE);
-        } else if (g_str_has_prefix (trimmed, "- ") || g_str_has_prefix (trimmed, "* ")) {
-            g_autofree char *bullet_line = g_strdup_printf ("•  %s", trimmed + 2);
+        } else if (g_str_has_prefix (proc, "- ") || g_str_has_prefix (proc, "* ")) {
+            g_autofree char *bullet_line = g_strdup_printf ("\xe2\x80\xa2  %s", proc + 2);
             pdf_render_text_block (&ctx, bullet_line, "Sans 10.5", 0.12, 0.16, 0.23,
                                    12.0, PDF_CONTENT_W - 12.0, 1.0, 4.0, TRUE, FALSE);
         } else {
-            pdf_render_text_block (&ctx, trimmed, "Sans 10.5", 0.12, 0.16, 0.23,
+            pdf_render_text_block (&ctx, proc, "Sans 10.5", 0.12, 0.16, 0.23,
                                    0.0, PDF_CONTENT_W, 1.0, 6.0, TRUE, FALSE);
         }
     }
 
-    if (in_code && code_buf->len > 0) {
-        pdf_render_code_block (&ctx, code_buf->str);
+    if (table_rows->len > 0) {
+        pdf_render_table (&ctx, table_rows, bib_entries, &next_cite_num);
     }
+    if (in_code && code_buf->len > 0) {
+        if (in_mermaid) pdf_render_mermaid_flow (&ctx, code_buf->str);
+        else pdf_render_code_block (&ctx, code_buf->str);
+    }
+
+    /* Emit formatted numbered references if any citations were resolved */
+    if (bib_entries != NULL && next_cite_num > 1) {
+        GPtrArray *cited = g_ptr_array_new ();
+        for (guint j = 0; j < bib_entries->len; j++) {
+            PdfBibEntry *be = g_ptr_array_index (bib_entries, j);
+            if (be->cite_num > 0) g_ptr_array_add (cited, be);
+        }
+        g_ptr_array_sort (cited, pdf_compare_bib_by_num);
+        if (!saw_references_heading && cited->len > 0) {
+            pdf_render_text_block (&ctx, "References", "Sans Bold 18", 0.06, 0.09, 0.16,
+                                   0.0, PDF_CONTENT_W, 14.0, 6.0, TRUE, FALSE);
+        }
+        for (guint j = 0; j < cited->len; j++) {
+            PdfBibEntry *be = g_ptr_array_index (cited, j);
+            GString *ref = g_string_new ("");
+            g_string_append_printf (ref, "[%d] ", be->cite_num);
+            if (be->author && be->author[0]) g_string_append_printf (ref, "%s. ", be->author);
+            if (be->title && be->title[0]) g_string_append_printf (ref, "%s. ", be->title);
+            if (be->journal && be->journal[0]) g_string_append_printf (ref, "*%s*", be->journal);
+            if (be->year && be->year[0]) g_string_append_printf (ref, " (%s)", be->year);
+            if (be->volume && be->volume[0]) g_string_append_printf (ref, ", %s", be->volume);
+            if (be->number && be->number[0]) g_string_append_printf (ref, "(%s)", be->number);
+            if (be->pages && be->pages[0]) g_string_append_printf (ref, ", %s", be->pages);
+            if (be->doi && be->doi[0]) g_string_append_printf (ref, ". https://doi.org/%s", be->doi);
+            g_string_append_c (ref, '.');
+            pdf_render_text_block (&ctx, ref->str, "Sans 9.5", 0.15, 0.18, 0.25,
+                                   14.0, PDF_CONTENT_W - 14.0, 1.0, 4.0, TRUE, FALSE);
+            g_string_free (ref, TRUE);
+        }
+        g_ptr_array_unref (cited);
+    }
+
+    g_ptr_array_unref (bib_entries);
+    g_ptr_array_unref (table_rows);
+    g_string_free (math_buf, TRUE);
     g_string_free (code_buf, TRUE);
 
     pdf_draw_page_footer (&ctx);

@@ -173,11 +173,20 @@ namespace Imladris {
 
             try {
                 var galaxy_schema = new Secret.Schema (
-                    "io.github.Antux912012.Imladris.Galaxy",
+                    "io.github.Antux912012.Imladris.GalaxyApiKey",
                     Secret.SchemaFlags.NONE,
-                    "server", Secret.SchemaAttributeType.STRING
+                    "server_url", Secret.SchemaAttributeType.STRING
                 );
                 Secret.password_clear_sync (galaxy_schema, null);
+            } catch (GLib.Error e) {}
+
+            try {
+                var websync_schema = new Secret.Schema (
+                    "io.github.Antux912012.Imladris.WebSyncSession",
+                    Secret.SchemaFlags.NONE,
+                    "instance_url", Secret.SchemaAttributeType.STRING
+                );
+                Secret.password_clear_sync (websync_schema, null);
             } catch (GLib.Error e) {}
 
             stdout.printf ("[GDPR Art. 17] All local user data, keyring entries, cache, and state files erased successfully.\n");
@@ -200,11 +209,11 @@ namespace Imladris {
             this.set_accels_for_action ("app.preferences", { "<Control>comma" });
             this.set_accels_for_action ("app.shortcuts", { "<Control>question" });
             this.set_accels_for_action ("app.math_chem_editor", { "<Control>m" });
-            this.set_accels_for_action ("app.mermaid_studio", { "<Control><Shift>d", "<Control><Alt>m" });
+            this.set_accels_for_action ("app.mermaid_studio", { "<Control><Shift>d" });
             this.set_accels_for_action ("win.insert_chunk", { "<Control><Alt>i" });
             this.set_accels_for_action ("win.insert_table", { "<Control><Alt>t" });
             this.set_accels_for_action ("win.insert_pipe", { "<Control><Shift>m" });
-            this.set_accels_for_action ("win.toggle_comment", { "<Control><Shift>c" });
+            this.set_accels_for_action ("win.toggle_comment", { "<Control>slash" });
             this.set_accels_for_action ("win.insert_assignment", { "<Alt>minus" });
             this.set_accels_for_action ("win.focus_editor", { "<Control>1" });
             this.set_accels_for_action ("win.focus_console", { "<Control>2" });
@@ -222,7 +231,7 @@ namespace Imladris {
             this.set_accels_for_action ("win.layout_ultrawide_6", { "<Control><Alt>6" });
             this.set_accels_for_action ("win.layout_coding_ide", { "<Control><Alt>3" });
             this.set_accels_for_action ("win.open_remote_ssh", { "<Control><Alt>h" });
-            this.set_accels_for_action ("app.insert_video", { "<Control><Shift>v" });
+            this.set_accels_for_action ("app.insert_video", { "<Control><Alt>v" });
             this.set_accels_for_action ("app.quit", { "<Control>q" });
             this.set_accels_for_action ("win.undo", { "<Control>z" });
             this.set_accels_for_action ("win.redo", { "<Control><Shift>z", "<Control>y" });

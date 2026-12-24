@@ -69,7 +69,7 @@ namespace Imladris.UI {
             // Panel & Multi-Screen Workspace Management
             all_items.add (new CommandPaletteItem ("Manage Panels & Independent Windows…", "Rearrange panels across quadrants, pop out to 2-3 screens, or switch layouts (Ctrl+Shift+L)", "view-grid-symbolic", "win.manage_panels", "Workspace"));
             all_items.add (new CommandPaletteItem ("6-Quadrant Ultrawide Layout (21:9 / 34:9)", "Switch workbench to 3×2 six-quadrant grid for ultrawide displays (Ctrl+Alt+6)", "view-grid-symbolic", "win.layout_ultrawide_6", "Workspace"));
-            all_items.add (new CommandPaletteItem ("Coding View (VS Code / Codium / Zed)", "Switch to 3-column IDE layout with Sidebar, Editor + Terminal/Console, and AI/Preview (Ctrl+Alt+3)", "applications-development-symbolic", "win.layout_coding_ide", "Workspace"));
+            all_items.add (new CommandPaletteItem ("Coding View", "Switch to 3-column IDE layout with Sidebar, Editor, Terminal, and Preview (Ctrl+Alt+3)", "applications-development-symbolic", "win.layout_coding_ide", "Workspace"));
             all_items.add (new CommandPaletteItem ("Remote-SSH & HPC Slurm Cluster…", "Connect to HPC login nodes via SSH/SSHFS and monitor squeue jobs (Ctrl+Alt+H)", "network-server-symbolic", "win.open_remote_ssh", "Workspace"));
             all_items.add (new CommandPaletteItem ("2×2 Quad Layout", "Switch workbench to standard four-quadrant layout", "view-grid-symbolic", "win.layout_quad_4", "Workspace"));
             all_items.add (new CommandPaletteItem ("Focus Mode (Single-Pane Writer)", "Toggle distraction-free single-pane writing layout", "edit-find-replace-symbolic", "win.toggle_focus_mode", "Workspace"));

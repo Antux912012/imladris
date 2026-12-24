@@ -347,6 +347,9 @@ namespace Imladris.UI {
                 diff_buffer.language = diff_lang;
             }
             apply_diff_scheme ();
+            Adw.StyleManager.get_default ().notify["dark"].connect (() => {
+                apply_diff_scheme ();
+            });
 
             diff_view = new GtkSource.View.with_buffer (diff_buffer) {
                 editable = false,

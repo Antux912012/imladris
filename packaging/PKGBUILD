@@ -1,6 +1,6 @@
 # Maintainer: Antonio De Gaetano <antux912012@users.noreply.github.com>
 pkgname=imladris
-pkgver=0.49.2
+pkgver=0.49.3
 pkgrel=1
 pkgdesc="Native scientific notebook IDE for Quarto, R, Python & Jupyter with GTK4 and AI"
 arch=('x86_64')
@@ -37,7 +37,6 @@ optdepends=(
     'python-uv: Ultra-fast Python package installer'
     'llama.cpp: Zero-config local LLM inference engine for Elrond Assistance'
     'llama-cpp: Alternative package name for local LLM inference'
-    'vulkan-icd-loader: Vulkan GPU acceleration for Elrond local AI and GSK rendering'
     'quarto-cli-bin: Quarto document, slide deck, and poster rendering'
     'texlive-basic: LaTeX PDF compilation for Quarto and R Markdown'
     'libreoffice: Presentation and spreadsheet export'

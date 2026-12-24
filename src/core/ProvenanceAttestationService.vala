@@ -121,7 +121,9 @@ namespace Imladris.Core {
                 }
             }
 
-            // Hash .bib files in project_dir and project_dir/bibliography
+            // Hash .bib files in project_dir and project_dir/bibliography (sorted for deterministic digest)
+            var bib_entries = new Gee.ArrayList<string> ();
+            var bib_paths = new Gee.HashMap<string, string> ();
             string[] bib_search_dirs = { project_dir, GLib.Path.build_filename (project_dir, "bibliography") };
             foreach (var bdir in bib_search_dirs) {
                 try {
@@ -135,20 +137,27 @@ namespace Imladris.Core {
                             string fname = info.get_name ();
                             if (!fname.down ().has_suffix (".bib")) continue;
                             string fpath = GLib.Path.build_filename (bdir, fname);
-                            string? hash = yield compute_sha256_file_async (fpath);
-                            if (hash != null) {
-                                string rel_name = (bdir == project_dir) ? fname : GLib.Path.build_filename ("bibliography", fname);
-                                builder.begin_object ();
-                                builder.set_member_name ("file");
-                                builder.add_string_value (rel_name);
-                                builder.set_member_name ("sha256");
-                                builder.add_string_value (hash);
-                                builder.end_object ();
-                                lock_digests.append (hash);
+                            string rel_name = (bdir == project_dir) ? fname : GLib.Path.build_filename ("bibliography", fname);
+                            if (!bib_paths.has_key (rel_name)) {
+                                bib_entries.add (rel_name);
+                                bib_paths.set (rel_name, fpath);
                             }
                         }
                     }
                 } catch (GLib.Error e) {}
+            }
+            bib_entries.sort ((a, b) => { return GLib.strcmp (a, b); });
+            foreach (string rel_name in bib_entries) {
+                string? hash = yield compute_sha256_file_async (bib_paths.get (rel_name));
+                if (hash != null) {
+                    builder.begin_object ();
+                    builder.set_member_name ("file");
+                    builder.add_string_value (rel_name);
+                    builder.set_member_name ("sha256");
+                    builder.add_string_value (hash);
+                    builder.end_object ();
+                    lock_digests.append (hash);
+                }
             }
             builder.end_array ();
 

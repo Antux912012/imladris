@@ -1,0 +1,106 @@
+---
+title: "BRCA1 in Genome Integrity, Hereditary Cancer Risk, and Synthetic-Lethal Therapy"
+subtitle: "A Structural, Molecular, and Clinical Review"
+author: "Arda-Tech Scientific Review Group"
+date: "2026-12-24"
+format:
+  pdf:
+    toc: true
+    number-sections: true
+  html:
+    toc: true
+    number-sections: true
+bibliography: references.bib
+keywords: [BRCA1, homologous recombination, hereditary breast cancer, PARP inhibitors, synthetic lethality]
+abstract: |
+  The *BRCA1* tumor suppressor gene (17q21.31) encodes a 1,863-amino-acid
+  multidomain scaffold essential for homologous recombination (HR) DNA
+  double-strand break (DSB) repair, cell-cycle checkpoint control, and
+  transcriptional regulation. Germline pathogenic variants in *BRCA1* confer
+  elevated lifetime risks of breast and epithelial ovarian carcinoma. This
+  review summarizes *BRCA1* domain architecture, HR repair kinetics, variant
+  classification frameworks, and the clinical paradigm of PARP inhibitor
+  synthetic lethality.
+---
+
+# Introduction
+
+Double-strand breaks (DSBs) are among the most cytotoxic DNA lesions in
+eukaryotic cells. Failure to repair DSBs accurately leads to chromosomal
+rearrangements, genomic instability, and malignant transformation. *BRCA1* was
+identified through positional cloning in families with early-onset hereditary
+breast and ovarian cancer [@miki1994brca1], establishing a cornerstone model
+for precision oncology and germline cancer genetics.
+
+# Domain Architecture and Molecular Function
+
+Human BRCA1 comprises three principal structured regions linked by a largely
+disordered central exon 11–13 scaffold:
+
+| Region | Residues | Primary Partners | Cellular Function |
+| :--- | :--- | :--- | :--- |
+| **RING domain** | 1–109 | BARD1 | E3 ubiquitin ligase activity (H2A K127/K129) |
+| **Coiled-coil** | 1393–1424 | PALB2–BRCA2 | RAD51 filament loading at resected ssDNA |
+| **Tandem BRCT** | 1646–1859 | Abraxas, CtIP, BACH1 | Phosphopeptide (`pSer-X-X-Phe`) recognition |
+
+The BRCA1–BARD1 heterodimer stabilizes both proteins and catalyzes site-specific
+ubiquitination that counteracts 53BP1-mediated inhibition of DNA end resection,
+committing the cell to error-free HR during S and G2 phases [@prakash2015homologous].
+
+```mermaid
+flowchart LR
+    DSB["DNA Double-Strand Break"] --> MRN["MRN / CtIP Sensing"]
+    MRN --> BRCA1["BRCA1-BARD1 Recruitment"]
+    BRCA1 --> PALB2["PALB2-BRCA2 Complex"]
+    PALB2 --> RAD51["RAD51 Filament Loading"]
+    RAD51 --> HR["Error-Free Homologous Recombination"]
+```
+
+# Quantitative Model of Repair Pathway Commitment
+
+In the simplified competing-pathway model between HR ($R_{\mathrm{HR}}$) and
+non-homologous end joining ($R_{\mathrm{NHEJ}}$), the fractional commitment to
+HR can be expressed as:
+
+$$
+f_{\mathrm{HR}} = \frac{k_{\mathrm{HR}} \, [\mathrm{BRCA1}]}{k_{\mathrm{HR}} \, [\mathrm{BRCA1}] + k_{\mathrm{NHEJ}} \, [\mathrm{53BP1}]}
+$$
+
+Loss of functional BRCA1 shifts $f_{\mathrm{HR}} \to 0$, forcing reliance on
+error-prone repair pathways such as NHEJ and microhomology-mediated end joining
+(MMEJ), which generate characteristic tandem-duplication and deletion mutational
+signatures [@nikzainal2016landscape].
+
+# Clinical Implications and Synthetic Lethality
+
+Carriers of germline pathogenic *BRCA1* variants face substantially elevated
+lifetime risks of triple-negative breast cancer and high-grade serous ovarian
+carcinoma. Clinical management combines enhanced surveillance (annual breast
+MRI), risk-reducing surgery, and genotype-guided systemic therapy.
+
+Poly(ADP-ribose) polymerase (PARP) inhibitors trap PARP1/2 at single-strand
+breaks, converting them into replication-associated DSBs. In *BRCA1*-deficient
+tumor cells lacking HR, these lesions accumulate to lethal levels—a classic
+example of synthetic lethality [@farmer2005parp].
+
+| Therapeutic Strategy | Mechanism | Primary Resistance Mode |
+| :--- | :--- | :--- |
+| **PARP inhibition** (e.g., olaparib) | PARP trapping and HR deficiency lethality | Reversion mutations; 53BP1 loss |
+| **Platinum salts** (e.g., carboplatin) | Intrastrand/interstrand DNA crosslinks | Restored HR; increased drug efflux |
+
+# Variant Classification and Reporting Standards
+
+Modern molecular pathology laboratories interpret *BRCA1* sequence variants
+using standardized five-tier ACMG/AMP criteria (Pathogenic, Likely Pathogenic,
+Variant of Uncertain Significance [VUS], Likely Benign, and Benign), integrating
+population frequency, *in silico* conservation, familial segregation, and
+saturation genome editing functional scores [@richards2015acmg].
+
+# Conclusion
+
+*BRCA1* exemplifies the translational arc from linkage mapping to structural
+biology and targeted cancer therapy. Ongoing challenges include resolving VUS
+burden, preventing acquired PARP inhibitor resistance, and expanding equitable
+germline testing worldwide.
+
+# References

@@ -103,44 +103,61 @@ namespace Imladris.Ai {
             return list;
         }
 
+        private const size_t MAX_MODELS_RESPONSE_BYTES = 1024 * 1024; // 1 MiB safety cap
+
+        private static async void probe_one_server_async (Soup.Session session, DetectedLocalServer srv) {
+            var msg = new Soup.Message ("GET", srv.base_url + "/models");
+            msg.request_headers.append ("Accept", "application/json");
+            try {
+                var bytes = yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, null);
+                if (msg.status_code >= 200 && msg.status_code < 300 && bytes != null && bytes.get_size () <= MAX_MODELS_RESPONSE_BYTES) {
+                    srv.online = true;
+                    unowned uint8[] raw = bytes.get_data ();
+                    var sb = new GLib.StringBuilder.sized (raw.length + 1);
+                    sb.append_len ((string) raw, (ssize_t) raw.length);
+                    try {
+                        var parser = new Json.Parser ();
+                        parser.load_from_data (sb.str, -1);
+                        var root = parser.get_root ();
+                        if (root != null && root.get_node_type () == Json.NodeType.OBJECT) {
+                            var obj = root.get_object ();
+                            if (obj.has_member ("data") && !obj.get_null_member ("data") && obj.get_member ("data").get_node_type () == Json.NodeType.ARRAY) {
+                                var arr = obj.get_array_member ("data");
+                                if (arr.get_length () > 0 && arr.get_element (0).get_node_type () == Json.NodeType.OBJECT) {
+                                    var first = arr.get_object_element (0);
+                                    if (first.has_member ("id") && !first.get_null_member ("id") && first.get_member ("id").get_value_type () == typeof (string)) {
+                                        srv.first_model = first.get_string_member ("id");
+                                    }
+                                }
+                            }
+                        }
+                    } catch (GLib.Error pe) {}
+                }
+            } catch (GLib.Error e) {
+                srv.online = false;
+            }
+        }
+
         public static async Gee.ArrayList<DetectedLocalServer> probe_local_servers_async () {
             var servers = known_local_servers ();
             var session = new Soup.Session () {
                 timeout = 2,
                 user_agent = "Imladris-Server-Probe/1.0"
             };
+            int remaining = servers.size;
+            if (remaining == 0) return servers;
+
+            GLib.SourceFunc callback = probe_local_servers_async.callback;
             foreach (var srv in servers) {
-                var msg = new Soup.Message ("GET", srv.base_url + "/models");
-                msg.request_headers.append ("Accept", "application/json");
-                try {
-                    var bytes = yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, null);
-                    if (msg.status_code >= 200 && msg.status_code < 300 && bytes != null) {
-                        srv.online = true;
-                        unowned uint8[] raw = bytes.get_data ();
-                        var sb = new GLib.StringBuilder.sized (raw.length + 1);
-                        sb.append_len ((string) raw, (ssize_t) raw.length);
-                        try {
-                            var parser = new Json.Parser ();
-                            parser.load_from_data (sb.str, -1);
-                            var root = parser.get_root ();
-                            if (root != null && root.get_node_type () == Json.NodeType.OBJECT) {
-                                var obj = root.get_object ();
-                                if (obj.has_member ("data") && obj.get_member ("data").get_node_type () == Json.NodeType.ARRAY) {
-                                    var arr = obj.get_array_member ("data");
-                                    if (arr.get_length () > 0) {
-                                        var first = arr.get_object_element (0);
-                                        if (first.has_member ("id")) {
-                                            srv.first_model = first.get_string_member ("id");
-                                        }
-                                    }
-                                }
-                            }
-                        } catch (GLib.Error pe) {}
+                probe_one_server_async.begin (session, srv, (obj, res) => {
+                    probe_one_server_async.end (res);
+                    remaining--;
+                    if (remaining == 0) {
+                        callback ();
                     }
-                } catch (GLib.Error e) {
-                    srv.online = false;
-                }
+                });
             }
+            yield;
             return servers;
         }
     }

@@ -20,7 +20,7 @@
         {
           default = pkgs.stdenv.mkDerivation {
             pname = "imladris";
-            version = "0.49.1";
+            version = "0.49.3";
 
             src = self;
 

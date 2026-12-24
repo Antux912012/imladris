@@ -336,7 +336,7 @@ namespace Imladris.UI {
                     string chunk = sb.str.make_valid ();
 
                     GLib.Idle.add (() => {
-                        if (!disposed_flag && this.get_mapped ()) {
+                        if (!disposed_flag) {
                             process_ansi_chunk (chunk);
                         }
                         return GLib.Source.REMOVE;

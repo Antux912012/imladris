@@ -1,5 +1,5 @@
 Name:           imladris
-Version:        0.49.2
+Version:        0.49.3
 Release:        1%{?dist}
 Summary:        Native scientific notebook studio for Quarto, R, Python, and Jupyter
 
@@ -33,7 +33,6 @@ BuildRequires:  pkgconfig(gee-0.8)
 BuildRequires:  pkgconfig(sqlite3)
 BuildRequires:  pkgconfig(gio-2.0)
 BuildRequires:  pkgconfig(glib-2.0)
-BuildRequires:  vulkan-headers
 
 Requires:       hicolor-icon-theme
 Requires:       python3
@@ -94,6 +93,17 @@ export GSETTINGS_BACKEND=memory
 %{_datadir}/imladris/
 
 %changelog
+* Thu Dec 24 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.49.3-1
+- Switch default AI provider off removed Sulimo stub; atomic 0600 ai_config.json writes
+- Fix GDPR --purge-user-data keyring schemas (GalaxyApiKey, WebSyncSession)
+- Parallelize HarnessAndServerDetector probes; harden CyRestClient and native PDF BibTeX/math/table/Mermaid renderer
+- Fix keyboard shortcut collisions, PTY hidden output loss, ExportService cleanup, and UI/CSS consistency
+* Thu Dec 24 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.49.2-1
+- Remove bundled in-process Sulimo C/Vulkan engine and obsolete vulkan-headers dependency
+- Add HarnessAndServerDetector for local OpenAI-compatible servers and CLI harnesses
+- Expand Cytoscape CyREST bridge with network listing, pull CX2, fit content, and node selection sync
+- Add WebKitGTK DMA-BUF guard and org.freedesktop.secrets support for strict confinement
+
 * Fri Dec 18 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.49.1-1
 - Release 0.49.1: Deep security & stability fixes (JSC plugin sandbox hardening, SQLite/WebView/Mallorn/MCP/Copilot fixes) and multi-distro packaging updates.
 

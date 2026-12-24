@@ -170,10 +170,6 @@ imladris_pty_close (int master_fd,
     if (child_pid > 0) {
         kill ((pid_t) child_pid, SIGHUP);
         int status = 0;
-        pid_t reaped = waitpid ((pid_t) child_pid, &status, WNOHANG);
-        if (reaped == 0) {
-            usleep (10000);
-            waitpid ((pid_t) child_pid, &status, WNOHANG);
-        }
+        waitpid ((pid_t) child_pid, &status, WNOHANG);
     }
 }

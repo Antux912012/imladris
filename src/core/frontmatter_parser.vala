@@ -83,7 +83,12 @@ namespace Imladris.Core {
 
             int first_delim = -1;
             int len = content.length;
-            for (int i = 0; i < len; i++) {
+            int start_idx = 0;
+            // Skip leading UTF-8 BOM (common in Windows-edited .qmd/.Rmd files)
+            if (len >= 3 && (uint8) content[0] == 0xEF && (uint8) content[1] == 0xBB && (uint8) content[2] == 0xBF) {
+                start_idx = 3;
+            }
+            for (int i = start_idx; i < len; i++) {
                 char c = content[i];
                 if (c == ' ' || c == '\t' || c == '\r' || c == '\n') continue;
                 if (c == '-' && i + 2 < len && content[i+1] == '-' && content[i+2] == '-') {

@@ -1,6 +1,6 @@
 id: io.github.Antux912012.Imladris
 runtime: org.gnome.Platform
-runtime-version: "51"
+runtime-version: "50"
 sdk: org.gnome.Sdk
 command: imladris
 separate-locales: false
@@ -19,6 +19,7 @@ finish-args:
   - --filesystem=xdg-cache/imladris:create
   - --env=GSETTINGS_BACKEND=dconf
   - --talk-name=ca.desrt.dconf
+  - --talk-name=org.freedesktop.secrets
   - --filesystem=xdg-run/dconf
   - --env=WEBKIT_DISABLE_DMABUF_RENDERER=1
 modules:

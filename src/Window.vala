@@ -2223,7 +2223,7 @@ namespace Imladris {
             if (proj_name == "" || proj_name == "/") proj_name = "workspace";
 
             var dialog = new Gtk.FileDialog () {
-                title = "Export Portable .mallorn Archive (1:1 RStudio)",
+                title = "Export Portable .mallorn Archive",
                 modal = true
             };
             dialog.initial_name = @"$proj_name.mallorn";
@@ -3011,7 +3011,7 @@ namespace Imladris {
                 if (d != null && d.rstudio_dock_grid != null) {
                     d.set_workbench_mode (Services.LayoutMode.RSTUDIO);
                     d.rstudio_dock_grid.dock_state.apply_coding_ide_defaults ();
-                    show_toast ("Switched to Coding View (VS Code / Zed layout)");
+                    show_toast ("Switched to Coding View");
                 }
             });
             this.add_action (action_coding_ide);
@@ -3625,7 +3625,7 @@ namespace Imladris {
             box.append (RibbonFactory.create_vseparator ());
 
             // Group 2: Interoperability & Reproducibility Exports
-            btn_export_mallorn = RibbonFactory.create_tool_button ("package-x-generic-symbolic", ".mallorn", "Export Portable .mallorn Bundle (1:1 RStudio & Sandboxed renv/venv)", false, false, true, null, "app.export_mallorn");
+            btn_export_mallorn = RibbonFactory.create_tool_button ("package-x-generic-symbolic", ".mallorn", "Export Portable .mallorn Bundle with Sandboxed renv/venv", false, false, true, null, "app.export_mallorn");
             btn_export_rstudio = RibbonFactory.create_tool_button ("utilities-terminal-symbolic", "RStudio", "Export Project for RStudio", false, false, true, null, "app.export_rstudio");
             btn_export_jupyter = RibbonFactory.create_tool_button ("applications-science-symbolic", "Jupyter", "Export Project for Jupyter Notebook", false, false, true, null, "app.export_jupyter");
 
