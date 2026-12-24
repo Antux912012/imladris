@@ -1,12 +1,12 @@
-# Snapcraft manifest for Imladris v0.49.3 (strict confinement on core26 + gnome extension).
+# Snapcraft manifest for Imladris v0.49.4 (strict confinement on core26 + gnome extension).
 # Multi-arch (amd64, arm64); for local destructive-mode builds pass:
 #   snapcraft pack --destructive-mode --platform=amd64
 # Verify squashfs before upload (meta/snap.yaml, meta/gui/icon.png, .desktop, bin):
-#   unsquashfs -cat imladris_0.49.3_amd64.snap meta/snap.yaml
-#   unsquashfs -l imladris_0.49.3_amd64.snap | grep -E 'meta/|usr/bin/'
+#   unsquashfs -cat imladris_0.49.4_amd64.snap meta/snap.yaml
+#   unsquashfs -l imladris_0.49.4_amd64.snap | grep -E 'meta/|usr/bin/'
 # Store publication (authenticate via SNAPCRAFT_STORE_CREDENTIALS; never hardcode creds):
-#   snapcraft upload --release=latest/stable imladris_0.49.3_amd64.snap
-#   snapcraft upload-metadata imladris_0.49.3_amd64.snap --force
+#   snapcraft upload --release=latest/stable imladris_0.49.4_amd64.snap
+#   snapcraft upload-metadata imladris_0.49.4_amd64.snap --force
 # For remote Launchpad builds:
 #   snapcraft remote-build --launchpad-accept-public-upload
 # Plug note: password-manager-service and removable-media are manual-connect by default

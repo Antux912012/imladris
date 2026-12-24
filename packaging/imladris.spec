@@ -1,5 +1,5 @@
 Name:           imladris
-Version:        0.49.3
+Version:        0.49.4
 Release:        1%{?dist}
 Summary:        Native scientific notebook studio for Quarto, R, Python, and Jupyter
 
@@ -93,6 +93,9 @@ export GSETTINGS_BACKEND=memory
 %{_datadir}/imladris/
 
 %changelog
+* Thu Dec 24 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.49.4-1
+- GNOME 51 / Python 3.14 runtime migration and version harmonization
+
 * Thu Dec 24 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.49.3-1
 - Switch default AI provider off removed Sulimo stub; atomic 0600 ai_config.json writes
 - Fix GDPR --purge-user-data keyring schemas (GalaxyApiKey, WebSyncSession)
