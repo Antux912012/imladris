@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://antux912012.github.io/imladris/sitemap.xml

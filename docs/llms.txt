@@ -1,0 +1,19 @@
+# Imladris Scientific Workbench
+
+> Native GNU/Linux scientific workbench and polyglot notebook studio (.qmd, .Rmd, .ipynb, .Rproj) built with Vala, GTK4, Libadwaita, GtkSourceView 5, and WebKitGTK 6.0 on GNOME 51.
+
+## Quick Facts
+- Latest Version: v0.49.4 (GNOME 51 / Python 3.14)
+- License: GPL-3.0
+- Source: https://github.com/Antux912012/imladris
+- Landing Page: https://antux912012.github.io/imladris/
+- Flatpak (GNOME 51): https://github.com/Antux912012/imladris/releases/tag/v0.49.3-gnome51
+- Snapcraft: https://snapcraft.io/imladris
+- Web Sister Studio: https://github.com/Antux912012/imladris-on-web
+
+## Key Capabilities
+- Polyglot Literate Notebooks: Quarto (.qmd), R Markdown (.Rmd), Jupyter (.ipynb), and RStudio (.Rproj) editing, execution, and export to PDF, ODT, ODP, and HTML.
+- Bioinformatics & Structural Biology Bridges: Galaxy Project (Arekyer), AlphaFold DB / PDB pLDDT (Taniquetil), UniProtKB / Ensembl / RT-qPCR (Yavanna).
+- Clinical R&D & Biostatistics: ICH E9 sample size/power and CDISC workflows (Elbereth).
+- Local AI & Governance: Elrond AI copilot, Air-Gapped Mode, PHI/PII Data Lock, and SHA-256 provenance lockfiles.
+- Documentation & Wiki: https://github.com/Antux912012/imladris/tree/main/docs/wiki
