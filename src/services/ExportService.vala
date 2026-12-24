@@ -136,6 +136,24 @@ namespace Imladris.Services {
             return temp_file;
         }
 
+        private static void cleanup_temp_quarto_files_dir (string temp_src) {
+            string t_dir = GLib.Path.get_dirname (temp_src);
+            string t_base = GLib.Path.get_basename (temp_src);
+            int dot = t_base.last_index_of (".");
+            if (dot <= 0) return;
+            string files_dir = GLib.Path.build_filename (t_dir, t_base.substring (0, dot) + "_files");
+            if (!GLib.FileUtils.test (files_dir, GLib.FileTest.IS_DIR)) return;
+            try {
+                var df = GLib.File.new_for_path (files_dir);
+                var en = df.enumerate_children ("standard::name", GLib.FileQueryInfoFlags.NONE, null);
+                GLib.FileInfo? info;
+                while ((info = en.next_file (null)) != null) {
+                    GLib.FileUtils.remove (GLib.Path.build_filename (files_dir, info.get_name ()));
+                }
+                GLib.DirUtils.remove (files_dir);
+            } catch (GLib.Error ce) {}
+        }
+
         private static bool move_quarto_output_if_needed (string src_dir, string out_file, string output_path) {
             if (GLib.FileUtils.test (output_path, GLib.FileTest.EXISTS)) {
                 return true;
@@ -215,23 +233,7 @@ namespace Imladris.Services {
                             }
                         }
                     } else if (temp_src.has_suffix (".qmd") || temp_src.has_suffix (".rmd") || temp_src.has_suffix (".Rmd")) {
-                        string t_dir = GLib.Path.get_dirname (temp_src);
-                        string t_base = GLib.Path.get_basename (temp_src);
-                        int dot = t_base.last_index_of (".");
-                        if (dot > 0) {
-                            string files_dir = GLib.Path.build_filename (t_dir, t_base.substring (0, dot) + "_files");
-                            if (GLib.FileUtils.test (files_dir, GLib.FileTest.IS_DIR)) {
-                                try {
-                                    var df = GLib.File.new_for_path (files_dir);
-                                    var en = df.enumerate_children ("standard::name", GLib.FileQueryInfoFlags.NONE, null);
-                                    GLib.FileInfo? info;
-                                    while ((info = en.next_file (null)) != null) {
-                                        GLib.FileUtils.remove (GLib.Path.build_filename (files_dir, info.get_name ()));
-                                    }
-                                    GLib.DirUtils.remove (files_dir);
-                                } catch (GLib.Error ce) {}
-                            }
-                        }
+                        cleanup_temp_quarto_files_dir (temp_src);
                     }
                 }
             }
@@ -366,23 +368,7 @@ namespace Imladris.Services {
                             }
                         }
                     } else if (temp_src.has_suffix (".qmd") || temp_src.has_suffix (".rmd") || temp_src.has_suffix (".Rmd")) {
-                        string t_dir = GLib.Path.get_dirname (temp_src);
-                        string t_base = GLib.Path.get_basename (temp_src);
-                        int dot = t_base.last_index_of (".");
-                        if (dot > 0) {
-                            string files_dir = GLib.Path.build_filename (t_dir, t_base.substring (0, dot) + "_files");
-                            if (GLib.FileUtils.test (files_dir, GLib.FileTest.IS_DIR)) {
-                                try {
-                                    var df = GLib.File.new_for_path (files_dir);
-                                    var en = df.enumerate_children ("standard::name", GLib.FileQueryInfoFlags.NONE, null);
-                                    GLib.FileInfo? info;
-                                    while ((info = en.next_file (null)) != null) {
-                                        GLib.FileUtils.remove (GLib.Path.build_filename (files_dir, info.get_name ()));
-                                    }
-                                    GLib.DirUtils.remove (files_dir);
-                                } catch (GLib.Error ce) {}
-                            }
-                        }
+                        cleanup_temp_quarto_files_dir (temp_src);
                     }
                 }
             }
@@ -564,23 +550,7 @@ namespace Imladris.Services {
                             }
                         }
                     } else if (temp_src.has_suffix (".qmd") || temp_src.has_suffix (".rmd") || temp_src.has_suffix (".Rmd")) {
-                        string t_dir = GLib.Path.get_dirname (temp_src);
-                        string t_base = GLib.Path.get_basename (temp_src);
-                        int dot = t_base.last_index_of (".");
-                        if (dot > 0) {
-                            string files_dir = GLib.Path.build_filename (t_dir, t_base.substring (0, dot) + "_files");
-                            if (GLib.FileUtils.test (files_dir, GLib.FileTest.IS_DIR)) {
-                                try {
-                                    var df = GLib.File.new_for_path (files_dir);
-                                    var en = df.enumerate_children ("standard::name", GLib.FileQueryInfoFlags.NONE, null);
-                                    GLib.FileInfo? info;
-                                    while ((info = en.next_file (null)) != null) {
-                                        GLib.FileUtils.remove (GLib.Path.build_filename (files_dir, info.get_name ()));
-                                    }
-                                    GLib.DirUtils.remove (files_dir);
-                                } catch (GLib.Error ce) {}
-                            }
-                        }
+                        cleanup_temp_quarto_files_dir (temp_src);
                     }
                 }
             }
@@ -857,23 +827,7 @@ namespace Imladris.Services {
                             }
                         }
                     } else if (temp_src.has_suffix (".qmd") || temp_src.has_suffix (".rmd") || temp_src.has_suffix (".Rmd")) {
-                        string t_dir = GLib.Path.get_dirname (temp_src);
-                        string t_base = GLib.Path.get_basename (temp_src);
-                        int dot = t_base.last_index_of (".");
-                        if (dot > 0) {
-                            string files_dir = GLib.Path.build_filename (t_dir, t_base.substring (0, dot) + "_files");
-                            if (GLib.FileUtils.test (files_dir, GLib.FileTest.IS_DIR)) {
-                                try {
-                                    var df = GLib.File.new_for_path (files_dir);
-                                    var en = df.enumerate_children ("standard::name", GLib.FileQueryInfoFlags.NONE, null);
-                                    GLib.FileInfo? info;
-                                    while ((info = en.next_file (null)) != null) {
-                                        GLib.FileUtils.remove (GLib.Path.build_filename (files_dir, info.get_name ()));
-                                    }
-                                    GLib.DirUtils.remove (files_dir);
-                                } catch (GLib.Error ce) {}
-                            }
-                        }
+                        cleanup_temp_quarto_files_dir (temp_src);
                     }
                 }
             }
@@ -946,23 +900,7 @@ namespace Imladris.Services {
                             }
                         }
                     } else if (temp_src.has_suffix (".qmd") || temp_src.has_suffix (".rmd") || temp_src.has_suffix (".Rmd")) {
-                        string t_dir = GLib.Path.get_dirname (temp_src);
-                        string t_base = GLib.Path.get_basename (temp_src);
-                        int dot = t_base.last_index_of (".");
-                        if (dot > 0) {
-                            string files_dir = GLib.Path.build_filename (t_dir, t_base.substring (0, dot) + "_files");
-                            if (GLib.FileUtils.test (files_dir, GLib.FileTest.IS_DIR)) {
-                                try {
-                                    var df = GLib.File.new_for_path (files_dir);
-                                    var en = df.enumerate_children ("standard::name", GLib.FileQueryInfoFlags.NONE, null);
-                                    GLib.FileInfo? info;
-                                    while ((info = en.next_file (null)) != null) {
-                                        GLib.FileUtils.remove (GLib.Path.build_filename (files_dir, info.get_name ()));
-                                    }
-                                    GLib.DirUtils.remove (files_dir);
-                                } catch (GLib.Error ce) {}
-                            }
-                        }
+                        cleanup_temp_quarto_files_dir (temp_src);
                     }
                 }
             }
