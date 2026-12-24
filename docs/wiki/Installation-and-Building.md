@@ -5,13 +5,13 @@ SPDX-License-Identifier: Apache-2.0
 
 # Installation and Building Guide
 
-Imladris (`v0.45.0`) can be installed either as an isolated **Flatpak bundle**, unified **native system packages** (`.deb`, `.rpm`, AUR, Nix Flakes with integrated R/Python/Pandoc toolchain), or compiled directly from source using **Meson and Ninja**.
+Imladris (`v0.49.3` — GNOME 51 / Python 3.14) can be installed either as an isolated **Flatpak bundle**, unified **native system packages** (`.deb`, `.rpm`, AUR, Nix Flakes with integrated R/Python/Pandoc toolchain), or compiled directly from source using **Meson and Ninja**.
 
 ---
 
 ## 1. Installation via Flatpark & Flatpak (Recommended)
 
-Imladris is officially distributed on [Flatpark](https://flatpark.org/apps/io.github.Antux912012.Imladris/) ([flatpark/flatpark](https://github.com/flatpark/flatpark)) and publishes self-contained Flatpak bundles targeting `org.gnome.Platform//51`. The Flatpak package bundles Papirus symbolic icons, integrates `org.freedesktop.secrets` for the Arekyer Galaxy keyring, and pre-provisions the standalone **Vulkan-accelerated `llama-server`** for local AI assistance.
+Imladris is officially distributed on [Flatpark](https://flatpark.org/apps/io.github.Antux912012.Imladris/) ([flatpark/flatpark](https://github.com/flatpark/flatpark)) and publishes self-contained Flatpak bundles targeting `org.gnome.Platform//51` with **Python 3.14**. The Flatpak package bundles Papirus symbolic icons, integrates `org.freedesktop.secrets` for the Arekyer Galaxy keyring, and pre-provisions the standalone **Vulkan-accelerated `llama-server`** for local AI assistance.
 
 ### Method A: Install via the Flatpark Repository
 ```bash
@@ -50,22 +50,22 @@ The repository includes a rootless build script `build-packages.sh`:
 ```bash
 ./build-packages.sh
 ```
-This script runs the Flatpak build finish lifecycle, compiles AppStream metadata into `repo/`, and outputs `io.github.Antux912012.Imladris.flatpak` and `imladris_0.45.0_amd64.deb` (with integrated toolchain dependencies).
+This script runs the Flatpak build finish lifecycle, compiles AppStream metadata into `repo/`, and outputs `io.github.Antux912012.Imladris.flatpak` and `imladris_0.49.3_amd64.deb` (with integrated toolchain dependencies).
 
 ---
 
 ## 2. Pre-Built Native Packages (.deb & .rpm)
 
-On every release ([v0.45.0 Releases](https://github.com/Antux912012/imladris/releases/tag/v0.45.0)), unified single-file binary packages are available:
+On every release ([v0.49.3 GNOME 51 Release](https://github.com/Antux912012/imladris/releases/tag/v0.49.3-gnome51)), unified single-file binary packages are available:
 
 ### Debian / Ubuntu (`.deb`)
 ```bash
-sudo apt install ./imladris_0.45.0_amd64.deb
+sudo apt install ./imladris_0.49.3_amd64.deb
 ```
 
 ### Fedora / RHEL (`.rpm`)
 ```bash
-sudo dnf install ./imladris-0.45.0-1.fc41.x86_64.rpm
+sudo dnf install ./imladris-0.49.3-1.fc41.x86_64.rpm
 ```
 
 ---

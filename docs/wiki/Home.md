@@ -5,12 +5,13 @@ SPDX-License-Identifier: Apache-2.0
 
 # Welcome to the Imladris IDE Wiki
 
-**Imladris (`v0.45.0`)** is a native Linux scientific authoring, bioinformatics provenance, qualitative analysis, and polyglot notebook IDE built with **Vala**, **GTK4**, **Libadwaita**, **GtkSourceView 5**, and **WebKitGTK 6.0** (Core licensed under **Apache-2.0** Open-Core). Designed for researchers, bioinformaticians, statisticians, and data scientists, Imladris combines the reproducibility of RStudio and Jupyter with a modern GNOME HIG-compliant interface, VS Code & RStudio-grade autocompletion, quick Table Picker (`Ctrl+Alt+T`), an Apple TextEdit-style WYSIWYG **`.rtf` Rich Text Editor**, **Qualitative Analysis & Cytoscape Network Integration**, **11-Domain F1 Help Hub**, the **Arekyer Galaxy-to-Quarto Provenance Bridge**, the **Natural Math & Chemical Reaction Studio**, local Vulkan-accelerated AI assistance (**Elrond**), opt-in Free-Tier AI orchestration, GitHub Copilot OAuth, and an Obsidian-style JavaScript extension ecosystem (`JSC.Context`).
+**Imladris (`v0.49.3` — GNOME 51 / Python 3.14)** is a native Linux scientific authoring, bioinformatics provenance, qualitative analysis, and polyglot notebook IDE built with **Vala**, **GTK4**, **Libadwaita**, **GtkSourceView 5**, and **WebKitGTK 6.0** (Core licensed under **Apache-2.0** Open-Core). Designed for researchers, bioinformaticians, statisticians, and data scientists, Imladris combines the reproducibility of RStudio and Jupyter with a modern GNOME HIG-compliant interface, VS Code & RStudio-grade autocompletion, quick Table Picker (`Ctrl+Alt+T`), an Apple TextEdit-style WYSIWYG **`.rtf` Rich Text Editor**, **Qualitative Analysis & Cytoscape Network Integration**, **11-Domain F1 Help Hub**, the **Arekyer Galaxy-to-Quarto Provenance Bridge**, the **Natural Math & Chemical Reaction Studio**, local Vulkan-accelerated AI assistance (**Elrond**), opt-in Free-Tier AI orchestration, GitHub Copilot OAuth, and an Obsidian-style JavaScript extension ecosystem (`JSC.Context`).
 
 > [!TIP]
 > 🌐 **Visit the Official Project Landing Page:** [https://antux912012.github.io/imladris/](https://antux912012.github.io/imladris/)  
 > 📄 **Read the Scientific Paper:** [Imladris Scientific Paper (Quarto)](https://github.com/Antux912012/imladris/blob/main/docs/paper/imladris-scientific-paper.qmd)  
-> **New to Imladris?** Start with the [[Installation and Building|Installation-and-Building]] guide or jump straight into [[Arekyer: Galaxy-to-Quarto Bridge|Galaxy-to-Quarto-Bridge]] and [[Projects and Sandboxing|Projects-and-Sandboxing]].
+> 🚀 **Latest Release:** [Imladris `v0.49.3` (GNOME 51 / `org.gnome.Platform//51` / Python 3.14)](https://github.com/Antux912012/imladris/releases/tag/v0.49.3-gnome51)  
+> **New to Imladris?** Start with the [[Installation and Building|Installation-and-Building]] guide, browse [[Real-World Examples (Bioinformatics & Clinical R&D)|Real-World-Examples]], or jump straight into [[Arekyer: Galaxy-to-Quarto Bridge|Galaxy-to-Quarto-Bridge]] and [[Projects and Sandboxing|Projects-and-Sandboxing]].
 
 ---
 
@@ -90,6 +91,7 @@ graph TD
 * [[Mallorn Format, RStudio and Jupyter Parity|Mallorn-Format-and-RStudio]] — Sharing `.mallorn` bundles, `.Rproj` synchronization, and Jupyter `nbformat 4.5` lossless parity.
 
 ### 2. Core Scientific Workflows
+* [[Real-World Examples (Bioinformatics & Clinical R&D)|Real-World-Examples]] — Copy-pasteable AlphaFold pLDDT, RT-qPCR ΔΔCt, RNA-seq volcano plot, ICH E9 power analysis, and SHA-256 provenance workflows.
 * [[WIKI 02 // Arekyer: Galaxy-to-Quarto Provenance Bridge|Galaxy-to-Quarto-Bridge]] — Connecting remote Galaxy bioinformatics histories (`usegalaxy.eu`) to reproducible `.qmd` and `.Rmd` manuscripts.
 * [[WIKI 03 // Natural Math and Chemical Reaction Studio|Math-and-Chemical-Studio]] — Writing natural math formulas and chemical equations (`Ctrl+M`) with LaTeX and Markdown output.
 * [[Packages Ribbon Manager|Packages-Ribbon-Manager]] — Installing R (CRAN) and Python (PyPI) packages, GitHub repos, and local archives directly from the Ribbon.

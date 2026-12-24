@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Antonio De Gaetano <antux912012@users.noreply.githu
 SPDX-License-Identifier: Apache-2.0
 -->
 
-### 🌿 Imladris IDE (v0.45.0)
+### 🌿 Imladris IDE (v0.49.3)
 
 * [[Home|Home]]
 * 🌐 [Official Landing Page](https://antux912012.github.io/imladris/)
@@ -14,6 +14,7 @@ SPDX-License-Identifier: Apache-2.0
 * [[.mallorn, .Rproj & Jupyter Parity|Mallorn-Format-and-RStudio]]
 
 #### 🧬 Scientific Workflows
+* [[Real-World Examples|Real-World-Examples]]
 * [[WIKI 02 // Arekyer: Galaxy Bridge|Galaxy-to-Quarto-Bridge]]
 * [[WIKI 03 // Taniquetil & Yavanna: Structural Biology|Structural-Biology-and-Bio-Entities]]
 * [[Math & Chemical Studio|Math-and-Chemical-Studio]]
