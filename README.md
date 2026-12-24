@@ -209,7 +209,7 @@ flatpak install --user ./io.github.Antux912012.Imladris.flatpak
 flatpak install io.github.Antux912012.Imladris.Toolchain.flatpak
 ```
 
-> **In-Sandbox Toolchain Isolation (`v0.43.2+`)**: Flatpak builds enforce zero host toolchain access (`org.freedesktop.Flatpak` host-spawn is removed and host runtime fallback is disabled so the sandbox never accesses host R, Python, or Quarto binaries). Instead, `micromamba`, `uv`, `quarto`, and `pandoc` are provisioned inside the sandbox for creating isolated, multi-version R, Bioconductor, and Python environments. Imladris targets `org.gnome.Platform//50` (`--share=ipc`, `--socket=fallback-x11`, `--socket=wayland`, `--device=dri`, `--share=network`, `--filesystem=home`).
+> **In-Sandbox Toolchain Isolation (`v0.43.2+`)**: Flatpak builds enforce zero host toolchain access (`org.freedesktop.Flatpak` host-spawn is removed and host runtime fallback is disabled so the sandbox never accesses host R, Python, or Quarto binaries). Instead, `micromamba`, `uv`, `quarto`, and `pandoc` are provisioned inside the sandbox for creating isolated, multi-version R, Bioconductor, and Python environments. Imladris targets `org.gnome.Platform//51` (`--share=ipc`, `--socket=fallback-x11`, `--socket=wayland`, `--device=dri`, `--share=network`, `--filesystem=home`).
 
 ```bash
 # Optional Flatpak linter verification:

@@ -13,10 +13,10 @@ concurrency:
 
 jobs:
   flatpak-build:
-    name: Build & Validate Flatpak (GNOME 50)
+    name: Build & Validate Flatpak (GNOME 51)
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-25.08
+      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08
       options: --privileged
 
     steps:

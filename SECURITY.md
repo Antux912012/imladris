@@ -56,7 +56,7 @@ Our security team follows this response timeline:
 
 Imladris enforces security boundaries through these controls:
 
-* **Strict Sandboxing**: The Flatpak deployment operates under `org.gnome.Platform//50` with least-privilege permissions.
+* **Strict Sandboxing**: The Flatpak deployment operates under `org.gnome.Platform//51` with least-privilege permissions.
 * **No Unsanitized Shell Invocations**: Process execution uses `GLib.SubprocessLauncher` with explicit argument vectors. The application does not pass unsanitized input to shell interpreters (`sh -c`).
 * **Direct Binary Downloads Without Shell Pipelines**: External toolchain bootstrapping (such as micromamba) downloads archives directly via `curl` or `Soup.Session` and unpacks via `tar` using explicit argument vectors in `GLib.Subprocess`. Piping untrusted remote scripts directly into shell interpreters (`curl | sh` or `sh -c`) is prohibited. SHA-256 checksums of downloaded archives are computed and logged to the toolchain console for auditability.
 * **.mallorn Path Traversal (Zip Slip) Protection**: `MallornManager` validates archive member paths prior to extraction. For both `.tar.zst` and `.zip` archives, entries containing absolute paths (`/`, `~`) or directory traversal segments (`..`) are rejected before any files are written to disk.
