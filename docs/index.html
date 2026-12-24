@@ -40,7 +40,8 @@
     "applicationCategory": "DeveloperApplication",
     "applicationSubCategory": "Scientific Workbench",
     "operatingSystem": "Linux",
-    "softwareVersion": "0.49.3-gnome51",
+    "softwareVersion": "0.49.3",
+    "softwareRequirements": "Linux with GTK4 / GNOME 51 Flatpak runtime (org.gnome.Platform//51)",
     "url": "https://antux912012.github.io/imladris/",
     "downloadUrl": "https://github.com/Antux912012/imladris/releases/tag/v0.49.3-gnome51",
     "codeRepository": "https://github.com/Antux912012/imladris",
@@ -208,6 +209,7 @@
       text-decoration-thickness: 2px;
       white-space: nowrap;
       padding: 4px 0;
+      transition: color 150ms ease;
     }
     nav.nav-links a:hover { color: var(--ink); }
     nav.nav-links a:is(:target-current, .target-current) {
@@ -249,23 +251,55 @@
       font-family: inherit;
       font-size: 13px;
       font-weight: 600;
+      line-height: 1;
       text-decoration: none;
+      white-space: nowrap;
       cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
     }
-    .btn:hover { border-color: var(--border-strong); }
+    .btn:hover {
+      border-color: var(--border-strong);
+      box-shadow: 0 4px 12px -4px color-mix(in srgb, #2e3440 22%, transparent);
+    }
+    .btn:active { transform: translateY(1px); }
 
     .btn.primary {
       background: var(--accent);
       color: var(--accent-ink);
       border-color: transparent;
     }
+    .btn.primary:hover {
+      background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+      border-color: transparent;
+      box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent) 55%, transparent);
+    }
+
+    .btn.sm { height: 30px; padding: 0 11px; font-size: 12px; }
+    .btn.lg { height: 40px; padding: 0 16px; font-size: 13.5px; }
+
+    .badge-link {
+      display: inline-flex;
+      align-items: center;
+      height: 36px;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+      transition: opacity 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+    }
+    .badge-link img { display: block; height: 100%; width: auto; }
+    .badge-link.lg { height: 40px; }
+    .badge-link:hover {
+      opacity: 0.92;
+      box-shadow: 0 4px 12px -4px color-mix(in srgb, #2e3440 28%, transparent);
+    }
+    .badge-link:active { transform: translateY(1px); }
 
     .icon-btn { width: 36px; padding: 0; }
 
     /* Hero */
     .hero {
       position: relative;
-      padding: 64px 0 56px;
+      padding: 72px 0 60px;
       background-image:
         radial-gradient(ellipse 70% 55% at 75% 15%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%),
         radial-gradient(ellipse 45% 40% at 15% 80%, color-mix(in srgb, var(--brass) 10%, transparent), transparent 70%),
@@ -310,13 +344,15 @@
     .lead {
       color: var(--ink-dim);
       font-size: 16px;
-      max-width: 52ch;
+      line-height: 1.65;
+      max-width: 54ch;
       margin-bottom: 24px;
     }
 
     .hero-cta {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 10px;
       margin-bottom: 28px;
     }
@@ -345,14 +381,24 @@
       border-radius: var(--radius);
       overflow: hidden;
       border: 1px solid var(--border-strong);
-      background: var(--bg-panel);
-      box-shadow: 0 20px 50px -18px color-mix(in srgb, #2e3440 35%, transparent);
+      background: var(--bg-elev);
+      box-shadow: 0 22px 54px -18px color-mix(in srgb, #2e3440 38%, transparent);
     }
 
     .shot-frame img {
       display: block;
       width: 100%;
       height: auto;
+    }
+
+    .shot-frame.gallery-frame {
+      aspect-ratio: 1609 / 910;
+    }
+
+    .shot-frame.gallery-frame img {
+      height: 100%;
+      object-fit: contain;
+      object-position: center;
     }
 
     /* Sections */
@@ -392,6 +438,9 @@
     }
 
     .tab-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       padding: 7px 13px;
       border-radius: 8px;
       border: 1px solid var(--border);
@@ -400,13 +449,21 @@
       font-family: inherit;
       font-size: 13px;
       font-weight: 600;
+      line-height: 1.2;
       cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+    .tab-pill:hover {
+      color: var(--ink);
+      border-color: var(--border-strong);
+      background: color-mix(in srgb, var(--bg-panel) 55%, transparent);
     }
 
     .tab-pill.active {
       background: var(--bg-panel);
       color: var(--ink);
       border-color: var(--border-strong);
+      box-shadow: 0 2px 8px -3px color-mix(in srgb, #2e3440 20%, transparent);
     }
 
     /* Desktop vs Web & Table */
@@ -418,10 +475,22 @@
     }
 
     .usecase-card {
-      padding: 20px;
+      padding: 22px;
       border-radius: var(--radius);
       border: 1px solid var(--border);
       background: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      transition: border-color 160ms ease, box-shadow 160ms ease;
+    }
+    .usecase-card:hover {
+      border-color: var(--border-strong);
+      box-shadow: 0 10px 26px -14px color-mix(in srgb, #2e3440 28%, transparent);
+    }
+    .usecase-card .btn {
+      margin-top: auto;
+      align-self: flex-start;
     }
 
     .usecase-card.web {
@@ -516,6 +585,11 @@
       font-weight: 600;
       cursor: pointer;
       border-bottom: 2px solid transparent;
+      transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+    }
+    .install-tab:hover {
+      color: var(--ink);
+      background: color-mix(in srgb, var(--bg-panel) 50%, transparent);
     }
 
     .install-tab.active {
@@ -565,18 +639,29 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      padding: 10px 14px;
+      gap: 12px;
+      padding: 11px 14px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--bg-panel);
       font-family: var(--mono);
       font-size: 12px;
+      min-width: 0;
+      transition: border-color 150ms ease;
     }
+    .test-row:hover { border-color: var(--border-strong); }
+    .test-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 
     .test-pass {
+      flex-shrink: 0;
       color: var(--ok);
+      background: color-mix(in srgb, var(--ok) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
       font-weight: 700;
+      letter-spacing: 0.04em;
     }
 
     /* Domain Modules Grid */
@@ -591,12 +676,18 @@
     }
 
     .lore-card {
-      padding: 18px;
+      padding: 20px;
       border-radius: var(--radius);
       border: 1px solid var(--border);
       background: var(--bg-panel);
       display: flex;
       flex-direction: column;
+      height: 100%;
+      transition: border-color 160ms ease, box-shadow 160ms ease;
+    }
+    .lore-card:hover {
+      border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+      box-shadow: 0 10px 26px -14px color-mix(in srgb, #2e3440 28%, transparent);
     }
 
     .lore-card h3 { font-size: 15.5px; margin-bottom: 6px; }
@@ -616,6 +707,7 @@
       text-decoration: underline;
       text-underline-offset: 3px;
       font-weight: 500;
+      transition: color 150ms ease;
     }
 
     .card-links a:hover {
@@ -646,12 +738,26 @@
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 16px 24px;
+      gap: 20px 32px;
       align-items: flex-start;
     }
-
-    .footer-links { display: flex; gap: 10px 18px; flex-wrap: wrap; }
-    .footer-links a { color: var(--ink-dim); text-decoration: none; }
+    .footer-brand {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 14px;
+    }
+    .footer-links {
+      display: flex;
+      gap: 10px 18px;
+      flex-wrap: wrap;
+      max-width: 720px;
+    }
+    .footer-links a {
+      color: var(--ink-dim);
+      text-decoration: none;
+      transition: color 150ms ease;
+    }
     .footer-links a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 
     /* Interactive Imladris on Web Mock & Upgrade Dialog */
@@ -668,10 +774,30 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       padding: 10px 14px;
       border-bottom: 1px solid var(--border);
       background: var(--bg-elev);
+    }
+    .web-mock-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .web-mock-title {
+      font-size: 13px;
+      color: var(--ink);
+      margin-right: 4px;
+    }
+    .web-mock-file { padding: 4px 10px; font-size: 12px; }
+    .web-mock-insert { padding: 4px 9px; font-size: 11.5px; }
+    .install-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
     }
     .web-mock-panes {
       display: grid;
@@ -769,21 +895,25 @@
     }
 
     @media (max-width: 920px) {
+      .hero { padding: 48px 0 44px; }
+      section { padding: 44px 0; }
       .hero-grid,
       .usecase-grid,
       .lore-grid,
       .lore-grid.cols-2,
       .test-grid { grid-template-columns: 1fr; }
       .topbar-inner { flex-wrap: wrap; padding: 10px 0; }
-      nav.nav-links { order: 3; width: 100%; padding-bottom: 4px; }
-      .spec-strip { grid-template-columns: 1fr; }
+      nav.nav-links { order: 3; width: 100%; padding-bottom: 4px; gap: 16px; }
     }
 
     @media (max-width: 608px) {
+      .wrap { padding: 0 18px; }
+      .spec-strip { grid-template-columns: 1fr; }
       .web-mock-pane:first-child {
         border-right: none;
         border-bottom: 1px solid var(--border);
       }
+      .code-box { padding: 12px 72px 12px 12px; font-size: 12px; }
     }
   </style>
 </head>
@@ -836,7 +966,7 @@
           <h1 id="hero-title">Native Linux science, forged without browser overhead.</h1>
           <p class="lead">
             Compiled <strong>Vala, C, and GTK4</strong> for Quarto, R, Python, Jupyter, and LaTeX.
-            Release <strong>v0.49.3-gnome51</strong> unites ALCOA+ qualitative coding, Cytoscape CyREST exchange, 11-domain F1 help, hardened MCP &amp; WebSync security, a Haswell-to-modern <code>GSK_RENDERER</code> guard, and offline-first sync with Imladris on Web.
+            Release <strong>v0.49.3</strong> (<strong>GNOME 51</strong> Flatpak runtime) unites ALCOA+ qualitative coding, Cytoscape CyREST exchange, 11-domain F1 help, hardened MCP &amp; WebSync security, a Haswell-to-modern <code>GSK_RENDERER</code> guard, and offline-first sync with Imladris on Web.
           </p>
 
           <div class="hero-cta">
@@ -850,7 +980,7 @@
               </svg>
               FlatPark
             </a>
-            <a href="https://snapcraft.io/imladris" style="display:inline-flex;align-items:center;" aria-label="Get it from the Snap Store">
+            <a class="badge-link" href="https://snapcraft.io/imladris" aria-label="Get it from the Snap Store">
               <img src="https://snapcraft.io/en/dark/install.svg" alt="Get it from the Snap Store" height="36">
             </a>
             <a class="btn" href="https://github.com/Antux912012/imladris">Source on GitHub</a>
@@ -892,13 +1022,13 @@
         <div class="gallery-tabs" role="tablist" aria-label="Workbench screenshots">
           <button type="button" role="tab" aria-selected="true" class="tab-pill active" data-shot="assets/screenshots/imladris-screenshot.png" data-alt="Imladris workbench preview showing source editor, console, environment, and live preview">Workbench</button>
           <button type="button" role="tab" aria-selected="false" class="tab-pill" data-shot="assets/screenshots/imladris-welcome.png" data-alt="Imladris welcome screen with quick start templates for Quarto, R, and Jupyter">Welcome &amp; Templates</button>
-          <button type="button" role="tab" aria-selected="false" class="tab-pill" data-shot="assets/screenshots/imladris-ai-copilot.png" data-alt="Imladris Elrond AI Copilot panel integrated alongside the scientific editor"><img src="assets/ai-elrond.png" alt="Elrond AI Copilot emblem" width="16" height="16" loading="lazy" decoding="async" style="vertical-align:middle;margin-right:6px;">Elrond AI Copilot</button>
+          <button type="button" role="tab" aria-selected="false" class="tab-pill" data-shot="assets/screenshots/imladris-ai-copilot.png" data-alt="Imladris Elrond AI Copilot panel integrated alongside the scientific editor"><img src="assets/ai-elrond.png" alt="" aria-hidden="true" width="16" height="16" loading="lazy" decoding="async">Elrond AI Copilot</button>
           <button type="button" role="tab" aria-selected="false" class="tab-pill" data-shot="assets/screenshots/imladris-preferences-workspace.png" data-alt="Imladris workspace, layout, and hardware rendering preferences">Workspace &amp; Physics</button>
           <button type="button" role="tab" aria-selected="false" class="tab-pill" data-shot="assets/screenshots/imladris-preferences-theming.png" data-alt="Imladris appearance, theme, and accent color preferences">Theming</button>
         </div>
 
-        <div class="shot-frame">
-          <img id="gallery-img" src="assets/screenshots/imladris-screenshot.png" alt="Imladris workbench preview" width="1609" height="910" style="width:100%;height:auto;display:block;" loading="lazy" decoding="async">
+        <div class="shot-frame gallery-frame">
+          <img id="gallery-img" src="assets/screenshots/imladris-screenshot.png" alt="Imladris workbench preview showing source editor, console, environment, and live preview" width="1609" height="910" loading="lazy" decoding="async">
         </div>
       </div>
     </section>
@@ -973,18 +1103,18 @@
 
         <div id="web-mock-studio" class="web-mock-studio">
           <div class="web-mock-toolbar">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong style="font-size:13px;color:var(--ink);">Imladris on Web — Interactive Mock</strong>
-              <button type="button" class="tab-pill active web-mock-file" data-file="main.qmd" style="padding:3px 9px;font-size:12px;">main.qmd</button>
-              <button type="button" class="tab-pill web-mock-file" data-file="analysis.py" style="padding:3px 9px;font-size:12px;">analysis.py</button>
-              <button type="button" class="tab-pill web-mock-file" data-file="references.bib" style="padding:3px 9px;font-size:12px;">references.bib</button>
+            <div class="web-mock-group">
+              <strong class="web-mock-title">Imladris on Web — Interactive Mock</strong>
+              <button type="button" class="tab-pill active web-mock-file" data-file="main.qmd">main.qmd</button>
+              <button type="button" class="tab-pill web-mock-file" data-file="analysis.py">analysis.py</button>
+              <button type="button" class="tab-pill web-mock-file" data-file="references.bib">references.bib</button>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="tab-pill web-mock-insert" data-snippet="&#10;```{python}&#10;print(&quot;Hello from Imladris&quot;)&#10;```&#10;" style="padding:3px 8px;font-size:11px;">+Python</button>
-              <button type="button" class="tab-pill web-mock-insert" data-snippet="&#10;```{r}&#10;summary(cars)&#10;```&#10;" style="padding:3px 8px;font-size:11px;">+R</button>
-              <button type="button" class="tab-pill web-mock-insert" data-snippet="&#10;$$&#10;E = mc^2&#10;$$&#10;" style="padding:3px 8px;font-size:11px;">+Math</button>
-              <button type="button" id="web-mock-run" class="btn primary" style="height:30px;padding:0 12px;font-size:12px;">Run / Export</button>
-              <a class="btn" href="https://antux912012.github.io/imladris-on-web/" target="_blank" rel="noopener noreferrer" style="height:30px;padding:0 10px;font-size:12px;">Open Full Mock</a>
+            <div class="web-mock-group">
+              <button type="button" class="tab-pill web-mock-insert" data-snippet="&#10;```{python}&#10;print(&quot;Hello from Imladris&quot;)&#10;```&#10;">+Python</button>
+              <button type="button" class="tab-pill web-mock-insert" data-snippet="&#10;```{r}&#10;summary(cars)&#10;```&#10;">+R</button>
+              <button type="button" class="tab-pill web-mock-insert" data-snippet="&#10;$$&#10;E = mc^2&#10;$$&#10;">+Math</button>
+              <button type="button" id="web-mock-run" class="btn sm primary">Run / Export</button>
+              <a class="btn sm" href="https://antux912012.github.io/imladris-on-web/" target="_blank" rel="noopener noreferrer">Open Full Mock</a>
             </div>
           </div>
           <div class="web-mock-panes">
@@ -1198,8 +1328,11 @@ As shown in @fig-km-cohort and @smith2024, median survival improved under treatm
           <p>Available via FlatPark, Snapcraft, native <code>.deb</code> and <code>.rpm</code> packages, AUR, and NixOS Flakes.</p>
         </div>
 
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-bottom:20px;">
-          <a href="https://flatpark.org/apps/io.github.Antux912012.Imladris/" class="btn" style="height:40px;padding:0 16px;" aria-label="Install from FlatPark">
+        <div class="install-actions">
+          <a href="https://github.com/Antux912012/imladris/releases/tag/v0.49.3-gnome51" class="btn lg primary" aria-label="Download v0.49.3 Flatpak for GNOME 51">
+            Flatpak Bundle (GNOME 51)
+          </a>
+          <a href="https://flatpark.org/apps/io.github.Antux912012.Imladris/" class="btn lg" aria-label="Install from FlatPark">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
               <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/>
               <polyline points="3 7 12 12 21 7"/>
@@ -1207,7 +1340,7 @@ As shown in @fig-km-cohort and @smith2024, median survival improved under treatm
             </svg>
             Get it on FlatPark
           </a>
-          <a href="https://snapcraft.io/imladris" style="display:inline-flex;align-items:center;" aria-label="Get it from the Snap Store">
+          <a class="badge-link lg" href="https://snapcraft.io/imladris" aria-label="Get it from the Snap Store">
             <img src="https://snapcraft.io/en/dark/install.svg" alt="Get it from the Snap Store" height="40">
           </a>
         </div>
@@ -1225,7 +1358,7 @@ As shown in @fig-km-cohort and @smith2024, median survival improved under treatm
           <div class="install-body">
             <div class="code-box"><code id="install-cmd">flatpak remote-add --if-not-exists flatpark https://dl.flatpark.org/flatpark.flatpakrepo
 flatpak install flatpark io.github.Antux912012.Imladris</code><button id="copy-btn" class="btn copy-btn" type="button" aria-label="Copy install command">Copy</button></div>
-            <p id="install-note" class="install-note">Installs the v0.49.3-gnome51 release from FlatPark with v0.43.2+ strict in-sandbox toolchain isolation (<code>micromamba</code>, <code>uv</code>, <code>quarto</code>, and <code>pandoc</code> in <code>/app/toolchain/bin</code>).</p>
+            <p id="install-note" class="install-note">Installs the v0.49.3 release targeting the <strong>GNOME 51</strong> runtime (<code>org.gnome.Platform//51</code>) with strict in-sandbox toolchain isolation (<code>micromamba</code>, <code>uv</code>, <code>quarto</code>, and <code>pandoc</code> in <code>/app/toolchain/bin</code>). Direct bundle: <a href="https://github.com/Antux912012/imladris/releases/tag/v0.49.3-gnome51" style="color:var(--accent);">v0.49.3-gnome51</a>.</p>
           </div>
         </div>
       </div>
@@ -1321,14 +1454,15 @@ flatpak install flatpark io.github.Antux912012.Imladris</code><button id="copy-b
 
   <footer>
     <div class="wrap footer-inner">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;">
+      <div class="footer-brand">
         <span>Imladris &middot; Apache-2.0 Open-Core &middot; Antonio De Gaetano</span>
         <a href="https://lounge.ai/@antux912012" style="display:inline-flex;align-items:center;"><img src="https://lounge.ai/api/badge/antux912012" alt="Antonio De Gaetano on AI Lounge" height="28"></a>
       </div>
       <nav class="footer-links" aria-label="Footer">
         <a href="https://antux912012.github.io/Belfalas/">Belfalas</a>
         <a href="https://github.com/Antux912012/imladris-on-web">Imladris on Web</a>
-        <a href="https://github.com/Antux912012/imladris/releases/tag/v0.49.3-gnome51">Releases (v0.49.3-gnome51)</a>
+        <a href="https://github.com/Antux912012/imladris/releases/tag/v0.49.3">Releases (v0.49.3)</a>
+        <a href="https://github.com/Antux912012/imladris/releases/tag/v0.49.3-gnome51">Flatpak (GNOME 51)</a>
         <a href="https://github.com/Antux912012/imladris/wiki">Wiki</a>
         <a href="https://github.com/Antux912012/imladris/blob/main/docs/paper/imladris-scientific-paper.qmd">Paper</a>
         <a href="https://flatpark.org/apps/io.github.Antux912012.Imladris/">FlatPark</a>
@@ -1432,7 +1566,7 @@ flatpak install flatpark io.github.Antux912012.Imladris</code><button id="copy-b
       var SNIPPETS = {
         flatpak: {
           cmd: "flatpak remote-add --if-not-exists flatpark https://dl.flatpark.org/flatpark.flatpakrepo\nflatpak install flatpark io.github.Antux912012.Imladris",
-          note: "Installs the v0.49.3-gnome51 release from FlatPark with v0.43.2+ strict in-sandbox toolchain isolation (micromamba, uv, quarto, pandoc in /app/toolchain/bin)."
+          note: "Installs the v0.49.3 release targeting the GNOME 51 runtime (org.gnome.Platform//51) with strict in-sandbox toolchain isolation (micromamba, uv, quarto, pandoc in /app/toolchain/bin). Direct bundle available at releases/tag/v0.49.3-gnome51."
         },
         snap: {
           cmd: "sudo snap install imladris",
@@ -1477,8 +1611,12 @@ flatpak install flatpark io.github.Antux912012.Imladris</code><button id="copy-b
 
       var copyBtn = document.getElementById('copy-btn');
       copyBtn.addEventListener('click', function () {
+        if (!navigator.clipboard) return;
         navigator.clipboard.writeText(cmdEl.textContent || '').then(function () {
           copyBtn.textContent = 'Copied';
+          setTimeout(function () { copyBtn.textContent = 'Copy'; }, 1400);
+        }).catch(function () {
+          copyBtn.textContent = 'Select';
           setTimeout(function () { copyBtn.textContent = 'Copy'; }, 1400);
         });
       });
