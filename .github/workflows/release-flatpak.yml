@@ -1,0 +1,79 @@
+name: Release Flatpak (x86_64 & aarch64)
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach Flatpak assets to"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-flatpak:
+    name: Build Flatpak (${{ matrix.fp_arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            fp_arch: x86_64
+          - runner: ubuntu-24.04-arm
+            fp_arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08
+      options: --privileged
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Configure container user environment
+        run: |
+          cat <<EOF> /etc/passwd
+          root:x:0:0:root:/root:/bin/bash
+          EOF
+          cat <<EOF> /etc/group
+          root:x:0:
+          EOF
+          git config --global --add safe.directory "*" || true
+
+      - name: Add Flathub remote
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Build Flatpak & export bundle + extra-data tarball
+        env:
+          FP_ARCH: ${{ matrix.fp_arch }}
+        run: |
+          flatpak-builder build-dir \
+            --user \
+            --arch="${FP_ARCH}" \
+            --install-deps-from=flathub \
+            --disable-rofiles-fuse \
+            --disable-updates \
+            --force-clean \
+            --default-branch=stable \
+            --repo=repo \
+            io.github.Antux912012.Imladris.yml
+          flatpak build-bundle --arch="${FP_ARCH}" repo "io.github.Antux912012.Imladris-${FP_ARCH}.flatpak" io.github.Antux912012.Imladris stable
+          (cd build-dir/files && tar --no-same-owner --numeric-owner --owner=0 --group=0 \
+            -czf "${GITHUB_WORKSPACE}/io.github.Antux912012.Imladris-flatpak-${FP_ARCH}.tar.gz" $(ls -d bin lib share 2>/dev/null))
+          sha256sum "io.github.Antux912012.Imladris-flatpak-${FP_ARCH}.tar.gz" "io.github.Antux912012.Imladris-${FP_ARCH}.flatpak"
+
+      - name: Upload assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          FP_ARCH: ${{ matrix.fp_arch }}
+        run: |
+          gh release upload "${TAG}" --clobber \
+            "io.github.Antux912012.Imladris-${FP_ARCH}.flatpak" \
+            "io.github.Antux912012.Imladris-flatpak-${FP_ARCH}.tar.gz"
