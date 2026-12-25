@@ -17,7 +17,6 @@ finish-args:
   # Workspace file access across user home and shared cache for plots/scripts
   - --filesystem=home
   - --filesystem=xdg-cache/imladris:create
-  - --talk-name=org.freedesktop.secrets
   - --env=WEBKIT_DISABLE_DMABUF_RENDERER=1
 modules:
   - name: imladris
