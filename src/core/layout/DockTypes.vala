@@ -196,7 +196,7 @@ namespace Imladris.Core.Layout {
                 case GALAXY: return "applications-internet-symbolic";
                 case WEB_SYNC: return "network-server-symbolic";
                 case QUALITATIVE: return "view-list-bullet-symbolic";
-                case GIT: return "applications-development-symbolic";
+                case GIT: return "applications-engineering-symbolic";
                 default: return "application-x-addon-symbolic";
             }
         }

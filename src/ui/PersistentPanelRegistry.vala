@@ -230,9 +230,9 @@ namespace Imladris.UI {
 
             if (items.size == 0) {
                 var empty_row = new Adw.ActionRow () {
+                    use_markup = false,
                     title = "No citations found",
-                    subtitle = @"No matches for '$q' in Zotero or references.bib",
-                    use_markup = false
+                    subtitle = @"No matches for '$q' in Zotero or references.bib"
                 };
                 empty_row.add_prefix (new Gtk.Image.from_icon_name ("system-search-symbolic"));
                 citations_list.append (empty_row);
@@ -241,9 +241,9 @@ namespace Imladris.UI {
 
             foreach (var item in items) {
                 var row = new Adw.ActionRow () {
+                    use_markup = false,
                     title = @"@$(item.citekey)",
-                    subtitle = @"$(item.authors) ($(item.year)) — $(item.title)",
-                    use_markup = false
+                    subtitle = @"$(item.authors) ($(item.year)) — $(item.title)"
                 };
                 row.add_prefix (new Gtk.Image.from_icon_name ("accessories-dictionary-symbolic"));
 
@@ -1957,9 +1957,9 @@ namespace Imladris.UI {
                                 continue;
                             }
                             var crow = new Adw.ActionRow () {
+                                use_markup = false,
                                 title = w,
-                                subtitle = @"Referenced on line $(i + 1)",
-                                use_markup = false
+                                subtitle = @"Referenced on line $(i + 1)"
                             };
                             var ins_btn = new Gtk.Button.from_icon_name ("insert-text-symbolic") {
                                 valign = Gtk.Align.CENTER,
@@ -2723,9 +2723,9 @@ local({
 
             if (installed_packages.size == 0) {
                 var empty_row = new Adw.ActionRow () {
+                    use_markup = false,
                     title = "No R packages detected",
-                    subtitle = "Configure an R runtime in Data Science Toolchains, then click Refresh",
-                    use_markup = false
+                    subtitle = "Configure an R runtime in Data Science Toolchains, then click Refresh"
                 };
                 empty_row.add_prefix (new Gtk.Image.from_icon_name ("application-x-addon-symbolic"));
                 packages_list.append (empty_row);
@@ -2739,9 +2739,9 @@ local({
                 }
 
                 var row = new Adw.ActionRow () {
+                    use_markup = false,
                     title = pkg.name,
-                    subtitle = pkg.description.length > 0 ? pkg.description : "Installed R Package",
-                    use_markup = false
+                    subtitle = pkg.description.length > 0 ? pkg.description : "Installed R Package"
                 };
 
                 var check = new Gtk.CheckButton () {

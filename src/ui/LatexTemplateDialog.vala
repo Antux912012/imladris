@@ -95,7 +95,7 @@ namespace Imladris.UI {
 
             // 2. Citation Style Group (Top 10)
             var cite_group = new Adw.PreferencesGroup () {
-                title = "Citation & Bibliography Style (Top 10)",
+                title = "Citation &amp; Bibliography Style (Top 10)",
                 description = "Automatically matched to the publisher template; override with any style accepted by your journal."
             };
 
@@ -125,7 +125,7 @@ namespace Imladris.UI {
 
             // 3. Publisher Template Group (Top 10)
             var tpl_group = new Adw.PreferencesGroup () {
-                title = "Publisher & Venue Template (Top 10)",
+                title = "Publisher &amp; Venue Template (Top 10)",
                 description = "Select a journal or conference template. Recommended citation style is applied automatically."
             };
 

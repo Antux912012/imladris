@@ -160,7 +160,7 @@ namespace Imladris.Lsp {
                 case 14: // Keyword
                     return "format-text-bold-symbolic";
                 default:
-                    return "code-context-symbolic";
+                    return "accessories-text-editor-symbolic";
             }
         }
     }

@@ -269,9 +269,9 @@ namespace Imladris.UI.Qual {
                 if (service.blinded_mode && q.raised_by != service.current_coder) continue;
                 q_shown++;
                 var r = new Adw.ActionRow () {
+                    use_markup = false,
                     title = @"[$(q.status)] Span $(q.span_id != "" ? q.span_id : "Document") — by $(q.raised_by)",
-                    subtitle = q.message + (q.resolution_note != null && q.resolution_note != "" ? @" | Resolution: $(q.resolution_note)" : ""),
-                    use_markup = false
+                    subtitle = q.message + (q.resolution_note != null && q.resolution_note != "" ? @" | Resolution: $(q.resolution_note)" : "")
                 };
                 string btn_lbl = (q.status == "Open") ? "Answer" : (q.status == "Answered" ? "Close" : "Reopen");
                 var btn_act = new Gtk.Button.with_label (btn_lbl) { valign = Gtk.Align.CENTER };
@@ -292,9 +292,9 @@ namespace Imladris.UI.Qual {
                 if (service.blinded_mode && m.author_id != service.current_coder) continue;
                 m_shown++;
                 memos_list.append (new Adw.ActionRow () {
+                    use_markup = false,
                     title = @"$(m.target_id) · $(m.author_id) · $(m.created_utc)",
-                    subtitle = m.body,
-                    use_markup = false
+                    subtitle = m.body
                 });
             }
             if (m_shown == 0) {
@@ -308,9 +308,9 @@ namespace Imladris.UI.Qual {
                 if (service.blinded_mode && a.user_id != service.current_coder) continue;
                 a_shown++;
                 audit_list.append (new Adw.ActionRow () {
+                    use_markup = false,
                     title = @"#$(a.log_id) $(a.action) on $(a.target_table) ($(a.target_id))",
-                    subtitle = @"$(a.timestamp_utc) · user: $(a.user_id)" + (a.rationale != null ? @" · $(a.rationale)" : ""),
-                    use_markup = false
+                    subtitle = @"$(a.timestamp_utc) · user: $(a.user_id)" + (a.rationale != null ? @" · $(a.rationale)" : "")
                 });
             }
             if (a_shown == 0) {
@@ -327,9 +327,9 @@ namespace Imladris.UI.Qual {
             } else {
                 foreach (var sug in pending) {
                     var r = new Adw.ActionRow () {
+                        use_markup = false,
                         title = @"$(sug.suggested_code_id) ($(sug.confidence)) — L$(sug.line_start)",
-                        subtitle = @"\"$(sug.excerpt)\" — $(sug.rationale)",
-                        use_markup = false
+                        subtitle = @"\"$(sug.excerpt)\" — $(sug.rationale)"
                     };
                     var btn_app = new Gtk.Button.with_label ("Approve") { valign = Gtk.Align.CENTER };
                     btn_app.add_css_class ("suggested-action");

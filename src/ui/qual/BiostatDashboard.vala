@@ -129,7 +129,7 @@ namespace Imladris.UI.Qual {
         private Gtk.Widget build_enrichment_page () {
             var page = new Adw.PreferencesPage ();
             var grp = new Adw.PreferencesGroup () {
-                title = "Code Co-Occurrence & Exact Enrichment",
+                title = "Code Co-Occurrence &amp; Exact Enrichment",
                 description = "Two-sided Fisher's Exact Test and Pearson's χ² test across document/entity units."
             };
             enrichment_list = new Gtk.ListBox () {
@@ -200,9 +200,9 @@ namespace Imladris.UI.Qual {
                 foreach (var d in diffs) {
                     string badge = d.agreed ? "Agreed" : "Discrepancy";
                     var r = new Adw.ActionRow () {
+                        use_markup = false,
                         title = @"$(GLib.Path.get_basename (d.file_path)):L$(d.line_start) — $(d.coder_a): $(d.code_a) vs $(d.coder_b): $(d.code_b)",
-                        subtitle = d.excerpt,
-                        use_markup = false
+                        subtitle = d.excerpt
                     };
                     var pill = new Gtk.Label (badge) {
                         valign = Gtk.Align.CENTER,
@@ -225,11 +225,11 @@ namespace Imladris.UI.Qual {
                 foreach (var e in last_enrichments) {
                     string or_s = (e.odds_ratio.is_nan () || e.odds_ratio.is_infinity () != 0) ? "∞" : "%.2f".printf (e.odds_ratio);
                     var r = new Adw.ActionRow () {
+                        use_markup = false,
                         title = @"$(e.code_a) × $(e.code_b)",
                         subtitle = @"Co-occurs: $(e.a_both) | OR: $or_s | Fisher p = %.4g | q_BH = %.4g | χ² = %.3f".printf (
                             e.fisher_p_two_sided, e.fisher_q_bh, e.chi2_stat
-                        ),
-                        use_markup = false
+                        )
                     };
                     enrichment_list.append (r);
                 }

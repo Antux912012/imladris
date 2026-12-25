@@ -90,7 +90,7 @@ namespace Imladris.UI {
 
             // 2. Markdown & Quarto (.md / .qmd)
             var md_group = new Adw.PreferencesGroup () {
-                title = "Markdown & Quarto Presentations (.md / .qmd)",
+                title = "Markdown &amp; Quarto Presentations (.md / .qmd)",
                 description = "Open-source slide formats for Marp, RevealJS, Beamer PDF, and Typst."
             };
             var md_list = create_boxed_list ();

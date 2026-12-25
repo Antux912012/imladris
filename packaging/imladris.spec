@@ -1,5 +1,5 @@
 Name:           imladris
-Version:        0.49.8
+Version:        0.49.9
 Release:        1%{?dist}
 Summary:        Native scientific notebook studio for Quarto, R, Python, and Jupyter
 
@@ -93,6 +93,10 @@ export GSETTINGS_BACKEND=memory
 %{_datadir}/imladris/
 
 %changelog
+* Fri Dec 25 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.49.9-1
+- Fix missing icons in Flatpak and startup tour (lowercase papirus theme, Adwaita fallback, git-branch-symbolic)
+- Fix remaining Pango markup and use_markup ordering warnings
+
 * Fri Dec 25 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.49.8-1
 - Fix Flatpak manifests pinning stale tag v0.49.6 and make release-flatpak.yml always build the checked-out release tag
 
