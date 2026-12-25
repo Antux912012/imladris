@@ -87,12 +87,13 @@ namespace Imladris.Core {
 
             var root_node = parser.get_root ();
             if (root_node == null || root_node.get_node_type () != Json.NodeType.OBJECT) {
-                return "";
+                throw new IOError.INVALID_DATA ("Invalid .ipynb file: root JSON value must be an object");
             }
 
             var root = root_node.get_object ();
-            if (!root.has_member ("cells")) {
-                return "";
+            if (!root.has_member ("cells") || root.get_null_member ("cells") ||
+                root.get_member ("cells").get_node_type () != Json.NodeType.ARRAY) {
+                throw new IOError.INVALID_DATA ("Invalid .ipynb file: missing or non-array 'cells' member");
             }
 
             string default_lang = "python";

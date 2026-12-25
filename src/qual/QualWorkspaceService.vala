@@ -64,12 +64,9 @@ namespace Imladris.Qual {
             try {
                 this.db = new QualDatabase (dir);
             } catch (QualDbError e) {
-                string fallback = GLib.Path.build_filename (GLib.Environment.get_tmp_dir (), "imladris-qual-fallback");
-                try {
-                    this.db = new QualDatabase (fallback);
-                } catch (QualDbError e2) {
-                    GLib.warning ("QualDatabase fallback failed: %s", e2.message);
-                }
+                // Never silently redirect a clinical/ALCOA+ audit DB to ephemeral /tmp.
+                this.db = null;
+                GLib.warning ("QualDatabase open failed for %s (staying closed/read-only): %s", dir, e.message);
             }
 
             this.profiles = ProfileLoader.load_all_profiles (dir);
@@ -298,13 +295,20 @@ namespace Imladris.Qual {
         }
 
         private static string quote_delim (string val, char sep) {
+            string safe = val.replace ("\r", " ").replace ("\n", " ");
+            if (safe.length > 0) {
+                char first = safe[0];
+                if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t') {
+                    safe = "'" + safe;
+                }
+            }
             if (sep == '\t') {
-                return val.replace ("\t", " ").replace ("\n", " ").replace ("\r", " ");
+                return safe.replace ("\t", " ");
             }
-            if (val.contains (",") || val.contains ("\"") || val.contains ("\n")) {
-                return "\"" + val.replace ("\"", "\"\"") + "\"";
+            if (safe.contains (",") || safe.contains ("\"") || safe.contains ("'")) {
+                return "\"" + safe.replace ("\"", "\"\"") + "\"";
             }
-            return val;
+            return safe;
         }
     }
 }

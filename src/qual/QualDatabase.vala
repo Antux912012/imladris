@@ -94,7 +94,7 @@ namespace Imladris.Qual {
             }
             this.db = (owned) opened;
             exec_raw ("PRAGMA journal_mode=WAL;");
-            exec_raw ("PRAGMA synchronous=NORMAL;");
+            exec_raw ("PRAGMA synchronous=FULL;");
             exec_raw ("PRAGMA temp_store=MEMORY;");
             exec_raw ("PRAGMA cache_size=-8000;");
             exec_raw ("PRAGMA busy_timeout=5000;");
@@ -1024,21 +1024,31 @@ namespace Imladris.Qual {
         // =====================================================================
         // AUDIT TRAIL INSPECTION & IMMUTABILITY VERIFICATION
         // =====================================================================
+        private static string sanitize_csv_cell (string raw) {
+            string s = raw.replace ("\r", " ").replace ("\n", " ").replace ("\"", "\"\"");
+            if (s.length > 0) {
+                char first = s[0];
+                if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t') {
+                    s = "'" + s;
+                }
+            }
+            return s;
+        }
+
         public string export_audit_csv (int limit = 1000) {
             var entries = list_audit_log (limit);
             var sb = new GLib.StringBuilder ();
             sb.append ("log_id,timestamp_utc,user_id,action,target_table,target_id,rationale\n");
             foreach (var a in entries) {
-                string rat = (a.rationale ?? "").replace ("\"", "\"\"").replace ("\n", " ");
                 sb.append_printf (
                     "%lld,\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\"\n",
                     a.log_id,
-                    a.timestamp_utc.replace ("\"", "\"\""),
-                    a.user_id.replace ("\"", "\"\""),
-                    a.action.replace ("\"", "\"\""),
-                    a.target_table.replace ("\"", "\"\""),
-                    a.target_id.replace ("\"", "\"\""),
-                    rat
+                    sanitize_csv_cell (a.timestamp_utc),
+                    sanitize_csv_cell (a.user_id),
+                    sanitize_csv_cell (a.action),
+                    sanitize_csv_cell (a.target_table),
+                    sanitize_csv_cell (a.target_id),
+                    sanitize_csv_cell (a.rationale ?? "")
                 );
             }
             return sb.str;

@@ -78,11 +78,19 @@ namespace Imladris {
             ulong cancel_hid = 0;
             GLib.Subprocess? proc = null;
 
+            uint kill_timeout_id = 0;
+
             void terminate_gracefully (GLib.Subprocess? target_proc) {
                 if (target_proc == null) return;
                 target_proc.send_signal (15); // SIGTERM
-                GLib.Timeout.add (500, () => {
-                    target_proc.force_exit ();
+                if (kill_timeout_id != 0) {
+                    GLib.Source.remove (kill_timeout_id);
+                }
+                kill_timeout_id = GLib.Timeout.add (500, () => {
+                    kill_timeout_id = 0;
+                    if (target_proc.get_identifier () != null) {
+                        target_proc.force_exit ();
+                    }
                     return GLib.Source.REMOVE;
                 });
             }
