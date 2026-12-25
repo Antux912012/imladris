@@ -72,11 +72,16 @@ namespace Imladris.Core {
             string document_content,
             string project_dir
         ) throws GLib.Error {
+            if (document_path.strip ().length == 0) {
+                throw new IOError.INVALID_ARGUMENT ("document_path must not be empty");
+            }
             var builder = new Json.Builder ();
             builder.begin_object ();
 
             builder.set_member_name ("schemaVersion");
             builder.add_string_value ("1.0");
+            builder.set_member_name ("schema");
+            builder.add_string_value ("imladris-provenance/v2");
 
             builder.set_member_name ("generator");
             builder.add_string_value ("Imladris Scientific Workbench " + VERSION);
@@ -117,7 +122,7 @@ namespace Imladris.Core {
                     builder.set_member_name ("sha256");
                     builder.add_string_value (hash);
                     builder.end_object ();
-                    lock_digests.append (hash);
+                    lock_digests.append_printf ("|%s:%s", lock_name, hash);
                 }
             }
 
@@ -156,7 +161,7 @@ namespace Imladris.Core {
                     builder.set_member_name ("sha256");
                     builder.add_string_value (hash);
                     builder.end_object ();
-                    lock_digests.append (hash);
+                    lock_digests.append_printf ("|%s:%s", rel_name, hash);
                 }
             }
             builder.end_array ();
