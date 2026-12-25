@@ -52,7 +52,11 @@ jobs:
       - name: Build Flatpak & export bundle + extra-data tarball
         env:
           FP_ARCH: ${{ matrix.fp_arch }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
+          # Always build the exact checked-out release tag/source (never a stale hardcoded tag in the manifest).
+          sed -i "s|^\([[:space:]]*tag:\)[[:space:]]*.*|\1 ${TAG}|" io.github.Antux912012.Imladris.yml
+          grep -n "tag:" io.github.Antux912012.Imladris.yml
           flatpak-builder build-dir \
             --user \
             --arch="${FP_ARCH}" \

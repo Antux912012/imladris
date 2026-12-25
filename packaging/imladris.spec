@@ -1,5 +1,5 @@
 Name:           imladris
-Version:        0.49.7
+Version:        0.49.8
 Release:        1%{?dist}
 Summary:        Native scientific notebook studio for Quarto, R, Python, and Jupyter
 
@@ -93,6 +93,9 @@ export GSETTINGS_BACKEND=memory
 %{_datadir}/imladris/
 
 %changelog
+* Fri Dec 25 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.49.8-1
+- Fix Flatpak manifests pinning stale tag v0.49.6 and make release-flatpak.yml always build the checked-out release tag
+
 * Fri Dec 25 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.49.7-1
 - Urgent fix for startup SIGSEGV on GTK 4.24 caused by missing NULL terminator in Gtk.Accessible.update_relation(LABELLED_BY, ...)
 - Set use_markup = false before assigning title/subtitle on Adw.ActionRow/Adw.SwitchRow to eliminate Pango markup warnings
