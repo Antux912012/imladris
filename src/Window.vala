@@ -1695,8 +1695,8 @@ namespace Imladris {
 
         private void add_shortcut_row (Adw.PreferencesGroup grp, string title, string accel) {
             var row = new Adw.ActionRow () {
-                title = title,
-                use_markup = false
+                use_markup = false,
+                title = title
             };
             uint key = 0;
             Gdk.ModifierType mods = 0;
@@ -1723,7 +1723,7 @@ namespace Imladris {
 
             var page = new Adw.PreferencesPage ();
 
-            var docs_group = new Adw.PreferencesGroup () { title = "Documents & Workspace" };
+            var docs_group = new Adw.PreferencesGroup () { title = "Documents &amp; Workspace" };
             add_shortcut_row (docs_group, "New Project or Document", "<Control>n");
             add_shortcut_row (docs_group, "Open File or Project", "<Control>o");
             add_shortcut_row (docs_group, "Save Document", "<Control>s");
@@ -1738,7 +1738,7 @@ namespace Imladris {
             add_shortcut_row (docs_group, "Keyboard Shortcuts", "<Control>question");
             page.add (docs_group);
 
-            var exec_group = new Adw.PreferencesGroup () { title = "Execution & Console" };
+            var exec_group = new Adw.PreferencesGroup () { title = "Execution &amp; Console" };
             add_shortcut_row (exec_group, "Run Active Code Chunk", "<Control><Shift>Return");
             add_shortcut_row (exec_group, "Run Line or Selection", "<Control>Return");
             add_shortcut_row (exec_group, "Run Cell (Notebook)", "<Shift>Return");
@@ -1747,7 +1747,7 @@ namespace Imladris {
             add_shortcut_row (exec_group, "Restart Execution Kernel", "<Control><Shift>F10");
             page.add (exec_group);
 
-            var sci_group = new Adw.PreferencesGroup () { title = "Editing & Scientific Tools" };
+            var sci_group = new Adw.PreferencesGroup () { title = "Editing &amp; Scientific Tools" };
             add_shortcut_row (sci_group, "Insert Table (Popup Picker)", "<Control><Alt>t");
             add_shortcut_row (sci_group, "Insert R Assignment (<-)", "<Alt>minus");
             add_shortcut_row (sci_group, "Insert R Pipe (|>)", "<Control><Shift>m");

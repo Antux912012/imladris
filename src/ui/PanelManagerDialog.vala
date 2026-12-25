@@ -385,8 +385,8 @@ namespace Imladris.UI {
             foreach (string pname in saved) {
                 string target_name = pname;
                 var row = new Adw.ActionRow () {
-                    title = target_name,
-                    use_markup = false
+                    use_markup = false,
+                    title = target_name
                 };
                 row.add_prefix (new Gtk.Image.from_icon_name ("view-grid-symbolic"));
 

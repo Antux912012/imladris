@@ -142,7 +142,7 @@ namespace Imladris.UI {
             var status = new Adw.StatusPage () {
                 icon_name = icon_name,
                 title = heading,
-                description = body,
+                description = GLib.Markup.escape_text (body),
                 hexpand = true,
                 vexpand = true
             };

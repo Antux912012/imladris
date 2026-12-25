@@ -255,9 +255,9 @@ namespace Imladris.UI {
             };
 
             tidy_switch = new Adw.SwitchRow () {
+                use_markup = false,
                 title = "R Tidyverse & RMarkdown Bundle",
                 subtitle = "Pre-compiled tidyverse, data.table, rmarkdown, and knitr.",
-                use_markup = false,
                 active = true
             };
             r_expander.add_row (r_version_combo);
@@ -342,7 +342,7 @@ namespace Imladris.UI {
             // GROUP 3: Actions & Live Progress
             // =================================================================
             var action_group = new Adw.PreferencesGroup () {
-                title = "Provisioning & Updates"
+                title = "Provisioning &amp; Updates"
             };
 
             var action_row = new Adw.ActionRow () {

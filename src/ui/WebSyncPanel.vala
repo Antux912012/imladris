@@ -371,6 +371,7 @@ namespace Imladris.UI {
             commit_group.add (commit_act_row);
 
             auto_commit_row = new Adw.SwitchRow () {
+                use_markup = false,
                 title = "Auto-commit on save & reconnect",
                 active = true
             };
@@ -493,9 +494,9 @@ namespace Imladris.UI {
                 var c = link.pending_commits.get (i);
                 string tag = c.is_auto ? "auto" : "manual";
                 var row = new Adw.ActionRow () {
+                    use_markup = false,
                     title = c.message,
-                    subtitle = @"$(c.short_hash ()) • $tag • +$(c.lines_added)/-$(c.lines_removed) • $(WebSyncUtils.format_timestamp (c.created_at))",
-                    use_markup = false
+                    subtitle = @"$(c.short_hash ()) • $tag • +$(c.lines_added)/-$(c.lines_removed) • $(WebSyncUtils.format_timestamp (c.created_at))"
                 };
                 row.add_prefix (new Gtk.Image.from_icon_name ("document-open-recent-symbolic"));
                 pending_group.add (row);
@@ -722,9 +723,9 @@ namespace Imladris.UI {
                 for (int i = 0; i < limit; i++) {
                     var rev = snaps.get (i);
                     var row = new Adw.ActionRow () {
+                        use_markup = false,
                         title = rev.message,
-                        subtitle = @"$(rev.short_hash ()) • $(rev.updated_by_name) • $(WebSyncUtils.format_timestamp (rev.updated_at))",
-                        use_markup = false
+                        subtitle = @"$(rev.short_hash ()) • $(rev.updated_by_name) • $(WebSyncUtils.format_timestamp (rev.updated_at))"
                     };
                     row.add_prefix (new Gtk.Image.from_icon_name ("emblem-ok-symbolic"));
                     history_group.add (row);
@@ -732,9 +733,9 @@ namespace Imladris.UI {
                 }
             } catch (GLib.Error e) {
                 var err_row = new Adw.ActionRow () {
+                    use_markup = false,
                     title = "Offline — Remote history unavailable",
-                    subtitle = e.message,
-                    use_markup = false
+                    subtitle = e.message
                 };
                 history_group.add (err_row);
                 history_rows.add (err_row);

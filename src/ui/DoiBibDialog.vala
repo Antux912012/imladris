@@ -290,9 +290,9 @@ namespace Imladris.UI {
 
             if (err_msg != null) {
                 var err_row = new Adw.ActionRow () {
+                    use_markup = false,
                     title = "Could not read .bib file",
-                    subtitle = err_msg,
-                    use_markup = false
+                    subtitle = err_msg
                 };
                 entries_list.append (err_row);
                 return;
@@ -300,9 +300,9 @@ namespace Imladris.UI {
 
             if (content == null) {
                 var empty_row = new Adw.ActionRow () {
+                    use_markup = false,
                     title = "No .bib file yet",
-                    subtitle = "Fetch a DOI above to create and populate " + GLib.Path.get_basename (current_bib_path),
-                    use_markup = false
+                    subtitle = "Fetch a DOI above to create and populate " + GLib.Path.get_basename (current_bib_path)
                 };
                 entries_list.append (empty_row);
                 return;
@@ -312,9 +312,9 @@ namespace Imladris.UI {
             var items = Services.ZoteroService.get_default ().search_offline_bib (q, content);
             if (items.size == 0) {
                 var none_row = new Adw.ActionRow () {
+                    use_markup = false,
                     title = "No matching entries",
-                    subtitle = q == "" ? "Add an entry using a DOI above." : "No entries match your filter.",
-                    use_markup = false
+                    subtitle = q == "" ? "Add an entry using a DOI above." : "No entries match your filter."
                 };
                 entries_list.append (none_row);
                 return;
@@ -322,9 +322,9 @@ namespace Imladris.UI {
 
             foreach (var item in items) {
                 var row = new Adw.ActionRow () {
+                    use_markup = false,
                     title = @"@$(item.citekey) — $(item.title)",
-                    subtitle = @"$(item.authors) ($(item.year))",
-                    use_markup = false
+                    subtitle = @"$(item.authors) ($(item.year))"
                 };
                 string key = item.citekey;
                 var cite_btn = new Gtk.Button.with_label ("Cite") {

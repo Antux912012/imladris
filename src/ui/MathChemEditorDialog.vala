@@ -175,6 +175,7 @@ namespace Imladris.UI {
             palette_group.add (math_expander);
 
             var chem_expander = new Adw.ExpanderRow () {
+                use_markup = false,
                 title = "Chemical Reactions, Arrows, States, and Ions",
                 subtitle = "->, <=>, ->[heat], (aq), (s), (g), (l), ^2+, ^2-, (v), (^)",
                 expanded = (initial_mode == Core.FormulaMode.CHEMISTRY)
@@ -183,6 +184,7 @@ namespace Imladris.UI {
             palette_group.add (chem_expander);
 
             var sym_expander = new Adw.ExpanderRow () {
+                use_markup = false,
                 title = "Greek Letters and Scientific Operators",
                 subtitle = "alpha, beta, gamma, delta, theta, lambda, pi, sigma, omega, +-, <=, >=, !=",
                 expanded = false

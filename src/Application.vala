@@ -633,24 +633,23 @@ namespace Imladris {
             // so interface symbols never break across different GNOME icon themes.
             var gtk_settings = Gtk.Settings.get_default ();
             if (gtk_settings != null) {
-                gtk_settings.gtk_icon_theme_name = "Papirus";
+                gtk_settings.gtk_icon_theme_name = "papirus";
             }
 
             var display = Gdk.Display.get_default ();
             if (display != null) {
                 var icon_theme = Gtk.IconTheme.get_for_display (display);
-                icon_theme.set_search_path ({});
                 icon_theme.add_resource_path ("/org/imladris/icons/hicolor");
 
-                // Add standalone Papirus and AI provider icon directories (not compiled into binary GResource)
+                // Add standalone Papirus and system icon roots while preserving default search paths
                 foreach (string data_dir in GLib.Environment.get_system_data_dirs ()) {
                     string iml_icons = GLib.Path.build_filename (data_dir, "imladris", "icons");
                     if (GLib.FileUtils.test (iml_icons, GLib.FileTest.IS_DIR)) {
                         icon_theme.add_search_path (iml_icons);
-                        string ai_icons = GLib.Path.build_filename (iml_icons, "ai-providers");
-                        if (GLib.FileUtils.test (ai_icons, GLib.FileTest.IS_DIR)) {
-                            icon_theme.add_search_path (ai_icons);
-                        }
+                    }
+                    string sys_icons = GLib.Path.build_filename (data_dir, "icons");
+                    if (GLib.FileUtils.test (sys_icons, GLib.FileTest.IS_DIR)) {
+                        icon_theme.add_search_path (sys_icons);
                     }
                 }
 
@@ -659,17 +658,11 @@ namespace Imladris {
                 var local_icons_root = GLib.Path.build_filename (cur_dir, "data", "icons");
                 if (GLib.FileUtils.test (local_icons_root, GLib.FileTest.IS_DIR)) {
                     icon_theme.add_search_path (local_icons_root);
-                    string local_ai = GLib.Path.build_filename (local_icons_root, "ai-providers");
-                    if (GLib.FileUtils.test (local_ai, GLib.FileTest.IS_DIR)) {
-                        icon_theme.add_search_path (local_ai);
-                    }
                 }
                 icon_theme.add_search_path ("/app/share/imladris/icons");
-                icon_theme.add_search_path ("/app/share/imladris/icons/ai-providers");
                 icon_theme.add_search_path ("/app/share/icons");
                 icon_theme.add_search_path ("/usr/share/imladris/icons");
-                icon_theme.add_search_path ("/usr/share/imladris/icons/ai-providers");
-                icon_theme.add_search_path ("/usr/share/icons/hicolor");
+                icon_theme.add_search_path ("/usr/share/icons");
             }
         }
 
