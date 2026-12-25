@@ -476,9 +476,9 @@ namespace Imladris {
             sci_list.append (row_deck);
 
             var row_latex_tpl = new Adw.ActionRow () {
+                use_markup = false,
                 title = "New LaTeX Publisher Template...",
                 subtitle = "10 journal templates (IEEE, ACM, Nature...) & 10 citation styles",
-                use_markup = false,
                 activatable = true
             };
             row_latex_tpl.add_prefix (new Gtk.Image.from_icon_name ("x-office-document-symbolic"));
@@ -5058,10 +5058,10 @@ namespace Imladris {
                 foreach (var inst in pm.plugins.values) {
                     var plugin_id = inst.manifest.id;
                     var row = new Adw.SwitchRow () {
+                        use_markup = false,
                         title = inst.manifest.name,
                         subtitle = inst.manifest.description,
-                        active = inst.is_enabled,
-                        use_markup = false
+                        active = inst.is_enabled
                     };
                     row.notify["active"].connect (() => {
                         if (updating_plugins_popover) return;

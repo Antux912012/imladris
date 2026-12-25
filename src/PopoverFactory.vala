@@ -104,7 +104,7 @@ namespace Imladris {
             var rows_lbl = new Gtk.Label ("Rows:") { css_classes = { "dim-label", "caption" } };
             custom_box.append (rows_lbl);
             custom_box.append (rows_spin);
-            rows_spin.update_relation (Gtk.AccessibleRelation.LABELLED_BY, rows_lbl);
+            rows_spin.update_relation (Gtk.AccessibleRelation.LABELLED_BY, rows_lbl, null);
             custom_box.append (new Gtk.Label ("×") { css_classes = { "dim-label" } });
             custom_box.append (new Gtk.Label ("Cols:") { css_classes = { "dim-label", "caption" } });
             custom_box.append (cols_spin);
