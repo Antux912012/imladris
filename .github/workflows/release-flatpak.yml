@@ -77,3 +77,14 @@ jobs:
           gh release upload "${TAG}" --clobber \
             "io.github.Antux912012.Imladris-${FP_ARCH}.flatpak" \
             "io.github.Antux912012.Imladris-flatpak-${FP_ARCH}.tar.gz"
+
+  notify-flatpark:
+    name: Notify FlatPark After Uploads
+    needs: build-flatpak
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish Release Notification to FlatPark
+        uses: flatpark/publish-action@v1
+        with:
+          app-id: io.github.Antux912012.Imladris
+          tag: ${{ inputs.tag || github.event.release.tag_name }}

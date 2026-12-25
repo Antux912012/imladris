@@ -4,15 +4,14 @@
 name: Publish to FlatPark
 
 on:
-  release:
-    types: [published]
   schedule:
-    # Daily sync check at 06:00 UTC to ensure FlatPark is always synchronized
+    # Daily sync check at 06:00 UTC to verify FlatPark matches the latest release.
+    # Release notifications are sent once by release-flatpak.yml AFTER asset uploads finish.
     - cron: '0 6 * * *'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to publish (for example: v0.18.0)'
+        description: 'Release tag to notify FlatPark about (for example: v0.49.6)'
         required: false
         default: ''
 
@@ -22,23 +21,22 @@ concurrency:
 
 jobs:
   publish-to-flatpark:
-    name: Notify FlatPark of New Release
+    name: Verify FlatPark Sync (and optionally notify)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify or Publish to FlatPark
+      - name: Check FlatPark Synchronization (read-only)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x scripts/verify-flatpark-release.sh
           ./scripts/verify-flatpark-release.sh
 
-      - name: Execute FlatPark Publish Action
-        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && github.event.inputs.tag != '')
+      - name: Execute FlatPark Publish Action (manual dispatch only)
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.tag != ''
         uses: flatpark/publish-action@v1
-        continue-on-error: true
         with:
           app-id: io.github.Antux912012.Imladris
-          tag: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+          tag: ${{ github.event.inputs.tag }}

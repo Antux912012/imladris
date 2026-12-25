@@ -2,17 +2,17 @@
 # SPDX-FileCopyrightText: 2026 Antonio De Gaetano <antux912012@users.noreply.github.com>
 # SPDX-License-Identifier: Apache-2.0
 
-# Description: Verifies that the latest Imladris GitHub release is synchronized
-# with the FlatPark package registry and that FlatPark uses the Flatpak archive
-# format (never .deb). If a mismatch is detected, this script notifies the
-# FlatPark release webhook to trigger an automatic update.
+# Description: Read-only check verifying that the latest Imladris GitHub release
+# is synchronized with the FlatPark package registry and uses the Flatpak
+# extra-data archive format (never .deb). Release webhook notifications are sent
+# exclusively by `flatpark/publish-action@v1` in release-flatpak.yml after all
+# release assets are uploaded (avoiding premature or duplicate pings).
 
 set -euo pipefail
 
 APP_ID="io.github.Antux912012.Imladris"
 REPO="Antux912012/imladris"
 FLATPARK_RAW_URL="https://raw.githubusercontent.com/flatpark/flatpark/main/registry/${APP_ID}/${APP_ID}.yml"
-WEBHOOK_URL="https://hooks.flatpark.org/release"
 
 echo "[1/3] Querying the latest GitHub release for ${REPO}..."
 RELEASE_JSON="$(curl -fsSL ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} \
@@ -44,21 +44,10 @@ echo "[3/3] Comparing release versions and format..."
 if [ "${FORMAT_ERROR}" -eq 0 ] && [ "${LATEST_VERSION}" = "${FLATPARK_VERSION}" ]; then
   echo "SUCCESS: FlatPark is synchronized with ${LATEST_VERSION} using the Flatpak format."
   exit 0
-else
-  echo "MISMATCH DETECTED: GitHub=${LATEST_VERSION}, FlatPark=${FLATPARK_VERSION}, format_error=${FORMAT_ERROR}."
-  echo "Sending release notification to FlatPark webhook..."
+fi
 
-  PAYLOAD="$(jq -n --arg a "$APP_ID" --arg t "$LATEST_TAG" --arg r "$REPO" \
-    '{app_id: $a, tag: $t, repository: $r}')"
-
-  RESPONSE="$(curl -sS --fail-with-body --retry 3 --max-time 30 \
-    -H 'content-type: application/json' \
-    -d "$PAYLOAD" "$WEBHOOK_URL")"
-
-  echo "FlatPark response: ${RESPONSE}"
-  echo "FlatPark received the notification and is updating the package."
-
-  if [ "${FORMAT_ERROR}" -ne 0 ]; then
-    echo "WARNING: Active FlatPark registry entry (${FLATPARK_VERSION}) currently points to .deb; awaiting FlatPark webhook update to ${LATEST_TAG} (${APP_ID}-flatpak-x86_64.tar.gz)." >&2
-  fi
+echo "NOTICE: FlatPark drift detected (GitHub=${LATEST_VERSION}, FlatPark=${FLATPARK_VERSION}, format_error=${FORMAT_ERROR})."
+echo "  Release notifications are sent by release-flatpak.yml (flatpark/publish-action@v1) after asset upload."
+if [ "${FORMAT_ERROR}" -ne 0 ]; then
+  echo "WARNING: Active FlatPark registry entry (${FLATPARK_VERSION}) currently points to .deb." >&2
 fi
