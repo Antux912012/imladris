@@ -1,6 +1,6 @@
 <!-- gnome51-latest-release -->
 > **Latest Release (`v0.49.5` — GNOME 51 / Python 3.14):** Migrated to `org.gnome.Platform//51` with harmonized version metadata, updated Flatpak/Snapcraft packaging, and AppStream release notes.  
-> [GitHub Release](https) · [Snapcraft](//github.com/Antux912012/imladris/releases/tag/v0.49.3-gnome51:https://snapcraft.io/imladris)
+> [GitHub Release](https://github.com/Antux912012/imladris/releases/tag/v0.49.5) · [Snapcraft](https://snapcraft.io/imladris)
 <!-- /gnome51-latest-release -->
 
 <!--

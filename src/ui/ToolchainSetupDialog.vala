@@ -323,7 +323,7 @@ namespace Imladris.UI {
             var detected_harnesses = Imladris.AI.ElrondEngineController.detect_installed_harnesses ();
             string h_text = (detected_harnesses.size > 0)
                 ? string.joinv (", ", detected_harnesses.to_array ())
-                : "No external CLI harnesses detected (Sulimo / Cloud APIs available)";
+                : "No external CLI harnesses detected (local servers / Cloud APIs available)";
             var harnesses_row = new Adw.ActionRow () {
                 title = "Recognized Harnesses",
                 subtitle = GLib.Markup.escape_text (h_text)

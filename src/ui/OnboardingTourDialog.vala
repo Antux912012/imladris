@@ -196,7 +196,7 @@ namespace Imladris.UI {
             var detected = Imladris.AI.ElrondEngineController.detect_installed_harnesses ();
             string harness_summary = (detected.size > 0)
                 ? string.joinv (", ", detected.to_array ())
-                : "None detected yet (use Sulimo local GGUF or Cloud APIs)";
+                : "None detected yet (use local OpenAI-compatible servers or Cloud APIs)";
             var harness_row = new Adw.ActionRow () {
                 title = "Detected AI Harnesses",
                 subtitle = GLib.Markup.escape_text (harness_summary)
