@@ -1328,9 +1328,11 @@ namespace Imladris.Core {
                 }
             }
             string accent_css = """
-                @define-color accent_color %s;
-                @define-color accent_bg_color %s;
-                @define-color accent_fg_color #ffffff;
+                :root {
+                    --accent-color: %s;
+                    --accent-bg-color: %s;
+                    --accent-fg-color: #ffffff;
+                }
             """.printf (safe_accent, safe_accent);
             accent_css_provider.load_from_string (accent_css);
 
@@ -1367,18 +1369,9 @@ namespace Imladris.Core {
                     --sidebar-bg-color: %s;
                     --sidebar-fg-color: %s;
                 }
-                @define-color window_bg_color %s;
-                @define-color window_fg_color %s;
-                @define-color view_bg_color %s;
-                @define-color view_fg_color %s;
-                @define-color headerbar_bg_color %s;
-                @define-color headerbar_fg_color %s;
-                @define-color card_bg_color %s;
-                @define-color popover_bg_color %s;
             """.printf (
                 safe_wbg, safe_fg, safe_vbg, safe_fg, safe_hbg, safe_fg,
-                safe_vbg, safe_fg, safe_vbg, safe_fg, safe_wbg, safe_fg, safe_hbg, safe_fg,
-                safe_wbg, safe_fg, safe_vbg, safe_fg, safe_hbg, safe_fg, safe_vbg, safe_vbg
+                safe_vbg, safe_fg, safe_vbg, safe_fg, safe_wbg, safe_fg, safe_hbg, safe_fg
             );
             palette_css_provider.load_from_string (css);
         }
@@ -1428,14 +1421,6 @@ namespace Imladris.Core {
                             --sidebar-bg-color: %s;
                             --sidebar-fg-color: %s;
                         }
-                        @define-color window_bg_color %s;
-                        @define-color window_fg_color %s;
-                        @define-color view_bg_color %s;
-                        @define-color view_fg_color %s;
-                        @define-color headerbar_bg_color %s;
-                        @define-color headerbar_fg_color %s;
-                        @define-color card_bg_color %s;
-                        @define-color popover_bg_color %s;
                     """.printf (
                         pal.window_bg, pal.window_fg,
                         pal.view_bg, pal.window_fg,
@@ -1443,11 +1428,7 @@ namespace Imladris.Core {
                         pal.card_bg, pal.window_fg,
                         pal.card_bg, pal.window_fg,
                         pal.window_bg, pal.window_fg,
-                        pal.header_bg, pal.window_fg,
-                        pal.window_bg, pal.window_fg,
-                        pal.view_bg, pal.window_fg,
-                        pal.header_bg, pal.window_fg,
-                        pal.card_bg, pal.card_bg
+                        pal.header_bg, pal.window_fg
                     );
                     palette_css_provider.load_from_string (css);
                 }
