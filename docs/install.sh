@@ -16,7 +16,7 @@
 
 set -euo pipefail
 
-VERSION="0.49.7"
+VERSION="0.49.8"
 REPO="Antux912012/imladris"
 FLATPARK_REPO="https://dl.flatpark.org/flatpark.flatpakrepo"
 APP_ID="io.github.Antux912012.Imladris"
