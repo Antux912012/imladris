@@ -78,6 +78,11 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.49.6" date="2026-12-25" type="stable">
+      <description>
+        <p>Add BelfalasExportBridge for reproducible slide decks and A0 Typst symposium posters, switch QualDatabase to synchronous=FULL and remove /tmp fallback, add CSV formula guards, harden .ipynb parsing, align provenance schema v2, drop broad org.freedesktop.secrets Flatpak access, add aarch64 AUR support, and publish global COMPLIANCE.md.</p>
+      </description>
+    </release>
     <release version="0.49.5" date="2026-12-25" type="stable">
       <description>
         <p>CSS custom properties cleanup in SettingsManager, FlatPark GNOME 51 manifest update (remove dconf env), and packaging refresh.</p>

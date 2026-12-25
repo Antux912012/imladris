@@ -1,5 +1,5 @@
 Name:           imladris
-Version:        0.49.5
+Version:        0.49.6
 Release:        1%{?dist}
 Summary:        Native scientific notebook studio for Quarto, R, Python, and Jupyter
 
@@ -93,6 +93,9 @@ export GSETTINGS_BACKEND=memory
 %{_datadir}/imladris/
 
 %changelog
+* Fri Dec 25 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.49.6-1
+- BelfalasExportBridge, QA P0 audit/data/exec fixes, Secret portal, aarch64 AUR, COMPLIANCE.md
+
 * Fri Dec 25 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.49.5-1
 - CSS custom properties cleanup and GNOME 51 packaging refresh
 
