@@ -2,6 +2,56 @@
 
 All notable changes to **Imladris** are documented in this file.
 
+## [0.50.1] - 2026-12-28
+
+### Added
+- **Lean 4 & 2D/3D Geometry Studio:**
+  - Added Lean 4 GtkSourceView language spec (`data/language-specs/lean.lang`) with nested block comments, docstrings, `@geom2d:`/`@geom3d:` directives, multiline strings, modern tactics (`simp_all`, `gcongr`, `tauto`, `ring_nf`, `norm_cast`, `push_cast`, `linear_combination`, `exact?`, `apply?`), and `sorry`/`admit` warnings.
+  - Added async `LeanRunner` (`src/runners/LeanRunner.vala`) with `lake env lean` / `~/.elan/bin/lean` discovery, multi-line diagnostics, comment/string-aware `sorry`/`admit` detection, UUID temp files, graceful `SIGTERM` → `SIGKILL` timeout/cancel handling, and UTF-8-safe 256 KiB output capping.
+  - Added `LeanGeometryEngine` (`src/core/LeanGeometryEngine.vala`) with safe recursive-descent expression evaluation, log-space `tpdf`/`chi2pdf`, `normalpdf`/`bivnorm`, removable-singularity `sinc`, scale-aware numerical derivatives, discontinuity-flagging Simpson's rule integration, and 12 presets across Mathematics, Physics, and Statistics.
+  - Added `LeanGeometryDialog` (`src/ui/LeanGeometryDialog.vala`) with 2D Cairo plotting (asymptote-breaking shading, tangent overlay, parameter sliders), interactive 3D surface orbit/zoom viewer, live Lean 4 verifier panel, and **SVG/PDF export** via `Cairo.SvgSurface` / `Cairo.PdfSurface`.
+- **Unified Outbound Network Firewall (`src/core/EgressGuard.vala`):**
+  - Centralized `Air-Gapped Mode`, `PHI Data Lock`, loopback validation, same-origin comparison, and safe origin-bound API-key attachment checks across Galaxy, Yavanna, AlphaFold, Structure 3D, Cytoscape CyREST, and Database services.
+- **Expert Audit Reports (`docs/audits/`):**
+  - Added the consolidated multi-domain publication audit and cut-list/market-killer strategy reports covering Informatics, Mathematics, Natural Sciences, Physics, Bioinformatics, Biology, Chemistry, CRA/Clinical Compliance, and Academic Publication.
+
+### Security & Clinical Compliance
+- **ALCOA+ v3 & 21 CFR Part 11 Hardening (`src/qual/QualDatabase.vala`):** Added `prev_hash` and `entry_hash` SHA-256 hash chaining on `audit_log` with schema v3 migration and `verify_audit_chain()`, rejected empty `user_id` fallbacks, made `adjudicate_ai_suggestion()` atomic inside `BEGIN IMMEDIATE` with `AND status = 'Pending Review'`, and moved audited `get_*()` reads inside transactions.
+- **PHI & AI Egress Gate (`src/ui/qual/QualWorkbenchPanel.vala`, `src/services/HistoryManager.vala`):** Blocked remote AI coding when `phi_data_lock` or `is_airgapped()` is enabled, added HIPAA Safe Harbor pre-flight regex scanning (SSN, MRN, email, phone, DOB-like dates) with confirmation dialog, and suppressed `.Rhistory` disk writes under PHI/air-gapped lock.
+- **Database Hardening (`src/services/DatabaseService.vala`, `src/ui/DatabaseManagerWindow.vala`):** Tightened SQL read-only enforcement (blocking `INSTALL`/`LOAD`/`PRAGMA`/`VACUUM`/`CALL`/`EXEC` after comment/literal stripping), disabled DuckDB external access when air-gapped/PHI-locked, emitted `read_only=True` in Python DuckDB chunks, switched audit logging to `Json.Builder`, added Port/SSL/validation fields to remote DB creation, and fixed `"duckdb-workspace"` profile lookup.
+- **Galaxy & Structural Biology Security:** Restricted Galaxy `x-api-key` attachment to same-origin HTTPS/loopback requests, allowlisted structural hosts in `Structure3DWindow`, and paused idle CyREST localhost polling when Air-Gapped.
+
+### Fixed
+- **Data Safety & Publication Exports:**
+  - `notebook_serializer.vala`: Preserved fenced code examples inside marked Markdown cells on `.ipynb` round-trip, added full JSON null/node-type guards, and validated `execution_count` ints.
+  - `ExportService.vala`: Routed `.rtf → .docx` through headless LibreOffice to preserve formatting, cleaned up `_files/` and LaTeX aux dirs in `export_to_docx`, warned on LaTeX → Typst fallback, and removed dead `cli_attempted`.
+  - `export_native.c`: Resolved relative `bibliography:` against source directory, stripped quotes, added `g_utf8_make_valid` in display math, supported `~~~` fences, flushed unclosed `$$` at EOF, and rendered numbered lists.
+  - `WebSyncService.vala`: Refused `pull_remote_document_async()` when `pending_commits.size > 0` to prevent wiping unpushed offline commits, and added null/type-safe JSON helpers in `load_links_from_disk()`.
+  - `BelfalasExportBridge.vala`: Reused `FrontmatterParser.split_frontmatter()` in `SYMPOSIUM_POSTER` and `SLIDE_DECK` extraction.
+- **Biostatistics & Clinical Templates:**
+  - `ClinicalBiostatsPopover.vala`: Fixed crashing R Bayesian triangulation query (`spans`, `file_path`, workspace `.imladris-qual.db`) and corrected SAP Survival attrition wording + t-test normal-approx note.
+  - `QualStatsEngine.vala` / `scripts/qual_stats.R`: Handled prevalence paradox (`pe == 1.0`), set unimplemented weighted-kappa `p_value = NaN`, aligned unconditional vs. conditional MLE OR labeling, warned when `irr` is missing, and filtered `na.omit()` before `kappam.fleiss`.
+  - `BiostatDashboard.vala`: Displayed Haldane–Anscombe 95% OR confidence intervals alongside odds ratios.
+  - Replaced silent `catch {}` blocks with visible error toasts across `QualWorkbenchPanel`, `EvidenceMatrixView`, and `QualGraphView`; added truncation notice at 100 audit rows; renamed unauthenticated `"Blinded"` toggle to `"Coder Filter"` in `CodebookSidebar.vala`.
+- **Bioinformatics, Chemistry & Structure 3D:**
+  - `BioEntityPopover.vala`: Implemented SantaLucia (1998) nearest-neighbor `Tm` with monovalent salt correction and escaped Markdown link text.
+  - `AlphaFoldBridgePopover.vala`: Guarded empty `pae_doc_url`, cached downloads in `./data/alphafold/`, and updated default AFDB version to `6`.
+  - `Structure3DWindow.vala`: Added `MODEL`/`ENDMDL`, `altLoc`, and `chain_id` backbone separation, respected `prefers-reduced-motion`, and stopped spinning `requestAnimationFrame` when idle.
+  - `NetworkSerializers.vala` / `NetworkBuilder.vala`: Replaced substring GraphML parser with `GLib.MarkupParseContext` and added `light_theme` print-journal SVG export option.
+  - `galaxy_chunk_generator.vala`: Supported `dataset_collection` `download_url`, sanitized extensions, emitted `history_name` while preserving `# History ID:`, and removed unused `import io`.
+- **Citations, LaTeX, Review Comments & Editor:**
+  - `DoiBibService.vala` / `ZoteroService.vala` / `CitationCompletionProvider.vala`: Double-braced PubMed titles, made citekey dedup case-insensitive, normalized DOI prefixes, expanded Crossref types, guarded Better BibTeX `date-parts` types, replaced naive `.bib` regex with brace-depth scanning, and extended email trigger guards.
+  - `ReviewCommentService.vala` / `ReviewCommentsPanel.vala`: Keyed gutter marks by `thread_id` (`HashMap`) to prevent orphan icons, toggled `"accent"` CSS in-place without wiping reply inputs, and passed manuscript basename to rebuttal export.
+  - `LatexBuildRunner.vala` / `QuartoExportEngine.vala` / `LatexTemplates.vala`: Matched LuaLaTeX detection, ran `biber`/`bibtex` whenever `.bcf`/`.aux` exists, parsed missing LaTeX `.cls`/`.sty` files for TinyTeX healing, added `\usepackage{siunitx}` to all 10 publisher templates, fixed `nature` `mhchem [version=4]`, dropped redundant `acmart` packages, and aligned `revtex4-2` fallback.
+  - `RtfCodec.vala`, `InlineChunkOutputWidget.vala`, `MediaHelper.vala`, `GitHubPublishDialog.vala`, `frontmatter_parser.vala`, `TypeScriptRunner.vala`, `GitService.vala`, `LspClient.vala`, `ChunkParser.vala`, `EnvDiscovery.vala`, `DataGridViewer.vala`, `MathChemEngine.vala`, `MathChemEditorDialog.vala`, `quarto.lang`, `rmd.lang`, `elrond-chat.css`, `ElrondChatWidgets.vala`: Implemented all audit fixes including warning cleanups, European decimal comma handling, debounced preview, Lean/`texlab`/`tsserver` LSP detection, space-safe Conda discovery, and UTF-8 truncation backoff.
+- **AppStream & Packaging:** Updated `data/io.github.Antux912012.Imladris.metainfo.xml` with all 11 real `v0.50` screenshots and bumped all packaging manifests (`meson.build`, `snapcraft.yaml`, `flake.nix`, `PKGBUILD`, `.SRCINFO`, `APKBUILD`, `imladris.spec`, Flatpak manifest) to `0.50.1`.
+
+## [0.50.0] - 2026-12-28
+
+### Added & Fixed
+- Deep UI/UX, scientific execution, and IDE polish release: fixed Elrond AI empty-pane clipping and context chip gating, added empty state Stack to Environment pane, stripped raw Mermaid bracket syntax from Studio labels, neutralized System Environment status styling, fixed Focus Mode / F1 / Comment shortcut bindings, guarded `renv` and sandbox `pip` installs, added Python 3.9–3.11 and pandas 3.0 compatibility to `DataGridViewer`, split `GitPanel` read/write cancellables, buffered PTY multi-byte UTF-8 and NUL bytes, debounced Galaxy keyring saves, fixed RMarkdown chunk header parsing, and preserved subdirectories under Quarto `output-dir`.
+- Added `AGENTS.md`, `packaging/APKBUILD`, and 11 real `1100×760` screenshots under `data/screenshots/v0.50/`.
+
 ## [0.49.0] - 2026-12-16
 
 ### Added & Fixed

@@ -49,6 +49,7 @@ namespace Imladris.UI {
             Object (orientation: Gtk.Orientation.VERTICAL, spacing: 0);
             this.code_text = code;
             this.add_css_class ("elrond-code-block");
+            this.overflow = Gtk.Overflow.HIDDEN;
             this.margin_top = 4;
             this.margin_bottom = 4;
 

@@ -124,7 +124,9 @@ namespace Imladris.Runners {
             try { GLib.FileUtils.get_contents (tex_path, out tex_src); } catch (GLib.Error e) {}
 
             if (engine == "latexmk") {
-                string latexmk_mode = (tex_src.contains ("fontspec") || tex_src.contains ("unicode-math") || tex_src.contains ("\\setmainfont")) ? "-xelatex" : "-pdf";
+                bool needs_lualatex = tex_src.contains ("luacode") || tex_src.contains ("\\directlua") || tex_src.contains ("luatexbase");
+                bool needs_xelatex = tex_src.contains ("fontspec") || tex_src.contains ("unicode-math") || tex_src.contains ("\\setmainfont");
+                string latexmk_mode = needs_lualatex ? "-lualatex" : (needs_xelatex ? "-xelatex" : "-pdf");
                 exit_code = yield run_tex_cmd (
                     "latexmk",
                     { latexmk_mode, "-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", "-synctex=1", base_name },
@@ -157,7 +159,7 @@ namespace Imladris.Runners {
                 }
                 bool needs_biber = GLib.FileUtils.test (bcf_path, GLib.FileTest.EXISTS);
                 bool needs_bibtex = !needs_biber && aux_txt.contains ("\\bibdata{");
-                if (exit_code == 0 && (needs_biber || needs_bibtex)) {
+                if (needs_biber || needs_bibtex) {
                     string bib_tool = needs_biber ? "biber" : "bibtex";
                     string bib_out;
                     int bib_rc = yield run_tex_cmd (bib_tool, { stem }, work_dir, cancellable, out bib_out);

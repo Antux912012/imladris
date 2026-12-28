@@ -148,6 +148,10 @@ namespace Imladris.Services {
         }
 
         private async void append_to_rhistory_async (string command) {
+            var settings = Core.SettingsManager.get_default ();
+            if (settings.phi_data_lock || settings.is_airgapped ()) {
+                return;
+            }
             string cwd = PersistentSessionManager.get_default ().current_working_dir;
             if (cwd.length == 0 || !FileUtils.test (cwd, FileTest.IS_DIR)) return;
 

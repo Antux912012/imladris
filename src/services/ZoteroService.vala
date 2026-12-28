@@ -41,7 +41,6 @@ namespace Imladris.Services {
         private static GLib.Regex? reg_year_cache = null;
         private static GLib.Regex? reg_yaml_cache = null;
         private static GLib.Regex? reg_bib_check_cache = null;
-        private static GLib.Regex? reg_entry_cache = null;
 
         public ZoteroService () {
             session = new Soup.Session () {
@@ -230,7 +229,20 @@ namespace Imladris.Services {
                                             if (row0_node.get_node_type () == Json.NodeType.ARRAY) {
                                                 var row0 = row0_node.get_array ();
                                                 if (row0.get_length () > 0) {
-                                                    year = row0.get_int_element (0).to_string ();
+                                                    var yr_node = row0.get_element (0);
+                                                    if (yr_node != null && !yr_node.is_null () && yr_node.get_node_type () == Json.NodeType.VALUE) {
+                                                        if (yr_node.get_value_type () == typeof (string)) {
+                                                            string? ys = yr_node.get_string ();
+                                                            if (ys != null && ys.strip ().length > 0) {
+                                                                year = ys.strip ();
+                                                            }
+                                                        } else {
+                                                            int64 yr = yr_node.get_int ();
+                                                            if (yr > 0) {
+                                                                year = yr.to_string ();
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
@@ -466,37 +478,76 @@ namespace Imladris.Services {
         }
 
         /**
-         * Lightweight offline .bib parser fallback when Zotero is closed.
+         * Lightweight brace-depth-aware offline .bib parser fallback when Zotero is closed.
          */
         public Gee.ArrayList<CitationItem> search_offline_bib (string query, string bib_content) {
             var entries = new Gee.ArrayList<CitationItem> ();
-            try {
-                if (reg_entry_cache == null) {
-                    reg_entry_cache = new Regex ("@([a-zA-Z]+)\\s*\\{\\s*([^,\\s]+)\\s*,([\\s\\S]*?)(?=\\r?\\n\\s*@[a-zA-Z]+\\s*\\{|\\s*$)");
+            string lower_q = query.down ();
+            int len = bib_content.length;
+            int i = 0;
+
+            while (i < len) {
+                int at_pos = bib_content.index_of_char ('@', i);
+                if (at_pos < 0) break;
+
+                // Read entry type immediately following '@'
+                int t_start = at_pos + 1;
+                int p = t_start;
+                while (p < len && ((bib_content[p] >= 'a' && bib_content[p] <= 'z') || (bib_content[p] >= 'A' && bib_content[p] <= 'Z'))) {
+                    p++;
                 }
-                MatchInfo mi;
-                string lower_q = query.down ();
+                if (p == t_start) {
+                    i = at_pos + 1;
+                    continue;
+                }
+                string entry_type = bib_content.substring (t_start, p - t_start).down ();
+                while (p < len && bib_content[p].isspace ()) p++;
+                if (p >= len || bib_content[p] != '{') {
+                    i = p + 1;
+                    continue;
+                }
 
-                if (reg_entry_cache.match (bib_content, 0, out mi)) {
-                    while (mi.matches ()) {
-                        string citekey = mi.fetch (2).strip ();
-                        string body = mi.fetch (3);
-
-                        string title = extract_bib_field (body, "title") ?? "Untitled";
-                        string authors = extract_bib_field (body, "author") ?? "Unknown Author";
-                        string year = extract_bib_field (body, "year") ?? "n.d.";
-
-                        title = title.replace ("{", "").replace ("}", "");
-                        authors = authors.replace ("{", "").replace ("}", "");
-
-                        string searchable = @"$citekey $title $authors $year".down ();
-                        if (lower_q == "" || lower_q in searchable) {
-                            entries.add (new CitationItem (citekey, title, authors, year, null, "local-bib"));
-                        }
-                        mi.next ();
+                // Brace-depth-aware scan for matching closing '}'
+                int open_brace = p;
+                int depth = 1;
+                p++;
+                while (p < len && depth > 0) {
+                    char c = bib_content[p];
+                    if (c == '\\' && p + 1 < len) {
+                        p += 2;
+                        continue;
                     }
+                    if (c == '{') depth++;
+                    else if (c == '}') depth--;
+                    p++;
                 }
-            } catch (RegexError e) {}
+                int close_brace = (depth == 0) ? (p - 1) : len;
+                i = p;
+
+                if (entry_type == "comment" || entry_type == "preamble" || entry_type == "string") {
+                    continue;
+                }
+
+                string inner = bib_content.substring (open_brace + 1, close_brace - open_brace - 1);
+                int comma = inner.index_of_char (',');
+                if (comma < 0) continue;
+
+                string citekey = inner.substring (0, comma).strip ();
+                string body = inner.substring (comma + 1);
+                if (citekey.length == 0) continue;
+
+                string title = extract_bib_field (body, "title") ?? "Untitled";
+                string authors = extract_bib_field (body, "author") ?? "Unknown Author";
+                string year = extract_bib_field (body, "year") ?? "n.d.";
+
+                title = title.replace ("{", "").replace ("}", "");
+                authors = authors.replace ("{", "").replace ("}", "");
+
+                string searchable = @"$citekey $title $authors $year".down ();
+                if (lower_q == "" || lower_q in searchable) {
+                    entries.add (new CitationItem (citekey, title, authors, year, null, "local-bib"));
+                }
+            }
             return entries;
         }
 

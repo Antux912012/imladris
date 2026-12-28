@@ -29,12 +29,18 @@ namespace Imladris.Qual {
             return sb.str;
         }
 
+        public static bool verify_excerpt_hash (string excerpt, string expected_sha256) {
+            if (excerpt == "" || expected_sha256 == "") return false;
+            return compute_sha256 (excerpt) == expected_sha256;
+        }
+
         public static SdvStatus verify_span_sdv (QualSpan span, string doc_text) {
             if (span.source_sha256 == "") return SdvStatus.UNVERIFIED;
             string current_slice = extract_lines_slice (doc_text, span.line_start, span.line_end);
-            if (current_slice == "") return SdvStatus.MODIFIED;
-            string current_hash = compute_sha256 (current_slice);
-            return (current_hash == span.source_sha256) ? SdvStatus.VERIFIED : SdvStatus.MODIFIED;
+            if (current_slice != "" && compute_sha256 (current_slice) == span.source_sha256) {
+                return SdvStatus.VERIFIED;
+            }
+            return SdvStatus.MODIFIED;
         }
 
         private class ProtectedRange {

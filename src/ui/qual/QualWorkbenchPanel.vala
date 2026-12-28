@@ -315,6 +315,12 @@ namespace Imladris.UI.Qual {
             }
             if (a_shown == 0) {
                 audit_list.append (new Adw.ActionRow () { title = "No audit records for active filter", subtitle = "All span, memo, query, and AI adjudication actions are logged here." });
+            } else if (logs.size == 100) {
+                audit_list.append (new Adw.ActionRow () {
+                    use_markup = false,
+                    title = "Showing latest 100 audit records",
+                    subtitle = "Use Export CSV to inspect up to 5,000 append-only ALCOA+ audit entries."
+                });
             }
 
             clear_listbox (ai_queue_list);
@@ -396,10 +402,58 @@ namespace Imladris.UI.Qual {
             }
         }
 
+        private static string? scan_potential_phi (string text) {
+            try {
+                var findings = new Gee.ArrayList<string> ();
+                var rx_ssn = new GLib.Regex ("\\b\\d{3}-\\d{2}-\\d{4}\\b");
+                if (rx_ssn.match (text)) findings.add ("SSN-like pattern");
+                var rx_mrn = new GLib.Regex ("\\b(MRN|Medical\\s*Record)\\s*[:#]?\\s*[A-Za-z0-9-]{5,}\\b", GLib.RegexCompileFlags.CASELESS);
+                if (rx_mrn.match (text)) findings.add ("MRN-like identifier");
+                var rx_email = new GLib.Regex ("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
+                if (rx_email.match (text)) findings.add ("email address");
+                var rx_phone = new GLib.Regex ("\\b(?:\\+?1[-.\\s]?)?\\(?\\d{3}\\)?[-.\\s]\\d{3}[-.\\s]\\d{4}\\b");
+                if (rx_phone.match (text)) findings.add ("phone number");
+                var rx_dob = new GLib.Regex ("\\b(DOB|Date\\s*of\\s*Birth|born)\\s*[:#]?\\s*\\d{1,4}[-/]\\d{1,2}[-/]\\d{1,4}\\b", GLib.RegexCompileFlags.CASELESS);
+                if (rx_dob.match (text)) findings.add ("DOB-like date");
+                if (findings.size == 0) return null;
+                return string.joinv (", ", findings.to_array ());
+            } catch (GLib.RegexError e) {
+                GLib.warning ("PHI regex scan failed: %s", e.message);
+                return null;
+            }
+        }
+
         private async void run_elrond_coding_async () {
             string doc_text = doc_page.get_clean_source_text ();
             if (doc_text.strip () == "") return;
             string fpath = doc_page.file_location != null ? (doc_page.file_location.get_path () ?? "untitled.qmd") : "untitled.qmd";
+
+            var settings = Core.SettingsManager.get_default ();
+            if (settings.phi_data_lock || settings.is_airgapped ()) {
+                if (main_window != null) {
+                    main_window.show_toast ("Blocked Elrond AI coding: PHI Data Lock or Air-Gapped Mode is active");
+                }
+                GLib.warning ("Elrond AI qualitative coding blocked by PHI Data Lock / Air-Gapped policy.");
+                return;
+            }
+
+            string? phi_hits = scan_potential_phi (doc_text);
+            if (phi_hits != null) {
+                var dlg = new Adw.AlertDialog (
+                    "Potential PHI / Identifiers Detected",
+                    @"HIPAA Safe Harbor pre-flight scan detected: $(phi_hits).\n\nSending de-identified text is strongly recommended. Proceed with Elrond AI coding anyway?"
+                );
+                dlg.add_response ("cancel", "Cancel");
+                dlg.add_response ("proceed", "Send Anyway");
+                dlg.set_default_response ("cancel");
+                dlg.set_response_appearance ("proceed", Adw.ResponseAppearance.DESTRUCTIVE);
+                try {
+                    string resp_id = yield dlg.choose ((Gtk.Widget?) main_window ?? this, null);
+                    if (resp_id != "proceed") return;
+                } catch (GLib.Error e) {
+                    return;
+                }
+            }
 
             var ai = new AiClient ();
             string sys_p = ElrondQualCodingBridge.build_system_prompt (service.active_profile);
@@ -496,7 +550,14 @@ namespace Imladris.UI.Qual {
                         GLib.FileUtils.set_contents (f.get_path (), service.db.export_audit_csv (5000));
                         if (main_window != null) main_window.show_toast ("Exported ALCOA+ audit trail CSV");
                     }
-                } catch (GLib.Error e) {}
+                } catch (GLib.Error e) {
+                    if (!e.matches (Gtk.DialogError.quark (), Gtk.DialogError.DISMISSED)) {
+                        if (main_window != null) {
+                            main_window.show_toast (@"Audit CSV export failed: $(e.message)");
+                        }
+                        GLib.warning ("Audit CSV export failed: %s", e.message);
+                    }
+                }
             });
         }
 

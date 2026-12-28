@@ -76,6 +76,7 @@ namespace Imladris.Services {
      */
     public class GitService : GLib.Object {
         private const uint DEFAULT_TIMEOUT_SECONDS = 30;
+        private const size_t MAX_DIFF_BYTES = 2 * 1024 * 1024; // 2 MiB
 
         private static GitService? _instance = null;
 
@@ -109,11 +110,12 @@ namespace Imladris.Services {
                 launcher.set_cwd (cwd);
             }
 
-            string[] argv = new string[args.length + 1];
-            argv[0] = "git";
+            string[] raw_argv = new string[args.length + 1];
+            raw_argv[0] = "git";
             for (int i = 0; i < args.length; i++) {
-                argv[i + 1] = args[i];
+                raw_argv[i + 1] = args[i];
             }
+            string[] argv = Core.HostBridge.wrap_command (raw_argv, cwd);
 
             GLib.Subprocess proc;
             try {
@@ -211,14 +213,12 @@ namespace Imladris.Services {
                         string path_pair = fields[9];
                         int tab_idx = path_pair.index_of_char ('\t');
                         string path = tab_idx >= 0 ? path_pair.substring (0, tab_idx) : path_pair;
-                        status.files.add (new GitFileStatus (
-                            path,
-                            idx,
-                            wt,
-                            idx != ".",
-                            false,
-                            false
-                        ));
+                        if (idx != "." && wt != ".") {
+                            status.files.add (new GitFileStatus (path, idx, ".", true, false, false));
+                            status.files.add (new GitFileStatus (path, ".", wt, false, false, false));
+                        } else {
+                            status.files.add (new GitFileStatus (path, idx, wt, idx != ".", false, false));
+                        }
                     }
                 } else if (line.has_prefix ("u ")) {
                     string[] fields = line.split (" ", 11);
@@ -311,7 +311,17 @@ namespace Imladris.Services {
             string out_str;
             string err_str;
             bool ok = yield run_git_async (repo_root, args, cancellable, out out_str, out err_str);
-            return ok ? out_str : "";
+            if (!ok) {
+                return "";
+            }
+            if ((size_t) out_str.length > MAX_DIFF_BYTES) {
+                size_t cut = MAX_DIFF_BYTES;
+                while (cut > 0 && (out_str[(long) cut] & 0xC0) == 0x80) {
+                    cut--;
+                }
+                return out_str.substring (0, (long) cut) + "\n[Diff truncated at 2 MiB]";
+            }
+            return out_str;
         }
 
         private async bool run_git_checked_async (

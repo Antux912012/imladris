@@ -235,30 +235,36 @@ namespace Imladris.Services {
                 var root = parser.get_root ();
                 if (root == null || root.get_node_type () != Json.NodeType.OBJECT) return null;
                 var root_obj = root.get_object ();
-                if (!root_obj.has_member ("result")) return null;
-                var res_obj = root_obj.get_object_member ("result");
-                if (!res_obj.has_member (pmid)) return null;
-                var art = res_obj.get_object_member (pmid);
+                if (!root_obj.has_member ("result") || root_obj.get_null_member ("result")) return null;
+                var res_node = root_obj.get_member ("result");
+                if (res_node.get_node_type () != Json.NodeType.OBJECT) return null;
+                var res_obj = res_node.get_object ();
+                if (!res_obj.has_member (pmid) || res_obj.get_null_member (pmid)) return null;
+                var art_node = res_obj.get_member (pmid);
+                if (art_node.get_node_type () != Json.NodeType.OBJECT) return null;
+                var art = art_node.get_object ();
 
-                string title = art.has_member ("title") ? (art.get_string_member ("title") ?? "").strip () : "";
+                string title = (get_json_str (art, "title") ?? "").strip ();
                 if (title.has_suffix (".")) title = title.substring (0, title.length - 1).strip ();
-                string journal = art.has_member ("fulljournalname") ? (art.get_string_member ("fulljournalname") ?? "") :
-                                 (art.has_member ("source") ? (art.get_string_member ("source") ?? "") : "");
-                string pubdate = art.has_member ("pubdate") ? (art.get_string_member ("pubdate") ?? "") : "";
+                string journal = get_json_str (art, "fulljournalname") ??
+                                 get_json_str (art, "source") ?? "";
+                string pubdate = get_json_str (art, "pubdate") ?? "";
                 string year = pubdate.length >= 4 ? pubdate.substring (0, 4) : "n.d.";
-                string volume = art.has_member ("volume") ? (art.get_string_member ("volume") ?? "") : "";
-                string issue = art.has_member ("issue") ? (art.get_string_member ("issue") ?? "") : "";
-                string pages = art.has_member ("pages") ? (art.get_string_member ("pages") ?? "") : "";
+                string volume = get_json_str (art, "volume") ?? "";
+                string issue = get_json_str (art, "issue") ?? "";
+                string pages = get_json_str (art, "pages") ?? "";
 
                 var authors_list = new StringBuilder ();
                 string first_author = "pmid";
-                if (art.has_member ("authors") && art.get_member ("authors").get_node_type () == Json.NodeType.ARRAY) {
+                if (art.has_member ("authors") && !art.get_null_member ("authors") && art.get_member ("authors").get_node_type () == Json.NodeType.ARRAY) {
                     var arr = art.get_array_member ("authors");
                     for (uint i = 0; i < arr.get_length (); i++) {
-                        var aobj = arr.get_object_element (i);
-                        string name = aobj.has_member ("name") ? (aobj.get_string_member ("name") ?? "") : "";
+                        var a_node = arr.get_element (i);
+                        if (a_node == null || a_node.is_null () || a_node.get_node_type () != Json.NodeType.OBJECT) continue;
+                        var aobj = a_node.get_object ();
+                        string name = get_json_str (aobj, "name") ?? "";
                         if (name == "") continue;
-                        if (i == 0) {
+                        if (authors_list.len == 0) {
                             string[] np = name.split (" ");
                             first_author = np.length > 0 ? np[0].down () : "pmid";
                         } else {
@@ -269,7 +275,7 @@ namespace Imladris.Services {
                 }
 
                 string doi_val = "";
-                if (art.has_member ("articleids") && art.get_member ("articleids").get_node_type () == Json.NodeType.ARRAY) {
+                if (art.has_member ("articleids") && !art.get_null_member ("articleids") && art.get_member ("articleids").get_node_type () == Json.NodeType.ARRAY) {
                     var ids = art.get_array_member ("articleids");
                     for (uint i = 0; i < ids.get_length (); i++) {
                         var id_node = ids.get_element (i);
@@ -289,7 +295,7 @@ namespace Imladris.Services {
                 var sb = new StringBuilder ();
                 sb.append_printf ("@article{%s,\n", cite_key);
                 if (authors_list.len > 0) sb.append_printf ("  author = {%s},\n", escape_bib_value (authors_list.str));
-                if (title.length > 0) sb.append_printf ("  title = {%s},\n", escape_bib_value (title));
+                if (title.length > 0) sb.append_printf ("  title = {{%s}},\n", escape_bib_value (title));
                 if (journal.length > 0) sb.append_printf ("  journal = {%s},\n", escape_bib_value (journal));
                 sb.append_printf ("  year = {%s},\n", year);
                 if (volume.length > 0) sb.append_printf ("  volume = {%s},\n", volume);
@@ -505,6 +511,18 @@ namespace Imladris.Services {
             return bib_entry.substring (0, brace + 1) + new_key + bib_entry.substring (comma);
         }
 
+        private static string normalize_doi_value (string raw) {
+            string d = raw.strip ().down ();
+            string[] prefixes = { "https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "http://dx.doi.org/", "doi:" };
+            foreach (string p in prefixes) {
+                if (d.has_prefix (p)) {
+                    d = d.substring (p.length).strip ();
+                    break;
+                }
+            }
+            return d;
+        }
+
         private static string? extract_bib_doi (string bib_entry) {
             try {
                 if (doi_field_regex == null) {
@@ -512,7 +530,7 @@ namespace Imladris.Services {
                 }
                 GLib.MatchInfo mi;
                 if (doi_field_regex.match (bib_entry, 0, out mi)) {
-                    return mi.fetch (1).strip ().down ();
+                    return normalize_doi_value (mi.fetch (1));
                 }
             } catch (GLib.RegexError e) {}
             return null;
@@ -521,15 +539,15 @@ namespace Imladris.Services {
         private static bool bib_has_citekey (string bib_content, string key) {
             try {
                 string escaped = GLib.Regex.escape_string (key);
-                var reg = new GLib.Regex (@"^\\s*@[a-zA-Z]+\\s*\\{\\s*$(escaped)\\s*,", GLib.RegexCompileFlags.MULTILINE);
+                var reg = new GLib.Regex (@"^\\s*@[a-zA-Z]+\\s*\\{\\s*$(escaped)\\s*,", GLib.RegexCompileFlags.MULTILINE | GLib.RegexCompileFlags.CASELESS);
                 return reg.match (bib_content);
             } catch (GLib.RegexError e) {
-                return bib_content.contains (@"{$key,");
+                return bib_content.down ().contains (@"{$(key.down ()),");
             }
         }
 
         private static string? find_citekey_by_doi (string bib_content, string target_doi) {
-            string lower_target = target_doi.strip ().down ();
+            string lower_target = normalize_doi_value (target_doi);
             string normalized = "\n" + bib_content.replace ("\r\n", "\n");
             string[] chunks = normalized.split ("\n@");
             foreach (string raw_chunk in chunks) {
@@ -547,8 +565,12 @@ namespace Imladris.Services {
             switch (cr_type) {
                 case "journal-article":     return "article";
                 case "proceedings-article": return "inproceedings";
-                case "book":                return "book";
+                case "book":
+                case "monograph":           return "book";
                 case "book-chapter":        return "incollection";
+                case "proceedings":         return "proceedings";
+                case "dissertation":        return "phdthesis";
+                case "dataset":
                 case "posted-content":      return "misc";
                 case "report":
                 case "working-paper":       return "techreport";

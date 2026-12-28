@@ -134,14 +134,15 @@ namespace Imladris.Qual {
 
             double po = diag / dn;
             double pe = pe_num;
-            double kappa = (1.0 - pe).abs () < 1e-15 ? 1.0 : (po - pe) / (1.0 - pe);
+            bool prevalence_paradox = (1.0 - pe).abs () < 1e-15;
+            double kappa = prevalence_paradox ? (po == 1.0 ? 1.0 : double.NAN) : (po - pe) / (1.0 - pe);
 
             // Fleiss/Cohen null variance for z-statistic (matching R irr::kappa2)
             double denom = (1.0 - pe) * GLib.Math.sqrt (dn);
             double num_var = pe + pe * pe - p3_sum;
             double z = 0.0;
-            double pval = 1.0;
-            if (denom > 1e-15 && num_var > 1e-15) {
+            double pval = (kappa.is_nan () || prevalence_paradox) ? double.NAN : 1.0;
+            if (!kappa.is_nan () && !prevalence_paradox && denom > 1e-15 && num_var > 1e-15) {
                 double se0 = GLib.Math.sqrt (num_var) / denom;
                 z = kappa / se0;
                 pval = GLib.Math.erfc (z.abs () / GLib.Math.SQRT2);
@@ -152,11 +153,11 @@ namespace Imladris.Qual {
             res.expected_agreement = pe;
             res.z_score = z;
             res.p_value = pval;
-            double se1 = (1.0 - pe) > 1e-15 && dn > 0.0
+            double se1 = (!kappa.is_nan () && (1.0 - pe) > 1e-15 && dn > 0.0)
                 ? GLib.Math.sqrt ((po * (1.0 - po)) / (dn * (1.0 - pe) * (1.0 - pe)))
                 : 0.0;
-            res.ci_lower = (kappa - 1.959964 * se1).clamp (-1.0, 1.0);
-            res.ci_upper = (kappa + 1.959964 * se1).clamp (-1.0, 1.0);
+            res.ci_lower = kappa.is_nan () ? double.NAN : (kappa - 1.959964 * se1).clamp (-1.0, 1.0);
+            res.ci_upper = kappa.is_nan () ? double.NAN : (kappa + 1.959964 * se1).clamp (-1.0, 1.0);
             res.interpretation = IrrResult.interpret_kappa (kappa);
             return res;
         }
@@ -199,10 +200,13 @@ namespace Imladris.Qual {
                     de_sum += w * (((double) r_sum[i] / dn) * ((double) c_sum[j] / dn));
                 }
             }
-            double kw = de_sum < 1e-15 ? 1.0 : (1.0 - do_sum / de_sum);
+            double kw = de_sum < 1e-15 ? double.NAN : (1.0 - do_sum / de_sum);
             res.statistic = kw;
             res.observed_agreement = 1.0 - do_sum;
             res.expected_agreement = 1.0 - de_sum;
+            // Asymptotic SE / p-value is not yet implemented for weighted kappa;
+            // report NaN so callers never falsely display p = 1.0.
+            res.p_value = double.NAN;
             res.interpretation = IrrResult.interpret_kappa (kw);
             return res;
         }
@@ -600,6 +604,11 @@ namespace Imladris.Qual {
         /**
          * Pairs overlapping spans across coders from the SQLite index to compute workspace IRR
          * (Cohen's Kappa, Fleiss' Kappa / Krippendorff's Alpha) and adjudication diffs.
+         *
+         * Unitization rule (aligned with scripts/qual_stats.R):
+         * Each span is keyed by "<file_path>:<line_start>" (with "#<occ>" suffix when the same
+         * coder applies multiple spans starting on the same line) so paired units match 1:1
+         * between Vala and R verification reports.
          */
         public static void analyze_workspace_irr (
             Gee.ArrayList<QualSpan> all_spans,
@@ -794,7 +803,7 @@ namespace Imladris.Qual {
             );
 
             if (enrichments.size > 0) {
-                sb.append ("| Code Pair ($A \\times B$) | Co-Occurs ($a$) | Odds Ratio | Fisher Exact $p$ | BH FDR $q$ | $\\chi^2$ Statistic |\n");
+                sb.append ("| Code Pair ($A \\times B$) | Co-Occurs ($a$) | Sample OR (Unconditional) | Fisher Exact $p$ | BH FDR $q$ | $\\chi^2$ Statistic |\n");
                 sb.append ("| :--- | ---: | ---: | ---: | ---: | ---: |\n");
                 int max_rows = int.min (10, enrichments.size);
                 for (int i = 0; i < max_rows; i++) {
@@ -805,6 +814,7 @@ namespace Imladris.Qual {
                         e.code_a, e.code_b, e.a_both, or_str, e.fisher_p_two_sided, e.fisher_q_bh, e.chi2_stat
                     );
                 }
+                sb.append ("\n> *Note:* Sample OR above is the unconditional cross-product ratio $(ad)/(bc)$, whereas R's `stats::fisher.test()` reports the conditional MLE odds ratio.\n");
                 sb.append ("\n: Inter-rater reliability and Fisher's Exact code co-occurrence enrichment {#tbl-qual-biostats}\n\n");
             }
             return sb.str;
@@ -817,7 +827,9 @@ namespace Imladris.Qual {
             if (!GLib.FileUtils.test (script_path, GLib.FileTest.EXISTS)) {
                 try {
                     GLib.FileUtils.set_contents (script_path, get_reference_r_script ());
-                } catch (GLib.Error e) {}
+                } catch (GLib.Error e) {
+                    GLib.warning ("Failed to write qual_stats.R to %s: %s", script_path, e.message);
+                }
             }
             return script_path;
         }
@@ -841,17 +853,26 @@ spans <- DBI::dbReadTable(con, "spans")
 spans <- spans[!is.na(spans$coder_id) & nzchar(spans$coder_id) & !is.na(spans$code_id) & nzchar(spans$code_id), , drop = FALSE]
 cat(sprintf("Loaded %d qualitative spans across %d coders.\n", nrow(spans), length(unique(spans$coder_id))))
 
-if (nrow(spans) > 0 && length(unique(spans$coder_id)) >= 2 && requireNamespace("irr", quietly = TRUE)) {
-  occ <- ave(seq_len(nrow(spans)), paste(spans$coder_id, spans$file_path, spans$line_start, sep = "|"), FUN = seq_along) - 1L
-  spans$unit <- ifelse(occ == 0L, paste(spans$file_path, spans$line_start, sep = ":"), sprintf("%s:%d#%d", spans$file_path, spans$line_start, occ))
-  mat_df <- reshape(spans[, c("unit", "coder_id", "code_id")], idvar = "unit", timevar = "coder_id", direction = "wide")
-  if (ncol(mat_df) >= 3) {
-    rating_mat <- t(as.matrix(mat_df[, -1, drop = FALSE]))
-    ka <- irr::kripp.alpha(rating_mat, method = "nominal")
-    cat(sprintf("Krippendorff's alpha (nominal): %.6f (units = %d, raters = %d)\n", ka$value, ka$subjects, ka$raters))
-    if (nrow(rating_mat) >= 2) {
-      kf <- irr::kappam.fleiss(t(rating_mat))
-      cat(sprintf("Fleiss' kappa: %.6f (p = %.4g)\n", kf$value, kf$p.value))
+if (nrow(spans) > 0 && length(unique(spans$coder_id)) >= 2) {
+  if (!requireNamespace("irr", quietly = TRUE)) {
+    warning("Package 'irr' is not installed; skipping Krippendorff's alpha and Fleiss' kappa. Install with install.packages('irr').")
+  } else {
+    occ <- ave(seq_len(nrow(spans)), paste(spans$coder_id, spans$file_path, spans$line_start, sep = "|"), FUN = seq_along) - 1L
+    spans$unit <- ifelse(occ == 0L, paste(spans$file_path, spans$line_start, sep = ":"), sprintf("%s:%d#%d", spans$file_path, spans$line_start, occ))
+    mat_df <- reshape(spans[, c("unit", "coder_id", "code_id")], idvar = "unit", timevar = "coder_id", direction = "wide")
+    if (ncol(mat_df) >= 3) {
+      rating_mat <- t(as.matrix(mat_df[, -1, drop = FALSE]))
+      ka <- irr::kripp.alpha(rating_mat, method = "nominal")
+      cat(sprintf("Krippendorff's alpha (nominal): %.6f (units = %d, raters = %d)\n", ka$value, ka$subjects, ka$raters))
+      if (nrow(rating_mat) >= 2) {
+        complete_df <- stats::na.omit(as.data.frame(t(rating_mat)))
+        if (nrow(complete_df) > 0) {
+          kf <- irr::kappam.fleiss(complete_df)
+          cat(sprintf("Fleiss' kappa: %.6f (p = %.4g, complete units = %d)\n", kf$value, kf$p.value, nrow(complete_df)))
+        } else {
+          cat("Fleiss' kappa: skipped (no complete multi-rater units)\n")
+        }
+      }
     }
   }
 }

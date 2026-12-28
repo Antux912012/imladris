@@ -113,7 +113,7 @@ namespace Imladris.Core {
                 sb.append_printf ("# imladris-source: %s\n", source_filename);
                 sb.append_printf ("# imladris-source-sha256: %s\n", digest);
                 sb.append ("---\n\n");
-                sb.append (notebook_content.strip ());
+                sb.append (extract_body (notebook_content).strip ());
                 sb.append ("\n\n---\n\n");
                 sb.append_printf ("> **Reproducibility Provenance** — Generated from `%s` (SHA-256: `%s…`) on %s via Imladris × Belfalas (`%s`).\n",
                     source_filename, short_digest, date_iso, theme.display_name);
@@ -141,8 +141,18 @@ namespace Imladris.Core {
             return sb.str;
         }
 
+        private static string extract_body (string raw) {
+            FrontmatterData? meta;
+            string body;
+            FrontmatterParser.split_frontmatter (raw, out meta, out body);
+            if (body.length >= 3 && (uint8) body[0] == 0xEF && (uint8) body[1] == 0xBB && (uint8) body[2] == 0xBF) {
+                body = body.substring (3);
+            }
+            return body.replace ("\r\n", "\n").replace ("\r", "\n");
+        }
+
         private static string convert_headings_to_slides (string raw) {
-            string body = strip_yaml_frontmatter (raw);
+            string body = extract_body (raw);
             string[] lines = body.split ("\n");
             var out_sb = new StringBuilder ();
             bool in_fence = false;
@@ -163,13 +173,6 @@ namespace Imladris.Core {
                 out_sb.append ("\n");
             }
             return out_sb.str.strip ();
-        }
-
-        private static string strip_yaml_frontmatter (string raw) {
-            if (!raw.has_prefix ("---\n")) return raw;
-            int end_idx = raw.index_of ("\n---\n", 4);
-            if (end_idx < 0) return raw;
-            return raw.substring (end_idx + 5);
         }
 
         public static bool write_export_file (

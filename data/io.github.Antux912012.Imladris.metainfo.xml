@@ -46,24 +46,48 @@
   </categories>
   <screenshots>
     <screenshot type="default">
-      <caption>Four-pane scientific workbench with Quarto editor and live console</caption>
-      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.49.0/data/screenshots/imladris-screenshot.png</image>
+      <caption>Polyglot scientific workbench with editor, live console, and environment inspector</caption>
+      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.50.1/data/screenshots/v0.50/01-workbench.png</image>
     </screenshot>
     <screenshot>
-      <caption>Streamlined welcome screen with Quick Start and project templates</caption>
-      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.49.0/data/screenshots/imladris-welcome.png</image>
+      <caption>Embedded POSIX PTY terminal integrated inside the workbench</caption>
+      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.50.1/data/screenshots/v0.50/02-terminal.png</image>
     </screenshot>
     <screenshot>
-      <caption>Elrond AI Direct Editor Writing with in-place chunk refactoring</caption>
-      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.49.0/data/screenshots/imladris-ai-copilot.png</image>
+      <caption>Command Palette with synchronized keyboard shortcuts</caption>
+      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.50.1/data/screenshots/v0.50/03-command-palette.png</image>
     </screenshot>
     <screenshot>
-      <caption>Workspace and editor layout preferences in Dark mode</caption>
-      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.49.0/data/screenshots/imladris-preferences-workspace.png</image>
+      <caption>Preferences dialog with appearance, workspace, and privacy controls</caption>
+      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.50.1/data/screenshots/v0.50/04-preferences.png</image>
     </screenshot>
     <screenshot>
-      <caption>Appearance preferences with Eye-Friendly reading theme</caption>
-      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.49.0/data/screenshots/imladris-preferences-theming.png</image>
+      <caption>Mermaid Flow Studio for visual flowcharts, mindmaps, and sequence diagrams</caption>
+      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.50.1/data/screenshots/v0.50/05-mermaid-studio.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Natural Math and Chemistry Equation Studio with offline live preview</caption>
+      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.50.1/data/screenshots/v0.50/06-math-chem-studio.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>11-domain offline-first Help and Documentation Hub</caption>
+      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.50.1/data/screenshots/v0.50/07-help-hub.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Panel Manager for toggling and undocking multi-screen workbench panes</caption>
+      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.50.1/data/screenshots/v0.50/08-panel-manager.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Integrated Package Manager ribbon for Python, R, and Bioconductor</caption>
+      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.50.1/data/screenshots/v0.50/09-package-manager.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Compact collapsed ribbon mode for distraction-free scientific writing</caption>
+      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.50.1/data/screenshots/v0.50/10-collapsed-ribbon.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Scientific Toolchain Setup dialog for R, Python, Quarto, and LaTeX</caption>
+      <image>https://raw.githubusercontent.com/Antux912012/imladris/v0.50.1/data/screenshots/v0.50/11-toolchain-setup.png</image>
     </screenshot>
   </screenshots>
   <launchable type="desktop-id">io.github.Antux912012.Imladris.desktop</launchable>
@@ -78,6 +102,11 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.50.1" date="2026-12-28" type="stable">
+      <description>
+        <p>Expert publication audit, security hardening, and Lean 4 Geometry Studio release: adds full Lean 4 syntax/runner and 2D/3D Geometry Studio (with SVG/PDF export), unified EgressGuard enforcing Air-Gapped Mode and PHI Data Lock across Galaxy/Yavanna/AlphaFold/CyREST/DuckDB, ALCOA+ SHA-256 hash-chained audit logs and atomic AI adjudication, HIPAA Safe Harbor pre-flight warning for AI coding, SantaLucia NN oligo Tm, chain/model/altLoc PDB parsing, MarkupParseContext GraphML parser, lossless .ipynb round-trip and RTF-to-DOCX export, source-relative native PDF bibliographies, WebSync pending-commit protection, unified siunitx publisher templates, and publication workflow fixes across Zotero/DOI/Review Comments/LaTeX/Quarto.</p>
+      </description>
+    </release>
     <release version="0.50.0" date="2026-12-28" type="stable">
       <description>
         <p>Deep UI/UX, scientific execution, and IDE polish release: fixes Elrond AI empty-pane clipping and context chip gating, adds empty state Stack to Environment pane, strips raw Mermaid bracket syntax from Studio labels, neutralizes System Environment status styling, fixes Focus Mode / F1 / Comment shortcut bindings, guards renv and sandbox pip installs, adds Python 3.9-3.11 and pandas 3.0 compatibility to DataGridViewer, splits GitPanel read/write cancellables, buffers PTY multi-byte UTF-8 and NUL bytes, debounces Galaxy keyring saves, fixes RMarkdown chunk header parsing, and preserves subdirectories under Quarto output-dir.</p>

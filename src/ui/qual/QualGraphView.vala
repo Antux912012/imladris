@@ -415,7 +415,12 @@ namespace Imladris.UI.Qual {
                         GLib.FileUtils.set_contents (p, payload);
                         if (parent_window != null) parent_window.show_toast (@"Exported $(GLib.Path.get_basename (p))");
                     }
-                } catch (GLib.Error e) {}
+                } catch (GLib.Error e) {
+                    if (!e.matches (Gtk.DialogError.quark (), Gtk.DialogError.DISMISSED)) {
+                        if (parent_window != null) parent_window.show_toast (@"Network export failed: $(e.message)");
+                        GLib.warning ("Network export failed: %s", e.message);
+                    }
+                }
             });
         }
 

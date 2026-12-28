@@ -254,7 +254,14 @@ namespace Imladris.UI.Qual {
                             parent_window.show_toast (@"Exported $(current_rows.size) matrix rows to $(GLib.Path.get_basename (path))");
                         }
                     }
-                } catch (GLib.Error e) {}
+                } catch (GLib.Error e) {
+                    if (!e.matches (Gtk.DialogError.quark (), Gtk.DialogError.DISMISSED)) {
+                        if (parent_window != null) {
+                            parent_window.show_toast (@"Matrix export failed: $(e.message)");
+                        }
+                        GLib.warning ("Evidence matrix export failed: %s", e.message);
+                    }
+                }
             });
         }
     }

@@ -33,6 +33,8 @@ namespace Imladris.UI {
         private WebKit.WebView preview_web_view;
         private Gee.ArrayList<Core.FormulaPreset> presets;
         private bool updating_programmatically = false;
+        private uint preview_debounce_id = 0;
+        private string pending_preview_markup = "";
 
         /**
          * Constructs a new Math & Chemical Reaction Studio dialog.
@@ -49,6 +51,15 @@ namespace Imladris.UI {
 
             this.presets = Core.MathChemEngine.get_presets ();
             build_ui (initial_mode, initial_input);
+            this.closed.connect (clear_preview_timer);
+            this.destroy.connect (clear_preview_timer);
+        }
+
+        private void clear_preview_timer () {
+            if (preview_debounce_id != 0) {
+                GLib.Source.remove (preview_debounce_id);
+                preview_debounce_id = 0;
+            }
         }
 
         private void build_ui (Core.FormulaMode initial_mode, string? initial_input) {
@@ -549,6 +560,19 @@ namespace Imladris.UI {
         }
 
         private void load_preview_html (string body_markup) {
+            pending_preview_markup = body_markup;
+            if (preview_debounce_id != 0) {
+                GLib.Source.remove (preview_debounce_id);
+                preview_debounce_id = 0;
+            }
+            preview_debounce_id = GLib.Timeout.add (120, () => {
+                preview_debounce_id = 0;
+                load_preview_html_immediate (pending_preview_markup);
+                return GLib.Source.REMOVE;
+            });
+        }
+
+        private void load_preview_html_immediate (string body_markup) {
             bool is_dark = Adw.StyleManager.get_default ().dark;
             string bg_color = is_dark ? "#1e1e2e" : "#ffffff";
             string fg_color = is_dark ? "#cdd6f4" : "#1e293b";

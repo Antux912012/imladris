@@ -107,7 +107,8 @@ namespace Imladris.Core {
 
             string[] candidate_locks = {
                 "renv.lock", "uv.lock", "requirements.txt", "environment.yml", "conda-lock.yml",
-                "pixi.lock", "pyproject.toml", "Snakefile", "nextflow.config", "_quarto.yml"
+                "pixi.lock", "pyproject.toml", "Snakefile", "nextflow.config", "_quarto.yml",
+                ".imladris-qual.db", "scripts/qual_stats.R", ".imladris/scripts/qual_stats.R"
             };
             var lock_digests = new GLib.StringBuilder ();
             lock_digests.append (doc_hash);

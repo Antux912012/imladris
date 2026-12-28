@@ -111,6 +111,8 @@ namespace Imladris.Core {
         private static GLib.Regex? detect_chem_rx = null;
         private static GLib.Regex? detect_ion_rx = null;
         private static GLib.Regex? pderiv2_rx = null;
+        private static GLib.Regex? pderiv_mixed_rx = null;
+        private static GLib.Regex? pderiv_op2_rx = null;
         private static GLib.Regex? pderiv_rx = null;
         private static GLib.Regex? dderiv_rx = null;
         private static GLib.Regex? exp_rx = null;
@@ -263,12 +265,12 @@ namespace Imladris.Core {
                 return FormulaMode.CHEMISTRY;
             }
 
-            // Check for typical math keywords first
+            // Check for typical math keywords first (do NOT force `=` alone to MATH so balanced chemical equations work)
             string[] math_keywords = {
                 "sqrt(", "int(", "sum(", "prod(", "lim(", "matrix(", "binom(",
                 "sin(", "cos(", "tan(", "log(", "ln(", "exp(", "\\frac", "\\int",
                 "\\sum", "sigma", "alpha", "beta", "theta", "pi", "nabla", "partial",
-                "=", "<=", ">=", "!=", "+-"
+                "<=", ">=", "!=", "+-"
             };
             foreach (string kw in math_keywords) {
                 if (s.contains (kw)) {
@@ -412,10 +414,15 @@ namespace Imladris.Core {
             s = expand_one_arg_func (s, "norm", "\\left\\|", "\\right\\|");
 
             // 3. Convert derivative shorthands before general fraction expansion
-            s = s.replace ("partial^2 / partial", "\\frac{\\partial^2}{\\partial}");
             try {
+                if (pderiv_mixed_rx == null) pderiv_mixed_rx = new GLib.Regex ("partial\\^2\\s*([a-zA-Z0-9_]*)\\s*/\\s*partial\\s*([a-zA-Z0-9_]+)\\s*partial\\s*([a-zA-Z0-9_]+)");
+                s = pderiv_mixed_rx.replace (s, -1, 0, "\\\\frac{\\\\partial^2 \\1}{\\\\partial \\2 \\\\partial \\3}");
+
                 if (pderiv2_rx == null) pderiv2_rx = new GLib.Regex ("partial\\^2\\s*([a-zA-Z0-9_]+)\\s*/\\s*partial\\s*([a-zA-Z0-9_]+)\\^2");
                 s = pderiv2_rx.replace (s, -1, 0, "\\\\frac{\\\\partial^2 \\1}{\\\\partial \\2^2}");
+
+                if (pderiv_op2_rx == null) pderiv_op2_rx = new GLib.Regex ("partial\\^2\\s*/\\s*partial\\s*([a-zA-Z0-9_]+)\\^2");
+                s = pderiv_op2_rx.replace (s, -1, 0, "\\\\frac{\\\\partial^2}{\\\\partial \\1^2}");
 
                 if (pderiv_rx == null) pderiv_rx = new GLib.Regex ("partial\\s*([a-zA-Z0-9_]*)\\s*/\\s*partial\\s*([a-zA-Z0-9_]+)");
                 s = pderiv_rx.replace (s, -1, 0, "\\\\frac{\\\\partial \\1}{\\\\partial \\2}");
@@ -472,8 +479,14 @@ namespace Imladris.Core {
          */
         private static string expand_matrices (string input) {
             string s = input;
-            int idx = s.index_of ("matrix(");
+            int search_from = 0;
+            int idx = s.index_of ("matrix(", search_from);
             while (idx >= 0) {
+                if (idx > 0 && (s[idx - 1].isalnum () || s[idx - 1] == '_' || s[idx - 1] == '\\')) {
+                    search_from = idx + 7;
+                    idx = s.index_of ("matrix(", search_from);
+                    continue;
+                }
                 int open_p = idx + 6;
                 int close_p = find_matching_delimiter (s, open_p, '(', ')');
                 if (close_p < 0) break;
@@ -979,6 +992,15 @@ namespace Imladris.Core {
                     continue;
                 }
 
+                // 4b. Check for electron notation: e^- or e^{-}
+                if (s[i] == 'e' && (i == 0 || !s[i - 1].isalnum ()) &&
+                    i + 1 < len && s[i + 1] == '^' &&
+                    (s.substring (i).has_prefix ("e^-") || s.substring (i).has_prefix ("e^{-}"))) {
+                    out_sb.append ("\\mathrm{e}^{-}");
+                    i += s.substring (i).has_prefix ("e^{-}") ? 5 : 3;
+                    continue;
+                }
+
                 // 5. Check for chemical element symbol(s) [A-Z][a-z]* followed by optional subscript digits
                 if (s[i].isupper ()) {
                     int el_start = i;
@@ -1094,6 +1116,17 @@ namespace Imladris.Core {
 
                 if (s[i] == '^') {
                     i++;
+                    if (i < len && s[i] == '{') {
+                        int close_b = find_matching_delimiter (s, i, '{', '}');
+                        if (close_b > i) {
+                            string charge = s.substring (i + 1, close_b - i - 1);
+                            if (charge.length > 0) {
+                                out_sb.append (use_unicode_digits ? to_unicode_superscript (charge) : @"^$charge^");
+                            }
+                            i = close_b + 1;
+                            continue;
+                        }
+                    }
                     int c_start = i;
                     while (i < len && (s[i].isdigit () || s[i] == '+' || s[i] == '-')) i++;
                     string charge = s.substring (c_start, i - c_start);
@@ -1468,6 +1501,9 @@ namespace Imladris.Core {
                 { "\\sim", "∼" }, { "\\cong", "≅" }, { "\\simeq", "≃" },
                 { "\\ll", "≪" }, { "\\gg", "≫" },
                 { "\\langle", "⟨" }, { "\\rangle", "⟩" },
+                { "\\hbar", "ℏ" }, { "\\dagger", "†" },
+                { "\\oint", "<span class=\"math-big-op\">∮</span>" },
+                { "\\bm", "" },
                 { "\\dots", "…" }, { "\\cdots", "⋯" }, { "\\vdots", "⋮" },
                 { "\\Re", "ℜ" }, { "\\Im", "ℑ" },
                 { "\\mathbb{E}", "𝔼" }, { "\\mathbb{R}", "ℝ" }, { "\\mathbb{N}", "ℕ" }, { "\\mathbb{Z}", "ℤ" },
@@ -1494,7 +1530,9 @@ namespace Imladris.Core {
                     if (end_idx < 0) break;
                     string inner = s.substring (idx + start_tag.length, end_idx - idx - start_tag.length).strip ();
                     string[] rows = inner.split ("\\\\");
-                    var tbl = new GLib.StringBuilder ("<span class=\"math-matrix-wrap\"><span class=\"math-matrix-delim\">[</span><table class=\"math-matrix\">");
+                    string open_delim = (env == "pmatrix") ? "(" : (env == "bmatrix" ? "[" : "");
+                    string close_delim = (env == "pmatrix") ? ")" : (env == "bmatrix" ? "]" : "");
+                    var tbl = new GLib.StringBuilder (@"<span class=\"math-matrix-wrap\"><span class=\"math-matrix-delim\">$open_delim</span><table class=\"math-matrix\">");
                     foreach (string r in rows) {
                         if (r.strip () == "") continue;
                         tbl.append ("<tr>");
@@ -1504,7 +1542,7 @@ namespace Imladris.Core {
                         }
                         tbl.append ("</tr>");
                     }
-                    tbl.append ("</table><span class=\"math-matrix-delim\">]</span></span>");
+                    tbl.append (@"</table><span class=\"math-matrix-delim\">$close_delim</span></span>");
                     s = s.substring (0, idx) + tbl.str + s.substring (end_idx + end_tag.length);
                     idx = s.index_of (start_tag);
                 }

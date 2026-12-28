@@ -57,12 +57,22 @@ namespace Imladris.Services {
                 string dest_path = GLib.Path.build_filename (img_dir, filename);
                 bool needs_copy = true;
 
-                // Handle file collision or reuse existing identical asset
+                // Handle file collision or reuse existing identical asset (SHA-256 content hash)
                 if (FileUtils.test (dest_path, FileTest.EXISTS) && dest_path != src_path) {
                     try {
                         var src_info = File.new_for_path (src_path).query_info (FileAttribute.STANDARD_SIZE, FileQueryInfoFlags.NONE);
                         var dst_info = File.new_for_path (dest_path).query_info (FileAttribute.STANDARD_SIZE, FileQueryInfoFlags.NONE);
+                        bool same_content = false;
                         if (src_info.get_size () == dst_info.get_size ()) {
+                            uint8[] src_bytes;
+                            uint8[] dst_bytes;
+                            FileUtils.get_data (src_path, out src_bytes);
+                            FileUtils.get_data (dest_path, out dst_bytes);
+                            string src_hash = GLib.Checksum.compute_for_data (GLib.ChecksumType.SHA256, src_bytes);
+                            string dst_hash = GLib.Checksum.compute_for_data (GLib.ChecksumType.SHA256, dst_bytes);
+                            same_content = (src_hash == dst_hash);
+                        }
+                        if (same_content) {
                             // Exact same asset already in img/ -> reuse it
                             final_file = File.new_for_path (dest_path);
                             needs_copy = false;
@@ -134,6 +144,8 @@ namespace Imladris.Services {
                 } else {
                     return @"<video src=\"$link_path\" controls width=\"100%\"></video>\n";
                 }
+            } else if (doc_file_path != null && doc_file_path.down ().has_suffix (".tex")) {
+                return @"\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth]{$link_path}\n  \\caption{$caption}\n\\end{figure}\n";
             } else {
                 return @"![$caption]($link_path)\n";
             }

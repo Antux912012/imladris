@@ -135,9 +135,9 @@ namespace Imladris.UI.Qual {
                 });
             });
 
-            blinded_toggle = new Gtk.ToggleButton.with_label ("Blinded") {
+            blinded_toggle = new Gtk.ToggleButton.with_label ("Coder Filter") {
                 active = service.blinded_mode,
-                tooltip_text = "Blinded Dual-Coding: Hide spans where coder != current coder until adjudication"
+                tooltip_text = "Local coder filter: hides spans from other coders until adjudication (not authenticated clinical blinding)"
             };
             blinded_toggle.toggled.connect (() => {
                 if (syncing_ui) return;

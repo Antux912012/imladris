@@ -149,6 +149,24 @@ namespace Imladris {
             return @"$(hid)_$(id_part)";
         }
 
+        private static string sanitize_extension (string raw_ext) {
+            string cleaned = raw_ext.replace ("\n", "")
+                                    .replace ("\r", "")
+                                    .strip ();
+            return cleaned.length > 0 ? cleaned : "dat";
+        }
+
+        private static string sanitize_download_url (GalaxyDataset ds, string safe_url, string safe_hist, string safe_id) {
+            if (ds.download_url != null && ds.download_url.strip ().length > 0) {
+                return ds.download_url.strip ()
+                    .replace ("\"", "")
+                    .replace ("\\", "")
+                    .replace ("\n", "")
+                    .replace ("\r", "");
+            }
+            return @"$(safe_url)/api/histories/$(safe_hist)/contents/$(safe_id)/display";
+        }
+
         /**
          * Synthesizes an R Quarto chunk using httr2 and readr with standardized Arekyer provenance.
          */
@@ -164,16 +182,22 @@ namespace Imladris {
             string safe_id = sanitize_path_component (ds.id);
             string safe_name = sanitize_path_component (ds.name);
             string safe_hist = sanitize_path_component (ds.history_id);
+            string safe_hist_name = history_name.replace ("\n", " ").replace ("\r", " ").strip ();
+            string safe_ext = sanitize_extension (ds.extension);
             string safe_url = server_url.replace ("\"", "").replace ("\\", "").replace ("\n", "").replace ("\r", "");
+            string safe_dl_url = sanitize_download_url (ds, safe_url, safe_hist, safe_id);
             string suffix = sanitize_id_suffix (ds.hid, safe_id);
 
             sb.append_printf ("```{r arekyer-galaxy-%s, message=FALSE}\n", suffix);
             sb.append ("# AREKYER PROVENANCE RECORD\n");
             sb.append_printf ("# Server: %s\n", safe_url);
+            if (safe_hist_name.length > 0) {
+                sb.append_printf ("# History: %s\n", safe_hist_name);
+            }
             sb.append_printf ("# History ID: %s\n", safe_hist);
-            sb.append_printf ("# Dataset ID: %s (HID: %d | Format: %s)\n\n", safe_id, ds.hid, ds.extension);
+            sb.append_printf ("# Dataset ID: %s (HID: %d | Format: %s)\n\n", safe_id, ds.hid, safe_ext);
 
-            sb.append_printf ("galaxy_url <- \"%s/api/histories/%s/contents/%s/display\"\n", safe_url, safe_hist, safe_id);
+            sb.append_printf ("galaxy_url <- \"%s\"\n", safe_dl_url);
             sb.append ("if (!nzchar(Sys.getenv(\"GALAXY_API_KEY\"))) stop(\"Set GALAXY_API_KEY in your environment or Imladris workbench.\")\n");
             sb.append ("req <- httr2::request(galaxy_url) |>\n");
             sb.append ("  httr2::req_headers(\"x-api-key\" = Sys.getenv(\"GALAXY_API_KEY\")) |>\n");
@@ -214,26 +238,29 @@ namespace Imladris {
             string safe_id = sanitize_path_component (ds.id);
             string safe_name = sanitize_path_component (ds.name);
             string safe_hist = sanitize_path_component (ds.history_id);
+            string safe_hist_name = history_name.replace ("\n", " ").replace ("\r", " ").strip ();
+            string safe_ext = sanitize_extension (ds.extension);
             string safe_url = server_url.replace ("\"", "").replace ("\\", "").replace ("\n", "").replace ("\r", "");
+            string safe_dl_url = sanitize_download_url (ds, safe_url, safe_hist, safe_id);
             string suffix = sanitize_id_suffix (ds.hid, safe_id);
 
             sb.append_printf ("```{python arekyer-galaxy-%s}\n", suffix);
             sb.append ("# AREKYER PROVENANCE RECORD\n");
             sb.append_printf ("# Server: %s\n", safe_url);
+            if (safe_hist_name.length > 0) {
+                sb.append_printf ("# History: %s\n", safe_hist_name);
+            }
             sb.append_printf ("# History ID: %s\n", safe_hist);
-            sb.append_printf ("# Dataset ID: %s (HID: %d | Format: %s)\n\n", safe_id, ds.hid, ds.extension);
+            sb.append_printf ("# Dataset ID: %s (HID: %d | Format: %s)\n\n", safe_id, ds.hid, safe_ext);
 
             sb.append ("import os\n");
-            if (is_tsv || is_csv) {
-                sb.append ("import io\n");
-            }
             sb.append ("import requests\n");
             if (is_tsv || is_csv) {
                 sb.append ("import pandas as pd\n");
             }
             sb.append ("\n");
 
-            sb.append_printf ("galaxy_url = \"%s/api/histories/%s/contents/%s/display\"\n", safe_url, safe_hist, safe_id);
+            sb.append_printf ("galaxy_url = \"%s\"\n", safe_dl_url);
             sb.append ("galaxy_key = os.environ.get(\"GALAXY_API_KEY\")\n");
             sb.append ("if not galaxy_key:\n");
             sb.append ("    raise RuntimeError(\"Set GALAXY_API_KEY in your environment or Imladris workbench.\")\n\n");

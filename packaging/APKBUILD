@@ -1,6 +1,6 @@
 # Maintainer: Antonio De Gaetano <antux912012@users.noreply.github.com>
 pkgname=imladris
-pkgver=0.50.0
+pkgver=0.50.1
 pkgrel=0
 pkgdesc="Native GTK4/Libadwaita polyglot scientific workbench for Quarto, R, Python, Julia, LaTeX, and AI"
 url="https://github.com/Antux912012/imladris"

@@ -155,6 +155,38 @@ namespace Imladris.Lsp {
                 return null;
             }
 
+            if (norm == "lean" || norm == "lean4") {
+                string? lake_bin = GLib.Environment.find_program_in_path ("lake");
+                if (lake_bin != null) {
+                    return { lake_bin, "serve" };
+                }
+                string? lean_bin = GLib.Environment.find_program_in_path ("lean");
+                if (lean_bin != null) {
+                    return { lean_bin, "--server" };
+                }
+                string elan_lean = GLib.Path.build_filename (GLib.Environment.get_home_dir (), ".elan", "bin", "lean");
+                if (GLib.FileUtils.test (elan_lean, GLib.FileTest.IS_EXECUTABLE)) {
+                    return { elan_lean, "--server" };
+                }
+                return null;
+            }
+
+            if (norm == "latex" || norm == "tex") {
+                string? texlab = GLib.Environment.find_program_in_path ("texlab");
+                if (texlab != null) {
+                    return { texlab };
+                }
+                return null;
+            }
+
+            if (norm == "typescript" || norm == "ts" || norm == "javascript" || norm == "js") {
+                string? tsserver = GLib.Environment.find_program_in_path ("typescript-language-server");
+                if (tsserver != null) {
+                    return { tsserver, "--stdio" };
+                }
+                return null;
+            }
+
             return null;
         }
 
@@ -470,6 +502,22 @@ namespace Imladris.Lsp {
 
                 if (obj.has_member ("method") && !obj.get_null_member ("method")) {
                     string method = obj.get_string_member ("method");
+                    if (obj.has_member ("id") && !obj.get_null_member ("id")) {
+                        // Reply minimally to server-initiated requests to avoid deadlocking the server
+                        var rb = new Json.Builder ();
+                        rb.begin_object ();
+                        rb.set_member_name ("jsonrpc");
+                        rb.add_string_value ("2.0");
+                        rb.set_member_name ("id");
+                        rb.add_value (obj.get_member ("id").copy ());
+                        rb.set_member_name ("result");
+                        rb.add_null_value ();
+                        rb.end_object ();
+                        var rgen = new Json.Generator ();
+                        rgen.set_root (rb.get_root ());
+                        write_message_async.begin (rgen.to_data (null));
+                        return;
+                    }
                     if (method == "textDocument/publishDiagnostics" &&
                         obj.has_member ("params") && !obj.get_null_member ("params")) {
                         var gen = new Json.Generator ();

@@ -296,9 +296,14 @@ namespace Imladris {
                 ? endpoint
                 : @"$(_server_url)$(endpoint)";
 
+            string? egress_err = null;
+            if (!Core.EgressGuard.validate_url (full_url, "Galaxy REST API", out egress_err)) {
+                throw new GalaxyError.NETWORK_ERROR (egress_err ?? "Outbound Galaxy request blocked by policy.");
+            }
+
             var msg = new Soup.Message ("GET", full_url);
 
-            if (_api_key.length > 0) {
+            if (_api_key.length > 0 && Core.EgressGuard.should_attach_api_key (_server_url, full_url)) {
                 msg.request_headers.append ("x-api-key", _api_key);
             }
             msg.request_headers.append ("Accept", "application/json");

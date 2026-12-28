@@ -197,13 +197,13 @@ namespace Imladris.Services {
         }
 
         public static bool is_write_statement (string sql) {
-            // Strip SQL block/line comments so leading comments cannot bypass Read-Only Lock
+            // Strip SQL block/line comments and single-quoted literals so neither can bypass or false-trigger Read-Only Lock
             string cleaned = sql;
             try {
-                cleaned = new GLib.Regex ("/\\*[\\s\\S]*?\\*/|--[^\\n]*").replace (sql, -1, 0, " ");
+                cleaned = new GLib.Regex ("/\\*[\\s\\S]*?\\*/|--[^\\n]*|'(?:''|[^'])*'").replace (sql, -1, 0, " ");
             } catch (GLib.RegexError e) {}
             return GLib.Regex.match_simple (
-                "(?i)(?:^|[;\\s(])(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|REPLACE|ATTACH|COPY|GRANT|REVOKE)(?:[\\s(]|$)",
+                "(?i)(?:^|[;\\s(])(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|REPLACE|ATTACH|COPY|GRANT|REVOKE|INSTALL|LOAD|PRAGMA|VACUUM|CALL|EXEC)(?:[\\s(;]|$)",
                 cleaned
             );
         }
@@ -433,7 +433,10 @@ except ImportError:
 db_path = sys.argv[1]
 query = sys.argv[2]
 ro = (sys.argv[3] == "1")
+lock_ext = (sys.argv[4] == "1")
 con = duckdb.connect(db_path, read_only=ro) if db_path != ":memory:" else duckdb.connect(":memory:")
+if lock_ext:
+    con.execute("SET enable_external_access = false;")
 cur = con.execute(query)
 cols = [d[0] for d in cur.description] if cur.description else []
 rows = cur.fetchmany(1001)
@@ -442,7 +445,9 @@ rows = rows[:1000]
 out_rows = [[("NULL" if v is None else str(v)) for v in r] for r in rows]
 print(json.dumps({"columns": cols, "rows": out_rows, "truncated": trunc}))
 """;
-            return yield run_json_query_subprocess ({ py, "-c", script, profile.database, sql, profile.read_only ? "1" : "0" }, cancellable);
+            var settings = SettingsManager.get_default ();
+            bool lock_ext = settings.is_airgapped () || settings.phi_data_lock;
+            return yield run_json_query_subprocess ({ py, "-c", script, profile.database, sql, profile.read_only ? "1" : "0", lock_ext ? "1" : "0" }, cancellable);
         }
 
         private async DbQueryResult execute_psql_async (DbConnectionProfile profile, string sql, Cancellable? cancellable) throws GLib.Error {
@@ -578,9 +583,23 @@ print(json.dumps({"columns": cols, "rows": out_rows, "truncated": trunc}))
                 string log_path = GLib.Path.build_filename (dir, "db_audit.jsonl");
                 string sql_hash = GLib.Checksum.compute_for_string (GLib.ChecksumType.SHA256, sql);
                 string ts = new GLib.DateTime.now_utc ().format_iso8601 ();
-                string entry = "{\"timestamp\":\"%s\",\"profile\":\"%s\",\"engine\":\"%s\",\"sql_sha256\":\"%s\",\"rows\":%d}\n".printf (
-                    ts, profile.id.replace ("\"", ""), profile.engine.to_string_id (), sql_hash, row_count
-                );
+                var builder = new Json.Builder ();
+                builder.begin_object ();
+                builder.set_member_name ("timestamp");
+                builder.add_string_value (ts);
+                builder.set_member_name ("profile");
+                builder.add_string_value (profile.id);
+                builder.set_member_name ("engine");
+                builder.add_string_value (profile.engine.to_string_id ());
+                builder.set_member_name ("sql_sha256");
+                builder.add_string_value (sql_hash);
+                builder.set_member_name ("rows");
+                builder.add_int_value (row_count);
+                builder.end_object ();
+
+                var gen = new Json.Generator ();
+                gen.set_root (builder.get_root ());
+                string entry = gen.to_data (null) + "\n";
                 var file = GLib.File.new_for_path (log_path);
                 var stream = file.append_to (GLib.FileCreateFlags.PRIVATE);
                 stream.write (entry.data);
@@ -611,7 +630,11 @@ print(json.dumps({"columns": cols, "rows": out_rows, "truncated": trunc}))
             string esc_db = escape_quoted_literal (profile.database);
             string esc_sql = sql.strip ().replace ("\\", "\\\\").replace ("\"\"\"", "\\\"\\\"\\\"");
             if (profile.engine == DbEngineType.DUCKDB) {
-                return "```{python}\n#| label: py-duckdb-query\nimport duckdb\ncon = duckdb.connect(\"%s\")\ndf = con.execute(\"\"\"%s\"\"\").fetchdf()\nprint(df.head())\n```\n".printf (esc_db, esc_sql);
+                var settings = SettingsManager.get_default ();
+                string ext_guard = (settings.is_airgapped () || settings.phi_data_lock)
+                    ? "con.execute(\"SET enable_external_access = false;\")\n"
+                    : "";
+                return "```{python}\n#| label: py-duckdb-query\nimport duckdb\ncon = duckdb.connect(\"%s\", read_only=True)\n%sdf = con.execute(\"\"\"%s\"\"\").fetchdf()\nprint(df.head())\n```\n".printf (esc_db, ext_guard, esc_sql);
             }
             return "```{python}\n#| label: py-sqlite-query\nimport sqlite3, pandas as pd\nwith sqlite3.connect(\"%s\") as con:\n    df = pd.read_sql_query(\"\"\"%s\"\"\", con)\nprint(df.head())\n```\n".printf (esc_db, esc_sql);
         }

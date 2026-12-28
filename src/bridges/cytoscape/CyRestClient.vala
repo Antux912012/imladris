@@ -74,6 +74,9 @@ namespace Imladris.Bridges.Cytoscape {
                 if (self_ref == null) {
                     return GLib.Source.REMOVE;
                 }
+                if (Imladris.Core.SettingsManager.get_default ().is_airgapped ()) {
+                    return GLib.Source.CONTINUE;
+                }
                 self_ref.probe_health_async.begin ();
                 return GLib.Source.CONTINUE;
             });
@@ -86,7 +89,28 @@ namespace Imladris.Bridges.Cytoscape {
             }
         }
 
+        private bool check_egress (out string? error_reason) {
+            return Imladris.Core.EgressGuard.validate_url (base_url (), "Cytoscape CyREST", out error_reason);
+        }
+
+        private static string escape_md_caption (string s) {
+            return s.replace ("\\", "\\\\").replace ("[", "\\[").replace ("]", "\\]").replace ("\n", " ").replace ("\r", " ");
+        }
+
+        private static string escape_md_path (string s) {
+            return s.replace (" ", "%20").replace ("(", "%28").replace (")", "%29");
+        }
+
         public async bool probe_health_async () {
+            string? egress_err = null;
+            if (!check_egress (out egress_err)) {
+                if (is_connected) {
+                    is_connected = false;
+                    api_version = "";
+                    connection_status_changed (false, "Cytoscape Blocked");
+                }
+                return false;
+            }
             var msg = new Soup.Message ("GET", base_url ());
             msg.request_headers.append ("Accept", "application/json");
             try {
@@ -135,6 +159,10 @@ namespace Imladris.Bridges.Cytoscape {
             QualGraph graph,
             string layout_algorithm = "force-directed"
         ) throws CyRestError {
+            string? egress_err = null;
+            if (!check_egress (out egress_err)) {
+                throw new CyRestError.OFFLINE (egress_err ?? "Cytoscape CyREST blocked by policy.");
+            }
             string cx2_body = Cx2Serializer.serialize (graph);
             string url = @"$(base_url ())/networks?format=cx2&collection=Imladris";
             var msg = new Soup.Message ("POST", url);
@@ -179,6 +207,8 @@ namespace Imladris.Bridges.Cytoscape {
         }
 
         public async void fit_content_async (int64 suid = -1) {
+            string? egress_err = null;
+            if (!check_egress (out egress_err)) return;
             int64 target_suid = suid > 0 ? suid : last_network_suid;
             if (target_suid <= 0) return;
             var msg = new Soup.Message ("GET", @"$(base_url ())/apply/fit/$target_suid");
@@ -190,6 +220,10 @@ namespace Imladris.Bridges.Cytoscape {
         }
 
         public async Gee.ArrayList<int64?> list_networks_async () throws CyRestError {
+            string? egress_err = null;
+            if (!check_egress (out egress_err)) {
+                throw new CyRestError.OFFLINE (egress_err ?? "Cytoscape CyREST blocked by policy.");
+            }
             var ids = new Gee.ArrayList<int64?> ();
             var msg = new Soup.Message ("GET", @"$(base_url ())/networks");
             msg.request_headers.append ("Accept", "application/json");
@@ -221,6 +255,10 @@ namespace Imladris.Bridges.Cytoscape {
         }
 
         public async bool delete_network_async (int64 suid) throws CyRestError {
+            string? egress_err = null;
+            if (!check_egress (out egress_err)) {
+                throw new CyRestError.OFFLINE (egress_err ?? "Cytoscape CyREST blocked by policy.");
+            }
             var msg = new Soup.Message ("DELETE", @"$(base_url ())/networks/$suid");
             try {
                 yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, null);
@@ -235,6 +273,10 @@ namespace Imladris.Bridges.Cytoscape {
         }
 
         public async string pull_network_cx2_async (int64 suid = -1) throws CyRestError {
+            string? egress_err = null;
+            if (!check_egress (out egress_err)) {
+                throw new CyRestError.OFFLINE (egress_err ?? "Cytoscape CyREST blocked by policy.");
+            }
             int64 target_suid = suid > 0 ? suid : last_network_suid;
             if (target_suid <= 0) {
                 throw new CyRestError.HTTP_FAILED ("No active Cytoscape network SUID.");
@@ -254,6 +296,10 @@ namespace Imladris.Bridges.Cytoscape {
         }
 
         public async void select_nodes_async (Gee.List<string> node_names, int64 suid = -1) throws CyRestError {
+            string? egress_err = null;
+            if (!check_egress (out egress_err)) {
+                throw new CyRestError.OFFLINE (egress_err ?? "Cytoscape CyREST blocked by policy.");
+            }
             int64 target_suid = suid > 0 ? suid : last_network_suid;
             if (target_suid <= 0) {
                 throw new CyRestError.HTTP_FAILED ("No active Cytoscape network SUID.");
@@ -378,6 +424,10 @@ namespace Imladris.Bridges.Cytoscape {
         }
 
         public async void apply_nord_style_async (int64 suid) throws CyRestError {
+            string? egress_err = null;
+            if (!check_egress (out egress_err)) {
+                throw new CyRestError.OFFLINE (egress_err ?? "Cytoscape CyREST blocked by policy.");
+            }
             string style_json = build_nord_visual_style_json ();
             var post_msg = new Soup.Message ("POST", @"$(base_url ())/styles");
             post_msg.set_request_body_from_bytes ("application/json", new GLib.Bytes (style_json.data));
@@ -403,6 +453,10 @@ namespace Imladris.Bridges.Cytoscape {
          * if numeric SUIDs are returned) to retrieve selected node identifiers.
          */
         public async Gee.ArrayList<string> pull_selected_nodes_async (int64 suid = -1) throws CyRestError {
+            string? egress_err = null;
+            if (!check_egress (out egress_err)) {
+                throw new CyRestError.OFFLINE (egress_err ?? "Cytoscape CyREST blocked by policy.");
+            }
             int64 target_suid = suid > 0 ? suid : last_network_suid;
             if (target_suid <= 0) {
                 throw new CyRestError.HTTP_FAILED ("No active Cytoscape network SUID.");
@@ -485,6 +539,10 @@ namespace Imladris.Bridges.Cytoscape {
             string ext = "svg",
             string caption = "Qualitative Entity–Code–Evidence Network"
         ) throws CyRestError {
+            string? egress_err = null;
+            if (!check_egress (out egress_err)) {
+                throw new CyRestError.OFFLINE (egress_err ?? "Cytoscape CyREST blocked by policy.");
+            }
             int64 target_suid = suid > 0 ? suid : last_network_suid;
             if (target_suid <= 0) {
                 throw new CyRestError.HTTP_FAILED ("No active Cytoscape network SUID.");
@@ -524,7 +582,9 @@ namespace Imladris.Bridges.Cytoscape {
                 throw new CyRestError.HTTP_FAILED (@"CyREST image export failed: $(e.message)");
             }
 
-            return @"\n![$caption (Cytoscape SUID $target_suid)]($relative_md_path){#fig-qual-network-$target_suid}\n";
+            string safe_caption = escape_md_caption (caption);
+            string safe_md_path = escape_md_path (relative_md_path);
+            return @"\n![$safe_caption (Cytoscape SUID $target_suid)]($safe_md_path){#fig-qual-network-$target_suid}\n";
         }
     }
 }

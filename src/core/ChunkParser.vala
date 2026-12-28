@@ -114,7 +114,7 @@ namespace Imladris.Core {
                     continue;
                 }
 
-                if (current != null && current.is_executable && trimmed.has_prefix ("#|")) {
+                if (current != null && current.is_executable && current.language != "lean" && trimmed.has_prefix ("#|")) {
                     string opt_text = trimmed.substring (2).strip ();
                     int colon = opt_text.index_of_char (':');
                     if (colon > 0 && !opt_text.substring (0, colon).strip ().contains (" ")) {
@@ -167,14 +167,18 @@ namespace Imladris.Core {
         public static bool is_executable_language (string language) {
             switch (language.down ()) {
             case "r":
+            case "rscript":
             case "python":
             case "julia":
+            case "jl":
             case "bash":
             case "sh":
             case "sql":
             case "typescript":
             case "ts":
             case "javascript":
+            case "lean":
+            case "lean4":
             case "js":
                 return true;
             default:
@@ -219,9 +223,12 @@ namespace Imladris.Core {
         private static string normalize_language (string language) {
             string normalized = language.down ();
             if (normalized == "py" || normalized == "python3") return "python";
+            if (normalized == "rscript") return "r";
+            if (normalized == "jl") return "julia";
             if (normalized == "shell" || normalized == "zsh") return "bash";
             if (normalized == "ts") return "typescript";
             if (normalized == "js") return "javascript";
+            if (normalized == "lean4") return "lean";
             return normalized;
         }
 

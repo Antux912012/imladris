@@ -160,26 +160,81 @@ namespace Imladris.Core {
 
         private static GLib.Mutex rx_mutex = GLib.Mutex ();
 
+        private static string strip_nested_brace_groups (string raw) {
+            var sb = new GLib.StringBuilder ();
+            int len = raw.length;
+            int i = 0;
+            while (i < len) {
+                char c = raw[i];
+                if (c == '\\' && i + 1 < len) {
+                    sb.append_c (c);
+                    sb.append_c (raw[i + 1]);
+                    i += 2;
+                    continue;
+                }
+                if (c == '{') {
+                    int end_b = find_matching_brace (raw, i);
+                    i = end_b + 1;
+                    continue;
+                }
+                sb.append_c (c);
+                i++;
+            }
+            return sb.str;
+        }
+
         private static void parse_fonttbl (string group_raw, Gee.HashMap<int, string> fonttbl) {
-            // Matches {\f0\fswiss... Font Name;} or \f0... Font Name;
+            // Walk nested {\f<N>... Font Name;} groups using brace-depth matching
+            int len = group_raw.length;
+            int start = group_raw.index_of ("\\fonttbl");
+            int pos = (start >= 0) ? start + 8 : 0;
+
+            bool parsed_any = false;
+            GLib.Regex? rx = null;
             try {
                 rx_mutex.lock ();
                 if (cached_fonttbl_rx == null) cached_fonttbl_rx = new GLib.Regex ("\\\\f(\\d+)[^;{}]*?\\s+([^;{}]+);");
-                var rx = cached_fonttbl_rx;
+                rx = cached_fonttbl_rx;
+            } catch (GLib.RegexError e) {
+                return;
+            } finally {
                 rx_mutex.unlock ();
+            }
+
+            while (pos < len) {
+                int open_b = group_raw.index_of_char ('{', pos);
+                if (open_b < 0) break;
+                int close_b = find_matching_brace (group_raw, open_b);
+                if (close_b <= open_b) break;
+                string inner = group_raw.substring (open_b + 1, close_b - open_b - 1);
+                string flat = strip_nested_brace_groups (inner);
                 GLib.MatchInfo mi;
-                if (rx.match (group_raw, 0, out mi)) {
+                if (rx.match (flat, 0, out mi)) {
+                    int idx = int.parse (mi.fetch (1));
+                    string fname = mi.fetch (2).strip ();
+                    if (fname.has_suffix ("\\*")) fname = fname.substring (0, fname.length - 2).strip ();
+                    if (fname.length > 0) {
+                        fonttbl.set (idx, fname);
+                        parsed_any = true;
+                    }
+                }
+                pos = close_b + 1;
+            }
+
+            if (!parsed_any) {
+                string flat_all = strip_nested_brace_groups (group_raw.substring ((start >= 0) ? start + 8 : 0));
+                GLib.MatchInfo mi;
+                if (rx.match (flat_all, 0, out mi)) {
                     do {
                         int idx = int.parse (mi.fetch (1));
                         string fname = mi.fetch (2).strip ();
-                        // Strip trailing RTF sub-commands if any
                         if (fname.has_suffix ("\\*")) fname = fname.substring (0, fname.length - 2).strip ();
                         if (fname.length > 0) {
                             fonttbl.set (idx, fname);
                         }
                     } while (mi.next ());
                 }
-            } catch (GLib.RegexError e) {}
+            }
         }
 
         private static void parse_colortbl (string group_raw, Gee.ArrayList<string?> colortbl) {
@@ -253,6 +308,7 @@ namespace Imladris.Core {
             var state = new RtfState ();
             var buf = new GLib.StringBuilder ();
             int skip_chars = 0;
+            int pending_high_surrogate = 0;
             int len = rtf_text.length;
             int i = 0;
 
@@ -433,8 +489,23 @@ namespace Imladris.Core {
                         case "u":
                             if (has_param) {
                                 int code = (param < 0) ? (65536 + param) : param;
-                                if (code > 0) {
-                                    buf.append (((unichar) code).to_string ());
+                                if (code >= 0xD800 && code <= 0xDBFF) {
+                                    pending_high_surrogate = code;
+                                } else if (code >= 0xDC00 && code <= 0xDFFF && pending_high_surrogate != 0) {
+                                    int combined = 0x10000 + ((pending_high_surrogate - 0xD800) << 10) + (code - 0xDC00);
+                                    pending_high_surrogate = 0;
+                                    unichar u = (unichar) combined;
+                                    if (u.validate ()) {
+                                        buf.append_unichar (u);
+                                    }
+                                } else {
+                                    pending_high_surrogate = 0;
+                                    if (code > 0) {
+                                        unichar u = (unichar) code;
+                                        if (u.validate ()) {
+                                            buf.append_unichar (u);
+                                        }
+                                    }
                                 }
                                 skip_chars = state.uc_skip;
                             }

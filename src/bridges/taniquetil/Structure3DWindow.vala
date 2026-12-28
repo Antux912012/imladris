@@ -131,10 +131,35 @@ namespace Imladris.Bridges.Taniquetil {
             this.set_content (toolbar_view);
         }
 
+        private static bool is_allowed_structural_host (string url) {
+            try {
+                var uri = GLib.Uri.parse (url, GLib.UriFlags.NONE);
+                string? scheme = uri.get_scheme ();
+                if (scheme == null || scheme.down () != "https") return false;
+                string? userinfo = uri.get_userinfo ();
+                if (userinfo != null && userinfo.length > 0) return false;
+                string? host = uri.get_host ();
+                if (host == null) return false;
+                string h = host.down ();
+                return h == "alphafold.ebi.ac.uk" || h == "files.rcsb.org" || h == "www.ebi.ac.uk" || h == "models.rcsb.org";
+            } catch (GLib.Error e) {
+                return false;
+            }
+        }
+
         private async void fetch_and_render () {
             string clean_url = pdb_url.strip ();
             if (clean_url == "" || !clean_url.has_prefix ("https://")) {
                 show_error ("Only HTTPS AlphaFold/PDB URLs are permitted.");
+                return;
+            }
+            string? egress_err = null;
+            if (!Core.EgressGuard.validate_url (clean_url, "Taniquetil 3D Structure Viewer", out egress_err)) {
+                show_error (egress_err ?? "Outbound structure request blocked by policy.");
+                return;
+            }
+            if (!is_allowed_structural_host (clean_url)) {
+                show_error ("Structure URL host is not in the allowlist (alphafold.ebi.ac.uk, files.rcsb.org, www.ebi.ac.uk, models.rcsb.org).");
                 return;
             }
 
@@ -179,8 +204,22 @@ namespace Imladris.Bridges.Taniquetil {
             builder.begin_array ();
             count = 0;
 
+            bool seen_model = false;
             string[] lines = pdb_text.split ("\n");
             foreach (string line in lines) {
+                if (line.has_prefix ("MODEL ")) {
+                    if (seen_model) {
+                        break;
+                    }
+                    seen_model = true;
+                    continue;
+                }
+                if (line.has_prefix ("ENDMDL")) {
+                    if (count > 0 || seen_model) {
+                        break;
+                    }
+                    continue;
+                }
                 if (!line.has_prefix ("ATOM  ") || line.length < 66) {
                     continue;
                 }
@@ -188,8 +227,14 @@ namespace Imladris.Bridges.Taniquetil {
                 if (atom_name != "CA") {
                     continue;
                 }
+                // Respect altLoc (col 16): keep blank or primary conformer 'A'
+                char alt_loc = line[16];
+                if (alt_loc != ' ' && alt_loc != 'A') {
+                    continue;
+                }
 
                 string res_name = line.substring (17, 3).strip ();
+                string chain_id = line.substring (21, 1);
                 int res_seq = int.parse (line.substring (22, 4).strip ());
                 double x = double.parse (line.substring (30, 8).strip ());
                 double y = double.parse (line.substring (38, 8).strip ());
@@ -203,6 +248,7 @@ namespace Imladris.Bridges.Taniquetil {
                 builder.add_double_value (plddt);
                 builder.add_string_value (res_name);
                 builder.add_int_value (res_seq);
+                builder.add_string_value (chain_id);
                 builder.end_array ();
                 count++;
             }
@@ -283,7 +329,7 @@ namespace Imladris.Bridges.Taniquetil {
     const x = a[0] - cx, y = a[1] - cy, z = a[2] - cz;
     const r = Math.hypot(x, y, z);
     if (r > maxR) maxR = r;
-    return { x, y, z, plddt: a[3], resName: a[4], resSeq: a[5], color: plddtColor(a[3]) };
+    return { x, y, z, plddt: a[3], resName: a[4], resSeq: a[5], chain: a[6] || "A", color: plddtColor(a[3]) };
   });
 
   function plddtColor(p) {
@@ -293,19 +339,28 @@ namespace Imladris.Bridges.Taniquetil {
     return "#ff7d45";
   }
 
-  let rotX = 0.25, rotY = 0.4, zoom = 1.0, autoSpin = true;
+  const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let rotX = 0.25, rotY = 0.4, zoom = 1.0, autoSpin = !prefersReducedMotion;
   let dragging = false, lastX = 0, lastY = 0;
   let mouseX = -1, mouseY = -1, dpr = 1;
   let projected = new Array(pts.length);
+  let rafId = null;
 
-  window.resetView = function() { rotX = 0.25; rotY = 0.4; zoom = 1.0; };
-  window.setSpin = function(v) { autoSpin = !!v; };
-  window.toggleSpin = function() { autoSpin = !autoSpin; return autoSpin; };
+  function scheduleRender() {
+    if (rafId === null) {
+      rafId = requestAnimationFrame(render);
+    }
+  }
+
+  window.resetView = function() { rotX = 0.25; rotY = 0.4; zoom = 1.0; scheduleRender(); };
+  window.setSpin = function(v) { autoSpin = !!v; if (autoSpin) scheduleRender(); };
+  window.toggleSpin = function() { autoSpin = !autoSpin; if (autoSpin) scheduleRender(); return autoSpin; };
 
   function resize() {
     dpr = window.devicePixelRatio || 1;
     canvas.width = Math.floor(window.innerWidth * dpr);
     canvas.height = Math.floor(window.innerHeight * dpr);
+    scheduleRender();
   }
   window.addEventListener("resize", resize);
   resize();
@@ -313,6 +368,7 @@ namespace Imladris.Bridges.Taniquetil {
   canvas.addEventListener("pointerdown", e => {
     dragging = true; lastX = e.clientX; lastY = e.clientY;
     canvas.setPointerCapture(e.pointerId);
+    scheduleRender();
   });
   canvas.addEventListener("pointermove", e => {
     mouseX = e.clientX; mouseY = e.clientY;
@@ -321,16 +377,19 @@ namespace Imladris.Bridges.Taniquetil {
       rotX += (e.clientY - lastY) * 0.008;
       lastX = e.clientX; lastY = e.clientY;
     }
+    scheduleRender();
   });
-  canvas.addEventListener("pointerup", e => { dragging = false; });
-  canvas.addEventListener("pointerleave", () => { mouseX = -1; mouseY = -1; badge.style.opacity = 0; });
+  canvas.addEventListener("pointerup", e => { dragging = false; scheduleRender(); });
+  canvas.addEventListener("pointerleave", () => { mouseX = -1; mouseY = -1; badge.style.opacity = 0; scheduleRender(); });
   canvas.addEventListener("wheel", e => {
     e.preventDefault();
     const factor = e.deltaY > 0 ? 0.92 : 1.08;
     zoom = Math.max(0.25, Math.min(6.0, zoom * factor));
+    scheduleRender();
   }, { passive: false });
 
   function render() {
+    rafId = null;
     if (autoSpin && !dragging) rotY += 0.0055;
 
     const w = canvas.width, h = canvas.height;
@@ -357,9 +416,10 @@ namespace Imladris.Bridges.Taniquetil {
       };
     }
 
-    // Build segments for painter's algorithm depth sort
+    // Build segments for painter's algorithm depth sort (break between chains)
     const segs = [];
     for (let i = 0; i < pts.length - 1; i++) {
+      if (pts[i].chain !== pts[i + 1].chain) continue;
       const a = projected[i], b = projected[i + 1];
       segs.push({ a, b, z: (a.z + b.z) * 0.5, color: pts[i].color, idx: i });
     }
@@ -396,16 +456,18 @@ namespace Imladris.Bridges.Taniquetil {
         ctx.beginPath();
         ctx.arc(hp.sx, hp.sy, 5.5 * dpr, 0, Math.PI * 2);
         ctx.fill();
-        badge.textContent = hit.resName + " " + hit.resSeq + " · pLDDT " + hit.plddt.toFixed(1);
+        badge.textContent = hit.chain + ":" + hit.resName + " " + hit.resSeq + " · pLDDT " + hit.plddt.toFixed(1);
         badge.style.opacity = 1;
       } else {
         badge.style.opacity = 0;
       }
     }
 
-    requestAnimationFrame(render);
+    if (autoSpin) {
+      scheduleRender();
+    }
   }
-  requestAnimationFrame(render);
+  scheduleRender();
 })();
 </script>
 </body>

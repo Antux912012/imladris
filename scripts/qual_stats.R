@@ -19,17 +19,26 @@ spans <- DBI::dbReadTable(con, "spans")
 spans <- spans[!is.na(spans$coder_id) & nzchar(spans$coder_id) & !is.na(spans$code_id) & nzchar(spans$code_id), , drop = FALSE]
 cat(sprintf("Loaded %d qualitative spans across %d coders.\n", nrow(spans), length(unique(spans$coder_id))))
 
-if (nrow(spans) > 0 && length(unique(spans$coder_id)) >= 2 && requireNamespace("irr", quietly = TRUE)) {
-  occ <- ave(seq_len(nrow(spans)), paste(spans$coder_id, spans$file_path, spans$line_start, sep = "|"), FUN = seq_along) - 1L
-  spans$unit <- ifelse(occ == 0L, paste(spans$file_path, spans$line_start, sep = ":"), sprintf("%s:%d#%d", spans$file_path, spans$line_start, occ))
-  mat_df <- reshape(spans[, c("unit", "coder_id", "code_id")], idvar = "unit", timevar = "coder_id", direction = "wide")
-  if (ncol(mat_df) >= 3) {
-    rating_mat <- t(as.matrix(mat_df[, -1, drop = FALSE]))
-    ka <- irr::kripp.alpha(rating_mat, method = "nominal")
-    cat(sprintf("Krippendorff's alpha (nominal): %.6f (units = %d, raters = %d)\n", ka$value, ka$subjects, ka$raters))
-    if (nrow(rating_mat) >= 2) {
-      kf <- irr::kappam.fleiss(t(rating_mat))
-      cat(sprintf("Fleiss' kappa: %.6f (p = %.4g)\n", kf$value, kf$p.value))
+if (nrow(spans) > 0 && length(unique(spans$coder_id)) >= 2) {
+  if (!requireNamespace("irr", quietly = TRUE)) {
+    warning("Package 'irr' is not installed; skipping Krippendorff's alpha and Fleiss' kappa. Install with install.packages('irr').")
+  } else {
+    occ <- ave(seq_len(nrow(spans)), paste(spans$coder_id, spans$file_path, spans$line_start, sep = "|"), FUN = seq_along) - 1L
+    spans$unit <- ifelse(occ == 0L, paste(spans$file_path, spans$line_start, sep = ":"), sprintf("%s:%d#%d", spans$file_path, spans$line_start, occ))
+    mat_df <- reshape(spans[, c("unit", "coder_id", "code_id")], idvar = "unit", timevar = "coder_id", direction = "wide")
+    if (ncol(mat_df) >= 3) {
+      rating_mat <- t(as.matrix(mat_df[, -1, drop = FALSE]))
+      ka <- irr::kripp.alpha(rating_mat, method = "nominal")
+      cat(sprintf("Krippendorff's alpha (nominal): %.6f (units = %d, raters = %d)\n", ka$value, ka$subjects, ka$raters))
+      if (nrow(rating_mat) >= 2) {
+        complete_df <- stats::na.omit(as.data.frame(t(rating_mat)))
+        if (nrow(complete_df) > 0) {
+          kf <- irr::kappam.fleiss(complete_df)
+          cat(sprintf("Fleiss' kappa: %.6f (p = %.4g, complete units = %d)\n", kf$value, kf$p.value, nrow(complete_df)))
+        } else {
+          cat("Fleiss' kappa: skipped (no complete multi-rater units)\n")
+        }
+      }
     }
   }
 }

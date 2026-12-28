@@ -90,6 +90,7 @@ namespace Imladris.UI {
             all_items.add (new CommandPaletteItem ("Add Review Comment", "Add an inline review comment at cursor or selection (Ctrl+Alt+M)", "mail-reply-sender-symbolic", "win.add_review_comment", "Editing"));
             all_items.add (new CommandPaletteItem ("Toggle Review Comments Sidebar", "Show or hide inline review comment threads (Ctrl+Shift+R)", "view-list-symbolic", "win.toggle_review_comments", "Editing"));
             all_items.add (new CommandPaletteItem ("Math and Chemical Reaction Studio", "Natural scientific notation to LaTeX and Markdown formulas (Ctrl+M)", "accessories-text-editor-symbolic", "app.math_chem_editor", "Scientific"));
+            all_items.add (new CommandPaletteItem ("Lean 4 and Geometry Studio (2D/3D)", "Verify Lean 4 theorems with interactive 2D/3D math, physics & stats plots", "applications-science-symbolic", "win.open_lean_geometry", "Scientific"));
             all_items.add (new CommandPaletteItem ("Insert Table...", "Quickly insert a table by choosing rows and columns (Ctrl+Alt+T)", "view-grid-symbolic", "win.insert_table", "Editing"));
             all_items.add (new CommandPaletteItem ("Visual Flow and Mermaid Studio", "Mindmaps, flowcharts, and sequence diagrams studio", "view-grid-symbolic", "app.mermaid_studio", "Scientific"));
             all_items.add (new CommandPaletteItem ("Insert Zotero Citation", "Pick references from local Zotero HTTP connector (Ctrl+Shift+I)", "accessories-dictionary-symbolic", "win.zotero_picker", "Scientific"));

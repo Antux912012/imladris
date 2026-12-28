@@ -81,17 +81,22 @@ namespace Imladris.Core {
             data = null;
             markdown_body = content;
 
-            int first_delim = -1;
-            int len = content.length;
-            int start_idx = 0;
-            // Skip leading UTF-8 BOM (common in Windows-edited .qmd/.Rmd files)
-            if (len >= 3 && (uint8) content[0] == 0xEF && (uint8) content[1] == 0xBB && (uint8) content[2] == 0xBF) {
-                start_idx = 3;
+            // Strip leading UTF-8 BOM and normalize CRLF cleanly
+            string working = content;
+            if (working.length >= 3 && (uint8) working[0] == 0xEF && (uint8) working[1] == 0xBB && (uint8) working[2] == 0xBF) {
+                working = working.substring (3);
             }
-            for (int i = start_idx; i < len; i++) {
-                char c = content[i];
-                if (c == ' ' || c == '\t' || c == '\r' || c == '\n') continue;
-                if (c == '-' && i + 2 < len && content[i+1] == '-' && content[i+2] == '-') {
+            if (working.contains ("\r")) {
+                working = working.replace ("\r\n", "\n").replace ("\r", "\n");
+            }
+            markdown_body = working;
+
+            int first_delim = -1;
+            int len = working.length;
+            for (int i = 0; i < len; i++) {
+                char c = working[i];
+                if (c == ' ' || c == '\t' || c == '\n') continue;
+                if (c == '-' && i + 2 < len && working[i + 1] == '-' && working[i + 2] == '-') {
                     first_delim = i;
                 }
                 break;
@@ -100,32 +105,73 @@ namespace Imladris.Core {
                 return;
             }
 
-            int search_start = first_delim + 3;
-
-            int second_delim = content.index_of ("\n---", search_start);
-            int delim_len = 4;
-            if (second_delim == -1) {
-                second_delim = content.index_of ("\r\n---", search_start);
-                delim_len = 5;
+            // Advance past the opening delimiter line
+            int line_end = working.index_of_char ('\n', first_delim + 3);
+            if (line_end == -1) {
+                return;
             }
-            if (second_delim == -1) {
-                second_delim = content.index_of ("\n...", search_start);
-                delim_len = 4;
+            int yaml_start = line_end + 1;
+
+            // Scan line-by-line avoiding matches inside quoted strings or indented lines
+            int yaml_end = -1;
+            int body_start = -1;
+            bool in_single_quote = false;
+            bool in_double_quote = false;
+            int pos = yaml_start;
+
+            while (pos < len) {
+                int nl = working.index_of_char ('\n', pos);
+                int cur_end = (nl >= 0) ? nl : len;
+                string line = working.substring (pos, cur_end - pos);
+
+                // Only match closing delimiter at column 0 outside quotes
+                if (!in_single_quote && !in_double_quote &&
+                    line.length > 0 && line[0] != ' ' && line[0] != '\t') {
+                    string trimmed = line.strip ();
+                    if (trimmed == "---" || trimmed == "...") {
+                        yaml_end = pos;
+                        body_start = (nl >= 0) ? (nl + 1) : len;
+                        break;
+                    }
+                }
+
+                // Update quote state for this line
+                bool escaped = false;
+                for (int k = 0; k < line.length; k++) {
+                    char ch = line[k];
+                    if (in_double_quote) {
+                        if (escaped) {
+                            escaped = false;
+                        } else if (ch == '\\') {
+                            escaped = true;
+                        } else if (ch == '"') {
+                            in_double_quote = false;
+                        }
+                    } else if (in_single_quote) {
+                        if (ch == '\'') {
+                            if (k + 1 < line.length && line[k + 1] == '\'') {
+                                k++; // escaped single quote ''
+                            } else {
+                                in_single_quote = false;
+                            }
+                        }
+                    } else {
+                        if (ch == '#') break; // YAML comment
+                        if (ch == '"') in_double_quote = true;
+                        else if (ch == '\'') in_single_quote = true;
+                    }
+                }
+
+                if (nl < 0) break;
+                pos = nl + 1;
             }
 
-            if (second_delim == -1) {
+            if (yaml_end == -1 || body_start == -1) {
                 return;
             }
 
-            string yaml_block = content.substring (search_start, second_delim - search_start);
-            int body_start = second_delim + delim_len;
-            if (body_start < content.length && content[body_start] == '\n') {
-                body_start++;
-            } else if (body_start < content.length && content[body_start] == '\r' && body_start + 1 < content.length && content[body_start + 1] == '\n') {
-                body_start += 2;
-            }
-
-            markdown_body = content.substring (body_start);
+            string yaml_block = working.substring (yaml_start, yaml_end - yaml_start);
+            markdown_body = working.substring (body_start);
             data = parse_yaml_block (yaml_block);
         }
 

@@ -302,160 +302,166 @@ namespace Imladris.Qual {
             return sb.str;
         }
 
+        private class GraphMlParseState {
+            public QualGraph graph;
+            public bool seen_root = false;
+            public QualGraphNode? current_node = null;
+            public QualGraphEdge? current_edge = null;
+            public string? current_data_key = null;
+            public GLib.StringBuilder data_buf = new GLib.StringBuilder ();
+
+            public GraphMlParseState (QualGraph g) {
+                this.graph = g;
+            }
+
+            private static string? get_attr (string[] attr_names, string[] attr_values, string target) {
+                for (int i = 0; i < attr_names.length && i < attr_values.length; i++) {
+                    if (attr_names[i] == target) {
+                        return attr_values[i];
+                    }
+                }
+                return null;
+            }
+
+            public void on_start_element (
+                GLib.MarkupParseContext context,
+                string element_name,
+                string[] attribute_names,
+                string[] attribute_values
+            ) throws GLib.MarkupError {
+                if (element_name == "graphml") {
+                    seen_root = true;
+                } else if (element_name == "graph") {
+                    string? gid = get_attr (attribute_names, attribute_values, "id");
+                    if (gid != null && gid.length > 0) {
+                        graph.name = gid;
+                    }
+                } else if (element_name == "node") {
+                    string? nid = get_attr (attribute_names, attribute_values, "id");
+                    if (nid != null && nid.length > 0) {
+                        current_node = graph.ensure_node (nid, nid, "code");
+                    } else {
+                        current_node = null;
+                    }
+                } else if (element_name == "edge") {
+                    string? eid = get_attr (attribute_names, attribute_values, "id");
+                    string? src = get_attr (attribute_names, attribute_values, "source");
+                    string? dst = get_attr (attribute_names, attribute_values, "target");
+                    if (src != null && src.length > 0 && dst != null && dst.length > 0) {
+                        var sn = graph.ensure_node (src, src, "code");
+                        var tn = graph.ensure_node (dst, dst, "code");
+                        current_edge = new QualGraphEdge () {
+                            int_id = graph.edges.size + 1,
+                            id = (eid != null && eid.length > 0) ? eid : @"e-$(graph.edges.size + 1)",
+                            source_int = sn.int_id,
+                            target_int = tn.int_id,
+                            source_id = src,
+                            target_id = dst
+                        };
+                        graph.edges.add (current_edge);
+                    } else {
+                        current_edge = null;
+                    }
+                } else if (element_name == "data") {
+                    current_data_key = get_attr (attribute_names, attribute_values, "key");
+                    data_buf.truncate (0);
+                }
+            }
+
+            public void on_end_element (
+                GLib.MarkupParseContext context,
+                string element_name
+            ) throws GLib.MarkupError {
+                if (element_name == "data") {
+                    if (current_data_key != null) {
+                        string val = data_buf.str.strip ();
+                        if (current_node != null) {
+                            switch (current_data_key) {
+                                case "d_label": current_node.label = val; break;
+                                case "d_type": current_node.node_type = val; break;
+                                case "d_domain": current_node.domain_category = val; break;
+                                case "d_color": current_node.color_hex = val; break;
+                                case "d_grounded": current_node.groundedness = int.parse (val); break;
+                                case "d_density": current_node.density = int.parse (val); break;
+                                case "d_sdv": current_node.sdv_verified = (val == "true" || val == "1"); break;
+                                case "d_x": current_node.x = double.parse (val); break;
+                                case "d_y": current_node.y = double.parse (val); break;
+                            }
+                        } else if (current_edge != null) {
+                            switch (current_data_key) {
+                                case "e_inter": current_edge.interaction = val; break;
+                                case "e_weight": current_edge.weight = double.parse (val); break;
+                                case "e_span": current_edge.evidence_span_id = val != "" ? val : null; break;
+                            }
+                        } else if (current_data_key == "g_domain") {
+                            graph.domain = val;
+                        }
+                    }
+                    current_data_key = null;
+                    data_buf.truncate (0);
+                } else if (element_name == "node") {
+                    current_node = null;
+                } else if (element_name == "edge") {
+                    current_edge = null;
+                }
+            }
+
+            public void on_text (
+                GLib.MarkupParseContext context,
+                string text,
+                size_t text_len
+            ) throws GLib.MarkupError {
+                if (current_data_key != null && text_len > 0) {
+                    data_buf.append_len (text, (ssize_t) text_len);
+                }
+            }
+        }
+
+        private static void markup_start_cb (
+            GLib.MarkupParseContext context,
+            string element_name,
+            string[] attribute_names,
+            string[] attribute_values
+        ) throws GLib.MarkupError {
+            var state = (GraphMlParseState) context.get_user_data ();
+            state.on_start_element (context, element_name, attribute_names, attribute_values);
+        }
+
+        private static void markup_end_cb (
+            GLib.MarkupParseContext context,
+            string element_name
+        ) throws GLib.MarkupError {
+            var state = (GraphMlParseState) context.get_user_data ();
+            state.on_end_element (context, element_name);
+        }
+
+        private static void markup_text_cb (
+            GLib.MarkupParseContext context,
+            string text,
+            size_t text_len
+        ) throws GLib.MarkupError {
+            var state = (GraphMlParseState) context.get_user_data ();
+            state.on_text (context, text, text_len);
+        }
+
         public static QualGraph deserialize (string xml_text) throws GLib.Error {
             var g = new QualGraph ();
-            if (!xml_text.contains ("<graphml")) {
+            var state = new GraphMlParseState (g);
+            GLib.MarkupParser parser = {
+                markup_start_cb,
+                markup_end_cb,
+                markup_text_cb,
+                null,
+                null
+            };
+            var ctx = new GLib.MarkupParseContext (parser, (GLib.MarkupParseFlags) 0, state, null);
+            ctx.parse (xml_text, xml_text.length);
+            ctx.end_parse ();
+
+            if (!state.seen_root) {
                 throw new GLib.IOError.INVALID_DATA ("Invalid GraphML document: missing <graphml> root.");
             }
-
-            string g_id = extract_xml_attr (xml_text, "<graph ", "id");
-            if (g_id != "") g.name = unescape_xml (g_id);
-            int g_dom_idx = xml_text.index_of ("<data key=\"g_domain\">");
-            if (g_dom_idx < 0) g_dom_idx = xml_text.index_of ("<data key='g_domain'>");
-            if (g_dom_idx >= 0) {
-                int gd_s = xml_text.index_of_char ('>', g_dom_idx) + 1;
-                int gd_e = xml_text.index_of ("</data>", gd_s);
-                if (gd_s > 0 && gd_e >= gd_s) {
-                    g.domain = unescape_xml (xml_text.substring (gd_s, gd_e - gd_s).strip ());
-                }
-            }
-
-            int pos = 0;
-            while (true) {
-                int n_start = xml_text.index_of ("<node ", pos);
-                if (n_start < 0) break;
-                int gt = xml_text.index_of_char ('>', n_start);
-                if (gt < 0) break;
-                bool self_closing = (gt > n_start && xml_text[gt - 1] == '/');
-                int n_end = self_closing ? gt : xml_text.index_of ("</node>", gt);
-                if (n_end < 0) break;
-                int block_len = self_closing ? (gt - n_start + 1) : (n_end - n_start + 7);
-                string block = xml_text.substring (n_start, block_len);
-                string nid = unescape_xml (extract_xml_attr (block, "<node ", "id"));
-                if (nid != "") {
-                    var nd = g.ensure_node (nid, nid, "code");
-                    if (!self_closing) apply_data_fields_to_node (block, nd);
-                }
-                pos = n_start + block_len;
-            }
-
-            pos = 0;
-            while (true) {
-                int e_start = xml_text.index_of ("<edge ", pos);
-                if (e_start < 0) break;
-                int gt = xml_text.index_of_char ('>', e_start);
-                if (gt < 0) break;
-                bool self_closing = (gt > e_start && xml_text[gt - 1] == '/');
-                int e_end = self_closing ? gt : xml_text.index_of ("</edge>", gt);
-                if (e_end < 0) break;
-                int block_len = self_closing ? (gt - e_start + 1) : (e_end - e_start + 7);
-                string block = xml_text.substring (e_start, block_len);
-                string eid = unescape_xml (extract_xml_attr (block, "<edge ", "id"));
-                string src = unescape_xml (extract_xml_attr (block, "<edge ", "source"));
-                string dst = unescape_xml (extract_xml_attr (block, "<edge ", "target"));
-                if (src != "" && dst != "") {
-                    var sn = g.ensure_node (src, src, "code");
-                    var tn = g.ensure_node (dst, dst, "code");
-                    var edge = new QualGraphEdge () {
-                        int_id = g.edges.size + 1,
-                        id = eid != "" ? eid : @"e-$(g.edges.size + 1)",
-                        source_int = sn.int_id,
-                        target_int = tn.int_id,
-                        source_id = src,
-                        target_id = dst
-                    };
-                    if (!self_closing) apply_data_fields_to_edge (block, edge);
-                    g.edges.add (edge);
-                }
-                pos = e_start + block_len;
-            }
             return g;
-        }
-
-        private static string extract_xml_attr (string text, string tag_prefix, string attr_name) {
-            int t = text.index_of (tag_prefix);
-            if (t < 0) return "";
-            int gt = text.index_of_char ('>', t);
-            if (gt < 0) return "";
-            string header = text.substring (t, gt - t);
-            char[] quotes = { '"', '\'' };
-            foreach (char q in quotes) {
-                string needle = attr_name + "=" + q.to_string ();
-                int a = header.index_of (needle);
-                if (a >= 0) {
-                    int vs = a + needle.length;
-                    int ve = header.index_of_char (q, vs);
-                    if (ve >= vs) return header.substring (vs, ve - vs);
-                }
-            }
-            return "";
-        }
-
-        private static void apply_data_fields_to_node (string block, QualGraphNode nd) {
-            int p = 0;
-            while (true) {
-                int ds = block.index_of ("<data ", p);
-                if (ds < 0) break;
-                int gt = block.index_of_char ('>', ds);
-                if (gt < 0) break;
-                if (gt > ds && block[gt - 1] == '/') {
-                    p = gt + 1;
-                    continue;
-                }
-                int de = block.index_of ("</data>", gt);
-                if (de < 0) break;
-                string key = extract_xml_attr (block.substring (ds, gt - ds + 1), "<data ", "key");
-                string val = unescape_xml (block.substring (gt + 1, de - gt - 1).strip ());
-                switch (key) {
-                    case "d_label": nd.label = val; break;
-                    case "d_type": nd.node_type = val; break;
-                    case "d_domain": nd.domain_category = val; break;
-                    case "d_color": nd.color_hex = val; break;
-                    case "d_grounded": nd.groundedness = int.parse (val); break;
-                    case "d_density": nd.density = int.parse (val); break;
-                    case "d_sdv": nd.sdv_verified = (val == "true" || val == "1"); break;
-                    case "d_x": nd.x = double.parse (val); break;
-                    case "d_y": nd.y = double.parse (val); break;
-                }
-                p = de + 7;
-            }
-        }
-
-        private static void apply_data_fields_to_edge (string block, QualGraphEdge ed) {
-            int p = 0;
-            while (true) {
-                int ds = block.index_of ("<data ", p);
-                if (ds < 0) break;
-                int gt = block.index_of_char ('>', ds);
-                if (gt < 0) break;
-                if (gt > ds && block[gt - 1] == '/') {
-                    p = gt + 1;
-                    continue;
-                }
-                int de = block.index_of ("</data>", gt);
-                if (de < 0) break;
-                string key = extract_xml_attr (block.substring (ds, gt - ds + 1), "<data ", "key");
-                string val = unescape_xml (block.substring (gt + 1, de - gt - 1).strip ());
-                switch (key) {
-                    case "e_inter": ed.interaction = val; break;
-                    case "e_weight": ed.weight = double.parse (val); break;
-                    case "e_span": ed.evidence_span_id = val != "" ? val : null; break;
-                }
-                p = de + 7;
-            }
-        }
-
-        private static string unescape_xml (string s) {
-            return s
-                .replace ("&quot;", "\"")
-                .replace ("&apos;", "'")
-                .replace ("&#39;", "'")
-                .replace ("&#10;", "\n")
-                .replace ("&#x0A;", "\n")
-                .replace ("&#x0a;", "\n")
-                .replace ("&lt;", "<")
-                .replace ("&gt;", ">")
-                .replace ("&amp;", "&");
         }
     }
 }

@@ -114,10 +114,26 @@ namespace Imladris.UI {
         }
 
         private static GLib.Regex? safe_id_regex = null;
+        private static GLib.Regex? thousands_regex = null;
         private uint64 request_gen = 0;
 
         private static bool try_parse_numeric (string raw, out double val) {
-            string s = raw.strip ().replace (",", "").replace ("$", "").replace ("€", "").replace ("£", "").replace ("%", "");
+            string s = raw.strip ().replace ("$", "").replace ("€", "").replace ("£", "").replace ("%", "").strip ();
+            if (s.contains (",")) {
+                try {
+                    if (thousands_regex == null) {
+                        thousands_regex = new GLib.Regex ("^[+-]?\\d{1,3}(,\\d{3})+(\\.\\d+)?$");
+                    }
+                    if (!thousands_regex.match (s)) {
+                        val = 0.0;
+                        return false;
+                    }
+                    s = s.replace (",", "");
+                } catch (GLib.RegexError e) {
+                    val = 0.0;
+                    return false;
+                }
+            }
             return double.try_parse (s, out val);
         }
 

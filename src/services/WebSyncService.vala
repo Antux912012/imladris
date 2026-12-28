@@ -506,6 +506,11 @@ namespace Imladris.Services {
             if (link == null) {
                 throw new WebSyncError.NOT_FOUND ("Document is not linked to Imladris on Web.");
             }
+            if (link.pending_commits.size > 0) {
+                throw new GLib.IOError.FAILED (
+                    @"Refusing to pull '$(link.remote_rel_path)': $(link.pending_commits.size) unpushed local commit(s) would be lost. Sync or resolve them first."
+                );
+            }
             if (link.instance_url.length > 0 && client.instance_url != link.instance_url) {
                 client.instance_url = link.instance_url;
             }
@@ -515,7 +520,6 @@ namespace Imladris.Services {
             link.last_synced_at = GLib.get_real_time () / 1000;
             link.has_conflict = false;
             link.last_error = "";
-            link.pending_commits.clear ();
             save_links_to_disk ();
             link_updated (doc_key);
             toast_requested (@"Pulled latest '$(link.remote_rel_path)' from Imladris Web");
@@ -596,6 +600,36 @@ namespace Imladris.Services {
             }
         }
 
+        private static string get_str_or_empty (Json.Object obj, string key) {
+            if (!obj.has_member (key) || obj.get_null_member (key)) return "";
+            var node = obj.get_member (key);
+            if (node == null || node.get_node_type () != Json.NodeType.VALUE ||
+                node.get_value_type () != typeof (string)) {
+                return "";
+            }
+            return node.get_string () ?? "";
+        }
+
+        private static int64 get_int_or_zero (Json.Object obj, string key) {
+            if (!obj.has_member (key) || obj.get_null_member (key)) return 0;
+            var node = obj.get_member (key);
+            if (node == null || node.get_node_type () != Json.NodeType.VALUE ||
+                node.get_value_type () != typeof (int64)) {
+                return 0;
+            }
+            return node.get_int ();
+        }
+
+        private static bool get_bool_or_default (Json.Object obj, string key, bool fallback) {
+            if (!obj.has_member (key) || obj.get_null_member (key)) return fallback;
+            var node = obj.get_member (key);
+            if (node == null || node.get_node_type () != Json.NodeType.VALUE ||
+                node.get_value_type () != typeof (bool)) {
+                return fallback;
+            }
+            return node.get_boolean ();
+        }
+
         public void load_links_from_disk () {
             string path = get_links_path ();
             if (!GLib.FileUtils.test (path, GLib.FileTest.EXISTS)) return;
@@ -607,41 +641,46 @@ namespace Imladris.Services {
                 var root = parser.get_root ();
                 if (root == null || root.get_node_type () != Json.NodeType.OBJECT) return;
                 var obj = root.get_object ();
-                if (!obj.has_member ("links") || obj.get_member ("links").get_node_type () != Json.NodeType.ARRAY) return;
+                if (!obj.has_member ("links") || obj.get_null_member ("links") ||
+                    obj.get_member ("links").get_node_type () != Json.NodeType.ARRAY) return;
                 var arr = obj.get_array_member ("links");
                 links.clear ();
                 for (uint i = 0; i < arr.get_length (); i++) {
-                    if (arr.get_element (i).get_node_type () != Json.NodeType.OBJECT) continue;
-                    var lo = arr.get_object_element (i);
+                    var el = arr.get_element (i);
+                    if (el == null || el.get_node_type () != Json.NodeType.OBJECT) continue;
+                    var lo = el.get_object ();
                     var link = new WebDocumentLink ();
-                    link.doc_key = (lo.has_member ("docKey") && !lo.get_null_member ("docKey")) ? lo.get_string_member ("docKey") : "";
+                    link.doc_key = get_str_or_empty (lo, "docKey");
                     if (link.doc_key.length == 0) continue;
-                    link.instance_url = lo.has_member ("instanceUrl") ? lo.get_string_member ("instanceUrl") : "";
-                    link.workspace_id = lo.has_member ("workspaceId") ? lo.get_string_member ("workspaceId") : "";
-                    link.workspace_name = lo.has_member ("workspaceName") ? lo.get_string_member ("workspaceName") : "";
-                    link.workspace_slug = lo.has_member ("workspaceSlug") ? lo.get_string_member ("workspaceSlug") : "";
-                    link.remote_rel_path = lo.has_member ("remoteRelPath") ? lo.get_string_member ("remoteRelPath") : "";
-                    link.last_synced_sha256 = lo.has_member ("lastSyncedSha256") ? lo.get_string_member ("lastSyncedSha256") : "";
-                    link.last_remote_revision_id = lo.has_member ("lastRemoteRevisionId") ? lo.get_string_member ("lastRemoteRevisionId") : "";
-                    link.last_synced_at = lo.has_member ("lastSyncedAt") ? lo.get_int_member ("lastSyncedAt") : 0;
-                    link.auto_commit_on_reconnect = lo.has_member ("autoCommitOnReconnect") ? lo.get_boolean_member ("autoCommitOnReconnect") : true;
-                    link.has_conflict = lo.has_member ("hasConflict") ? lo.get_boolean_member ("hasConflict") : false;
-                    link.last_error = lo.has_member ("lastError") ? lo.get_string_member ("lastError") : "";
+                    link.instance_url = get_str_or_empty (lo, "instanceUrl");
+                    link.workspace_id = get_str_or_empty (lo, "workspaceId");
+                    link.workspace_name = get_str_or_empty (lo, "workspaceName");
+                    link.workspace_slug = get_str_or_empty (lo, "workspaceSlug");
+                    link.remote_rel_path = get_str_or_empty (lo, "remoteRelPath");
+                    link.last_synced_sha256 = get_str_or_empty (lo, "lastSyncedSha256");
+                    link.last_remote_revision_id = get_str_or_empty (lo, "lastRemoteRevisionId");
+                    link.last_synced_at = get_int_or_zero (lo, "lastSyncedAt");
+                    link.auto_commit_on_reconnect = get_bool_or_default (lo, "autoCommitOnReconnect", true);
+                    link.has_conflict = get_bool_or_default (lo, "hasConflict", false);
+                    link.last_error = get_str_or_empty (lo, "lastError");
 
-                    if (lo.has_member ("pendingCommits")) {
+                    if (lo.has_member ("pendingCommits") && !lo.get_null_member ("pendingCommits") &&
+                        lo.get_member ("pendingCommits").get_node_type () == Json.NodeType.ARRAY) {
                         var pc_arr = lo.get_array_member ("pendingCommits");
                         for (uint j = 0; j < pc_arr.get_length (); j++) {
-                            var co = pc_arr.get_object_element (j);
+                            var co_el = pc_arr.get_element (j);
+                            if (co_el == null || co_el.get_node_type () != Json.NodeType.OBJECT) continue;
+                            var co = co_el.get_object ();
                             link.pending_commits.add (new WebOfflineCommit (
-                                co.has_member ("id") ? co.get_string_member ("id") : "",
-                                co.has_member ("message") ? co.get_string_member ("message") : "",
-                                co.has_member ("sha256") ? co.get_string_member ("sha256") : "",
-                                co.has_member ("parentSha256") ? co.get_string_member ("parentSha256") : "",
-                                co.has_member ("author") ? co.get_string_member ("author") : "",
-                                co.has_member ("createdAt") ? co.get_int_member ("createdAt") : 0,
-                                co.has_member ("isAuto") ? co.get_boolean_member ("isAuto") : false,
-                                co.has_member ("linesAdded") ? (int) co.get_int_member ("linesAdded") : 0,
-                                co.has_member ("linesRemoved") ? (int) co.get_int_member ("linesRemoved") : 0
+                                get_str_or_empty (co, "id"),
+                                get_str_or_empty (co, "message"),
+                                get_str_or_empty (co, "sha256"),
+                                get_str_or_empty (co, "parentSha256"),
+                                get_str_or_empty (co, "author"),
+                                get_int_or_zero (co, "createdAt"),
+                                get_bool_or_default (co, "isAuto", false),
+                                (int) get_int_or_zero (co, "linesAdded"),
+                                (int) get_int_or_zero (co, "linesRemoved")
                             ));
                         }
                     }

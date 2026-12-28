@@ -944,13 +944,14 @@ pdf_render_display_math (PdfRenderCtx *ctx, const char *raw_math)
     g_autofree char *uni = pdf_latex_math_to_unicode (raw_math);
     g_strstrip (uni);
     if (uni[0] == '\0') return;
+    g_autofree char *safe_uni = g_utf8_make_valid (uni, -1);
 
     PangoLayout *layout = pdf_create_layout (ctx);
     PangoFontDescription *fd = pango_font_description_from_string ("Serif Italic 11.5");
     pango_layout_set_font_description (layout, fd);
     pango_layout_set_alignment (layout, PANGO_ALIGN_CENTER);
     pango_layout_set_width (layout, (int) ((PDF_CONTENT_W - 24.0) * PANGO_SCALE));
-    pango_layout_set_text (layout, uni, -1);
+    pango_layout_set_text (layout, safe_uni, -1);
 
     int pw = 0, ph = 0;
     pango_layout_get_pixel_size (layout, &pw, &ph);
@@ -1193,6 +1194,7 @@ imladris_export_render_pdf (const char  *output_path,
 
     g_auto (GStrv) lines = g_strsplit (markdown_body != NULL ? markdown_body : "", "\n", -1);
     gboolean in_code = FALSE;
+    char code_fence_char = '\0';
     gboolean in_mermaid = FALSE;
     gboolean in_math = FALSE;
     GString *code_buf = g_string_new ("");
@@ -1218,6 +1220,14 @@ imladris_export_render_pdf (const char  *output_path,
                     g_free (bib_rel);
                     bib_rel = g_strdup (cand + 13);
                     g_strstrip (bib_rel);
+                    size_t blen = strlen (bib_rel);
+                    if (blen >= 2 &&
+                        ((bib_rel[0] == '"' && bib_rel[blen - 1] == '"') ||
+                         (bib_rel[0] == '\'' && bib_rel[blen - 1] == '\''))) {
+                        bib_rel[blen - 1] = '\0';
+                        memmove (bib_rel, bib_rel + 1, blen - 1);
+                        g_strstrip (bib_rel);
+                    }
                 }
                 if (g_strcmp0 (cand, "---") == 0) {
                     start_line = k + 1;
@@ -1228,7 +1238,12 @@ imladris_export_render_pdf (const char  *output_path,
     }
 
     g_autofree char *out_dir = g_path_get_dirname (output_path);
-    g_autofree char *bib_path = bib_rel != NULL ? g_build_filename (out_dir, bib_rel, NULL) : NULL;
+    g_autofree char *bib_path = NULL;
+    if (bib_rel != NULL && bib_rel[0] != '\0') {
+        bib_path = g_path_is_absolute (bib_rel)
+            ? g_strdup (bib_rel)
+            : g_build_filename (out_dir, bib_rel, NULL);
+    }
     GPtrArray *bib_entries = pdf_load_bib_entries (bib_path);
     int next_cite_num = 1;
     gboolean saw_references_heading = FALSE;
@@ -1237,7 +1252,8 @@ imladris_export_render_pdf (const char  *output_path,
         g_autofree char *trimmed = g_strdup (lines[i]);
         g_strstrip (trimmed);
 
-        if (g_str_has_prefix (trimmed, "```")) {
+        gboolean is_fence = g_str_has_prefix (trimmed, "```") || g_str_has_prefix (trimmed, "~~~");
+        if (is_fence && (!in_code || trimmed[0] == code_fence_char)) {
             if (table_rows->len > 0) {
                 pdf_render_table (&ctx, table_rows, bib_entries, &next_cite_num);
                 g_ptr_array_set_size (table_rows, 0);
@@ -1250,9 +1266,11 @@ imladris_export_render_pdf (const char  *output_path,
                 }
                 g_string_truncate (code_buf, 0);
                 in_code = FALSE;
+                code_fence_char = '\0';
                 in_mermaid = FALSE;
             } else {
                 in_code = TRUE;
+                code_fence_char = trimmed[0];
                 in_mermaid = g_str_has_prefix (trimmed + 3, "mermaid");
             }
             continue;
@@ -1309,9 +1327,15 @@ imladris_export_render_pdf (const char  *output_path,
             pdf_render_text_block (&ctx, proc + 5, "Sans Bold 11.5", 0.06, 0.09, 0.16,
                                    0.0, PDF_CONTENT_W, 8.0, 4.0, TRUE, FALSE);
         } else if (g_str_has_prefix (proc, "### ")) {
+            if (g_ascii_strcasecmp (proc + 4, "References") == 0) {
+                saw_references_heading = TRUE;
+            }
             pdf_render_text_block (&ctx, proc + 4, "Sans Bold 13", 0.06, 0.09, 0.16,
                                    0.0, PDF_CONTENT_W, 10.0, 4.0, TRUE, FALSE);
         } else if (g_str_has_prefix (proc, "## ")) {
+            if (g_ascii_strcasecmp (proc + 3, "References") == 0) {
+                saw_references_heading = TRUE;
+            }
             pdf_render_text_block (&ctx, proc + 3, "Sans Bold 15", 0.06, 0.09, 0.16,
                                    0.0, PDF_CONTENT_W, 12.0, 5.0, TRUE, FALSE);
         } else if (g_str_has_prefix (proc, "# ")) {
@@ -1328,13 +1352,23 @@ imladris_export_render_pdf (const char  *output_path,
             pdf_render_text_block (&ctx, bullet_line, "Sans 10.5", 0.12, 0.16, 0.23,
                                    12.0, PDF_CONTENT_W - 12.0, 1.0, 4.0, TRUE, FALSE);
         } else {
-            pdf_render_text_block (&ctx, proc, "Sans 10.5", 0.12, 0.16, 0.23,
-                                   0.0, PDF_CONTENT_W, 1.0, 6.0, TRUE, FALSE);
+            const char *np = proc;
+            while (g_ascii_isdigit (*np)) np++;
+            if (np > proc && np[0] == '.' && np[1] == ' ') {
+                pdf_render_text_block (&ctx, proc, "Sans 10.5", 0.12, 0.16, 0.23,
+                                       12.0, PDF_CONTENT_W - 12.0, 1.0, 4.0, TRUE, FALSE);
+            } else {
+                pdf_render_text_block (&ctx, proc, "Sans 10.5", 0.12, 0.16, 0.23,
+                                       0.0, PDF_CONTENT_W, 1.0, 6.0, TRUE, FALSE);
+            }
         }
     }
 
     if (table_rows->len > 0) {
         pdf_render_table (&ctx, table_rows, bib_entries, &next_cite_num);
+    }
+    if (in_math && math_buf->len > 0) {
+        pdf_render_display_math (&ctx, math_buf->str);
     }
     if (in_code && code_buf->len > 0) {
         if (in_mermaid) pdf_render_mermaid_flow (&ctx, code_buf->str);

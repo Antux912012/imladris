@@ -19,6 +19,21 @@ namespace Imladris.Qual {
      */
     public class AuditLogger : GLib.Object {
 
+        public static string compute_entry_hash (
+            string prev_hash,
+            string timestamp_utc,
+            string user_id,
+            string action,
+            string target_table,
+            string target_id,
+            string? previous_json,
+            string? new_json,
+            string? rationale
+        ) {
+            string payload = @"$prev_hash|$timestamp_utc|$user_id|$action|$target_table|$target_id|$(previous_json ?? "")|$(new_json ?? "")|$(rationale ?? "")";
+            return GLib.Checksum.compute_for_string (GLib.ChecksumType.SHA256, payload);
+        }
+
         public static void record (
             Sqlite.Database db,
             string user_id,
@@ -29,19 +44,41 @@ namespace Imladris.Qual {
             string? new_json,
             string? rationale = null
         ) throws QualDbError {
+            string actor = user_id.strip ();
+            if (actor == "") {
+                GLib.critical ("ALCOA+ audit rejected empty user_id for %s on %s(%s)", action, target_table, target_id);
+                throw new QualDbError.QUERY_FAILED ("ALCOA+ audit requires a non-empty user_id");
+            }
+
+            string prev_hash = "GENESIS";
+            Sqlite.Statement pstmt;
+            if (db.prepare_v2 ("SELECT entry_hash FROM audit_log ORDER BY log_id DESC LIMIT 1;", -1, out pstmt) == Sqlite.OK) {
+                if (pstmt.step () == Sqlite.ROW && pstmt.column_type (0) != Sqlite.NULL) {
+                    string? last_h = pstmt.column_text (0);
+                    if (last_h != null && last_h != "") {
+                        prev_hash = last_h;
+                    }
+                }
+            }
+
+            string ts = QualSpan.now_iso8601_utc ();
+            string? norm_rationale = (rationale != null && rationale != "") ? rationale : null;
+            string entry_hash = compute_entry_hash (
+                prev_hash, ts, actor, action, target_table, target_id,
+                previous_json, new_json, norm_rationale
+            );
+
             string sql = """
                 INSERT INTO audit_log (
                     timestamp_utc, user_id, action, target_table, target_id,
-                    previous_json, new_json, rationale
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8);
+                    previous_json, new_json, rationale, prev_hash, entry_hash
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10);
             """;
             Sqlite.Statement stmt;
             int rc = db.prepare_v2 (sql, sql.length, out stmt);
             if (rc != Sqlite.OK) {
                 throw new QualDbError.QUERY_FAILED (@"Audit prepare failed: $(db.errmsg ())");
             }
-            string ts = QualSpan.now_iso8601_utc ();
-            string actor = (user_id.strip () != "") ? user_id.strip () : "system";
             stmt.bind_text (1, ts);
             stmt.bind_text (2, actor);
             stmt.bind_text (3, action);
@@ -49,7 +86,9 @@ namespace Imladris.Qual {
             stmt.bind_text (5, target_id);
             if (previous_json != null) stmt.bind_text (6, previous_json); else stmt.bind_null (6);
             if (new_json != null) stmt.bind_text (7, new_json); else stmt.bind_null (7);
-            if (rationale != null && rationale != "") stmt.bind_text (8, rationale); else stmt.bind_null (8);
+            if (norm_rationale != null) stmt.bind_text (8, norm_rationale); else stmt.bind_null (8);
+            stmt.bind_text (9, prev_hash);
+            stmt.bind_text (10, entry_hash);
 
             rc = stmt.step ();
             if (rc != Sqlite.DONE) {
@@ -63,7 +102,7 @@ namespace Imladris.Qual {
      * schema migration, SDV SHA-256 verification, and 100% ALCOA+ audit trail coverage.
      */
     public class QualDatabase : GLib.Object {
-        public const int CURRENT_SCHEMA_VERSION = 2;
+        public const int CURRENT_SCHEMA_VERSION = 3;
 
         public string db_path { get; private set; }
         private Sqlite.Database? db = null;
@@ -187,7 +226,9 @@ namespace Imladris.Qual {
                             target_id TEXT NOT NULL,
                             previous_json TEXT,
                             new_json TEXT,
-                            rationale TEXT
+                            rationale TEXT,
+                            prev_hash TEXT,
+                            entry_hash TEXT
                         );
 
                         CREATE TRIGGER IF NOT EXISTS trg_audit_log_no_update
@@ -241,6 +282,29 @@ namespace Imladris.Qual {
                         );
                     """);
                     exec_raw (@"INSERT INTO schema_migrations(version, applied_utc) VALUES (2, '$(QualSpan.now_iso8601_utc ())');");
+                    exec_raw ("COMMIT;");
+                } catch (QualDbError e) {
+                    try { exec_raw ("ROLLBACK;"); } catch (QualDbError re) {}
+                    throw new QualDbError.MIGRATION_FAILED (e.message);
+                }
+            }
+
+            if (current_ver < 3) {
+                exec_raw ("BEGIN IMMEDIATE;");
+                try {
+                    bool has_prev_hash = false;
+                    bool has_entry_hash = false;
+                    Sqlite.Statement cstmt;
+                    if (db.prepare_v2 ("PRAGMA table_info(audit_log);", -1, out cstmt) == Sqlite.OK) {
+                        while (cstmt.step () == Sqlite.ROW) {
+                            string cname = cstmt.column_text (1) ?? "";
+                            if (cname == "prev_hash") has_prev_hash = true;
+                            else if (cname == "entry_hash") has_entry_hash = true;
+                        }
+                    }
+                    if (!has_prev_hash) exec_raw ("ALTER TABLE audit_log ADD COLUMN prev_hash TEXT;");
+                    if (!has_entry_hash) exec_raw ("ALTER TABLE audit_log ADD COLUMN entry_hash TEXT;");
+                    exec_raw (@"INSERT INTO schema_migrations(version, applied_utc) VALUES (3, '$(QualSpan.now_iso8601_utc ())');");
                     exec_raw ("COMMIT;");
                 } catch (QualDbError e) {
                     try { exec_raw ("ROLLBACK;"); } catch (QualDbError re) {}
@@ -304,16 +368,19 @@ namespace Imladris.Qual {
             if (span.span_id == "") span.span_id = QualSpan.generate_short_id ();
             if (span.created_utc == "") span.created_utc = QualSpan.now_iso8601_utc ();
 
-            var existing = get_span (span.span_id);
-            string? prev_json = existing != null ? existing.to_json () : null;
             string new_json = span.to_json ();
-            if (prev_json != null && prev_json == new_json) {
-                return;
-            }
-            string action = existing == null ? "CREATE_SPAN" : "UPDATE_SPAN";
+            bool changed = false;
 
             exec_raw ("BEGIN IMMEDIATE;");
             try {
+                var existing = get_span (span.span_id);
+                string? prev_json = existing != null ? existing.to_json () : null;
+                if (prev_json != null && prev_json == new_json) {
+                    exec_raw ("COMMIT;");
+                    return;
+                }
+                string action = existing == null ? "CREATE_SPAN" : "UPDATE_SPAN";
+
                 string sql = """
                     INSERT INTO spans (
                         span_id, file_path, line_start, line_end, byte_start, byte_end,
@@ -348,11 +415,12 @@ namespace Imladris.Qual {
 
                 AuditLogger.record (db, user_id, action, "spans", span.span_id, prev_json, new_json, rationale);
                 exec_raw ("COMMIT;");
+                changed = true;
             } catch (QualDbError e) {
                 try { exec_raw ("ROLLBACK;"); } catch (QualDbError re) {}
                 throw e;
             }
-            database_changed ();
+            if (changed) database_changed ();
         }
 
         private void bind_span_fields (Sqlite.Statement stmt, QualSpan span) {
@@ -376,12 +444,15 @@ namespace Imladris.Qual {
         }
 
         public void delete_span (string span_id, string user_id, string rationale = "Span deleted") throws QualDbError {
-            var existing = get_span (span_id);
-            if (existing == null) return;
-            string prev_json = existing.to_json ();
-
+            bool changed = false;
             exec_raw ("BEGIN IMMEDIATE;");
             try {
+                var existing = get_span (span_id);
+                if (existing == null) {
+                    exec_raw ("COMMIT;");
+                    return;
+                }
+                string prev_json = existing.to_json ();
                 Sqlite.Statement stmt;
                 if (db.prepare_v2 ("DELETE FROM spans WHERE span_id = ?1;", -1, out stmt) != Sqlite.OK) {
                     throw new QualDbError.QUERY_FAILED (db.errmsg ());
@@ -392,11 +463,12 @@ namespace Imladris.Qual {
                 }
                 AuditLogger.record (db, user_id, "DELETE_SPAN", "spans", span_id, prev_json, null, rationale);
                 exec_raw ("COMMIT;");
+                changed = true;
             } catch (QualDbError e) {
                 try { exec_raw ("ROLLBACK;"); } catch (QualDbError re) {}
                 throw e;
             }
-            database_changed ();
+            if (changed) database_changed ();
         }
 
         /**
@@ -621,13 +693,13 @@ namespace Imladris.Qual {
         }
 
         public void upsert_memo (QualMemo memo, string user_id, string rationale = "Analytical memo saved") throws QualDbError {
-            var existing = get_memo (memo.memo_id);
-            string? prev_json = existing != null ? existing.to_json () : null;
             string new_json = memo.to_json ();
-            string action = existing == null ? "CREATE_MEMO" : "UPDATE_MEMO";
 
             exec_raw ("BEGIN IMMEDIATE;");
             try {
+                var existing = get_memo (memo.memo_id);
+                string? prev_json = existing != null ? existing.to_json () : null;
+                string action = existing == null ? "CREATE_MEMO" : "UPDATE_MEMO";
                 string sql = """
                     INSERT INTO memos (memo_id, target_id, author_id, body, created_utc)
                     VALUES (?1, ?2, ?3, ?4, ?5)
@@ -654,10 +726,13 @@ namespace Imladris.Qual {
         }
 
         public void delete_memo (string memo_id, string user_id, string rationale = "Memo deleted") throws QualDbError {
-            var existing = get_memo (memo_id);
-            if (existing == null) return;
             exec_raw ("BEGIN IMMEDIATE;");
             try {
+                var existing = get_memo (memo_id);
+                if (existing == null) {
+                    exec_raw ("COMMIT;");
+                    return;
+                }
                 Sqlite.Statement stmt;
                 if (db.prepare_v2 ("DELETE FROM memos WHERE memo_id = ?1;", -1, out stmt) != Sqlite.OK) {
                     throw new QualDbError.QUERY_FAILED (db.errmsg ());
@@ -716,13 +791,13 @@ namespace Imladris.Qual {
         }
 
         public void upsert_edge (QualNetworkEdge edge, string user_id, string rationale = "Network edge updated") throws QualDbError {
-            var existing = get_edge (edge.edge_id);
-            string? prev_json = existing != null ? existing.to_json () : null;
             string new_json = edge.to_json ();
-            string action = existing == null ? "CREATE_EDGE" : "UPDATE_EDGE";
 
             exec_raw ("BEGIN IMMEDIATE;");
             try {
+                var existing = get_edge (edge.edge_id);
+                string? prev_json = existing != null ? existing.to_json () : null;
+                string action = existing == null ? "CREATE_EDGE" : "UPDATE_EDGE";
                 string sql = """
                     INSERT INTO network_edges (edge_id, source_node, target_node, relation_type, weight, evidence_span_id)
                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -752,10 +827,13 @@ namespace Imladris.Qual {
         }
 
         public void delete_edge (string edge_id, string user_id, string rationale = "Edge deleted") throws QualDbError {
-            var existing = get_edge (edge_id);
-            if (existing == null) return;
             exec_raw ("BEGIN IMMEDIATE;");
             try {
+                var existing = get_edge (edge_id);
+                if (existing == null) {
+                    exec_raw ("COMMIT;");
+                    return;
+                }
                 Sqlite.Statement stmt;
                 if (db.prepare_v2 ("DELETE FROM network_edges WHERE edge_id = ?1;", -1, out stmt) != Sqlite.OK) {
                     throw new QualDbError.QUERY_FAILED (db.errmsg ());
@@ -815,13 +893,13 @@ namespace Imladris.Qual {
 
         public void upsert_review_query (QualReviewQuery q, string user_id, string rationale = "CRA query updated") throws QualDbError {
             q.updated_utc = QualSpan.now_iso8601_utc ();
-            var existing = get_review_query (q.query_id);
-            string? prev_json = existing != null ? existing.to_json () : null;
             string new_json = q.to_json ();
-            string action = existing == null ? "RAISE_CRA_QUERY" : "UPDATE_CRA_QUERY";
 
             exec_raw ("BEGIN IMMEDIATE;");
             try {
+                var existing = get_review_query (q.query_id);
+                string? prev_json = existing != null ? existing.to_json () : null;
+                string action = existing == null ? "RAISE_CRA_QUERY" : "UPDATE_CRA_QUERY";
                 string sql = """
                     INSERT INTO review_queries (query_id, span_id, raised_by, status, message, resolution_note, updated_utc)
                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
@@ -943,29 +1021,52 @@ namespace Imladris.Qual {
             string rationale = "Human adjudication of Elrond AI suggestion",
             QualSpan? prebuilt_span = null
         ) throws QualDbError {
-            QualAiSuggestion? target = null;
-            foreach (var s in list_ai_suggestions ("Pending Review")) {
-                if (s.suggestion_id == suggestion_id) {
-                    target = s;
-                    break;
-                }
-            }
-            if (target == null || target.status != "Pending Review") return null;
-
-            string prev_json = target.to_json ();
-            target.status = approve ? "Approved" : "Rejected";
-            string new_json = target.to_json ();
-
             exec_raw ("BEGIN IMMEDIATE;");
             QualSpan? created_span = null;
             try {
+                QualAiSuggestion? target = null;
+                Sqlite.Statement sstmt;
+                string sel_sql = "SELECT suggestion_id, file_path, line_start, line_end, excerpt, domain, suggested_code_id, entity_id, confidence, valence, rationale, status, created_utc FROM ai_suggestions WHERE suggestion_id = ?1 AND status = 'Pending Review';";
+                if (db.prepare_v2 (sel_sql, -1, out sstmt) != Sqlite.OK) {
+                    throw new QualDbError.QUERY_FAILED (db.errmsg ());
+                }
+                sstmt.bind_text (1, suggestion_id);
+                if (sstmt.step () == Sqlite.ROW) {
+                    target = new QualAiSuggestion ();
+                    target.suggestion_id = sstmt.column_text (0) ?? "";
+                    target.file_path = sstmt.column_text (1) ?? "";
+                    target.line_start = sstmt.column_int (2);
+                    target.line_end = sstmt.column_int (3);
+                    target.excerpt = sstmt.column_text (4) ?? "";
+                    target.domain = sstmt.column_text (5) ?? "protein";
+                    target.suggested_code_id = sstmt.column_text (6) ?? "";
+                    target.entity_id = sstmt.column_type (7) != Sqlite.NULL ? sstmt.column_text (7) : null;
+                    target.confidence = sstmt.column_text (8) ?? "moderate";
+                    target.valence = sstmt.column_text (9) ?? "neutral";
+                    target.rationale = sstmt.column_text (10) ?? "";
+                    target.status = sstmt.column_text (11) ?? "Pending Review";
+                    target.created_utc = sstmt.column_text (12) ?? "";
+                }
+                if (target == null) {
+                    exec_raw ("COMMIT;");
+                    return null;
+                }
+
+                string prev_json = target.to_json ();
+                target.status = approve ? "Approved" : "Rejected";
+                string new_json = target.to_json ();
+
                 Sqlite.Statement ustmt;
-                if (db.prepare_v2 ("UPDATE ai_suggestions SET status = ?1 WHERE suggestion_id = ?2;", -1, out ustmt) != Sqlite.OK) {
+                if (db.prepare_v2 ("UPDATE ai_suggestions SET status = ?1 WHERE suggestion_id = ?2 AND status = 'Pending Review';", -1, out ustmt) != Sqlite.OK) {
                     throw new QualDbError.QUERY_FAILED (db.errmsg ());
                 }
                 ustmt.bind_text (1, target.status);
                 ustmt.bind_text (2, suggestion_id);
                 if (ustmt.step () != Sqlite.DONE) throw new QualDbError.QUERY_FAILED (db.errmsg ());
+                if (db.changes () != 1) {
+                    exec_raw ("ROLLBACK;");
+                    return null;
+                }
                 AuditLogger.record (
                     db,
                     human_reviewer_id,
@@ -1078,6 +1179,74 @@ namespace Imladris.Qual {
                 res.add (a);
             }
             return res;
+        }
+
+        /**
+         * Verifies the SHA-256 hash chain across all rows in audit_log.
+         * Legacy pre-v3 rows with NULL/empty hashes are counted and skipped; once chained
+         * entries begin, every subsequent row must link to the preceding entry_hash.
+         */
+        public bool verify_audit_chain (out string? report) {
+            report = null;
+            string sql = """
+                SELECT log_id, timestamp_utc, user_id, action, target_table, target_id,
+                       previous_json, new_json, rationale, prev_hash, entry_hash
+                FROM audit_log ORDER BY log_id ASC;
+            """;
+            Sqlite.Statement stmt;
+            if (db.prepare_v2 (sql, -1, out stmt) != Sqlite.OK) {
+                report = @"Failed to query audit_log: $(db.errmsg ())";
+                return false;
+            }
+
+            string expected_prev = "GENESIS";
+            bool chain_started = false;
+            int verified = 0;
+            int legacy = 0;
+
+            while (stmt.step () == Sqlite.ROW) {
+                int64 log_id = stmt.column_int64 (0);
+                string ts = stmt.column_text (1) ?? "";
+                string uid = stmt.column_text (2) ?? "";
+                string act = stmt.column_text (3) ?? "";
+                string tbl = stmt.column_text (4) ?? "";
+                string tid = stmt.column_text (5) ?? "";
+                string? pjson = stmt.column_type (6) != Sqlite.NULL ? stmt.column_text (6) : null;
+                string? njson = stmt.column_type (7) != Sqlite.NULL ? stmt.column_text (7) : null;
+                string? rat = stmt.column_type (8) != Sqlite.NULL ? stmt.column_text (8) : null;
+                string? stored_prev = stmt.column_type (9) != Sqlite.NULL ? stmt.column_text (9) : null;
+                string? stored_hash = stmt.column_type (10) != Sqlite.NULL ? stmt.column_text (10) : null;
+
+                if (stored_hash == null || stored_hash == "") {
+                    if (chain_started) {
+                        report = @"Chain break at log_id=$log_id: missing entry_hash after hashed records began.";
+                        return false;
+                    }
+                    legacy++;
+                    continue;
+                }
+
+                chain_started = true;
+                string actual_prev = stored_prev ?? "";
+                if (actual_prev != expected_prev) {
+                    report = @"Chain break at log_id=$log_id: prev_hash mismatch (expected '$expected_prev', got '$actual_prev').";
+                    return false;
+                }
+
+                string recomputed = AuditLogger.compute_entry_hash (
+                    actual_prev, ts, uid, act, tbl, tid, pjson, njson, rat
+                );
+                if (recomputed != stored_hash) {
+                    report = @"Integrity failure at log_id=$log_id: entry_hash mismatch (expected '$recomputed', got '$stored_hash').";
+                    return false;
+                }
+
+                expected_prev = stored_hash;
+                verified++;
+            }
+
+            report = @"Audit chain verified: $verified hashed record(s) intact" + (legacy > 0 ? @" ($legacy legacy pre-v3 record(s))." : ".");
+            return true;
         }
 
         /**

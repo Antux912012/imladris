@@ -102,7 +102,17 @@ namespace Imladris.Core {
             bool success = yield execute_quarto_render_pass (qmd_path, format, working_dir, out exec_log);
 
             if (!success && (format == ScientificOutputFormat.BEAMER_PDF_SLIDES || format == ScientificOutputFormat.PDF_MANUSCRIPT)) {
-                bool needs_tex = exec_log.contains ("No LaTeX installation found") ||
+                string? missing_tex_file = null;
+                try {
+                    var missing_rx = new GLib.Regex ("! LaTeX Error: File [`']([^'`]+)[`'] not found");
+                    GLib.MatchInfo mi;
+                    if (missing_rx.match (exec_log, 0, out mi)) {
+                        missing_tex_file = mi.fetch (1);
+                    }
+                } catch (GLib.RegexError e) {}
+
+                bool needs_tex = missing_tex_file != null ||
+                                 exec_log.contains ("No LaTeX installation found") ||
                                  exec_log.contains ("xelatex not found") ||
                                  exec_log.contains ("pdflatex not found") ||
                                  exec_log.contains ("lualatex not found") ||
@@ -112,12 +122,17 @@ namespace Imladris.Core {
 
                 if (needs_tex) {
                     if (SettingsManager.get_default ().is_airgapped ()) {
-                        throw new ExportError.TINYTEX_INSTALL_FAILED (
-                            "Missing LaTeX/TinyTeX runtime; automatic download is blocked in Air-Gapped Mode."
-                        );
+                        string detail = (missing_tex_file != null)
+                            ? @"Missing LaTeX package/file '$missing_tex_file'; automatic installation is blocked in Air-Gapped Mode."
+                            : "Missing LaTeX/TinyTeX runtime; automatic download is blocked in Air-Gapped Mode.";
+                        throw new ExportError.TINYTEX_INSTALL_FAILED (detail);
                     }
                     tex_healing_started ();
-                    compilation_progress ("[Imladris TeX Healer] Missing LaTeX packages detected. Provisioning isolated TinyTeX runtime...");
+                    if (missing_tex_file != null) {
+                        compilation_progress (@"[Imladris TeX Healer] Missing LaTeX file '$missing_tex_file' detected. Provisioning isolated TinyTeX runtime...");
+                    } else {
+                        compilation_progress ("[Imladris TeX Healer] Missing LaTeX packages detected. Provisioning isolated TinyTeX runtime...");
+                    }
                     yield heal_tinytex_runtime (working_dir);
                     compilation_progress ("▶ TinyTeX provisioned. Retrying PDF compilation...");
                     success = yield execute_quarto_render_pass (qmd_path, format, working_dir, out exec_log);

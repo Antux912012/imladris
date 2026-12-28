@@ -196,16 +196,13 @@ namespace Imladris.Services {
             string src_dir = GLib.Path.get_dirname (actual_input);
             string pandoc_from = resolve_pandoc_from (fmt);
 
-            bool cli_attempted = false;
             try {
                 if ((fmt == DocumentFormat.QMD || fmt == DocumentFormat.IPYNB) &&
                     Core.PlatformUtils.is_program_available ("quarto", src_dir)) {
-                    cli_attempted = true;
                     cli_succeeded = run_tool_process ("quarto", { "render", actual_input, "--to", "odt", "--output", out_file }, src_dir)
                                     && move_quarto_output_if_needed (src_dir, out_file, output_path);
                 } else if (fmt == DocumentFormat.RMD &&
                            Core.PlatformUtils.is_program_available ("Rscript", src_dir)) {
-                    cli_attempted = true;
                     string r_expr = "if (requireNamespace('rmarkdown', quietly=TRUE)) rmarkdown::render('%s', output_format = 'odt_document', output_file = '%s', quiet = TRUE) else stop('no rmarkdown')".printf (
                         escape_r_single_quoted (actual_input),
                         escape_r_single_quoted (output_path)
@@ -214,7 +211,6 @@ namespace Imladris.Services {
                 }
 
                 if (!cli_succeeded && Core.PlatformUtils.is_program_available ("pandoc", src_dir)) {
-                    cli_attempted = true;
                     cli_succeeded = run_tool_process ("pandoc", { actual_input, "-f", pandoc_from, "-t", "odt", "-o", output_path, "--standalone" }, src_dir);
                 }
             } finally {
@@ -283,20 +279,22 @@ namespace Imladris.Services {
                         : (Core.PlatformUtils.is_program_available ("libreoffice", src_dir) ? "libreoffice" : null);
                     if (soffice_bin != null) {
                         string out_dir = GLib.Path.get_dirname (output_path);
-                        string tmp_odt = GLib.Path.build_filename (out_dir, @".imladris_tmp_docx_$(GLib.Random.next_int ()).odt");
-                        try {
-                            string source_text = read_source_or_fallback (input_path, raw_buffer_fallback);
-                            build_oasis_odt_container (source_text, tmp_odt, fmt);
-                            cli_succeeded = convert_with_libreoffice (soffice_bin, tmp_odt, "docx", out_dir, output_path);
-                        } finally {
-                            if (GLib.FileUtils.test (tmp_odt, GLib.FileTest.EXISTS)) GLib.FileUtils.remove (tmp_odt);
+                        if (fmt == DocumentFormat.RTF) {
+                            cli_succeeded = convert_with_libreoffice (soffice_bin, actual_input, "docx", out_dir, output_path);
+                        } else {
+                            string tmp_odt = GLib.Path.build_filename (out_dir, @".imladris_tmp_docx_$(GLib.Random.next_int ()).odt");
+                            try {
+                                string source_text = read_source_or_fallback (input_path, raw_buffer_fallback);
+                                build_oasis_odt_container (source_text, tmp_odt, fmt);
+                                cli_succeeded = convert_with_libreoffice (soffice_bin, tmp_odt, "docx", out_dir, output_path);
+                            } finally {
+                                if (GLib.FileUtils.test (tmp_odt, GLib.FileTest.EXISTS)) GLib.FileUtils.remove (tmp_odt);
+                            }
                         }
                     }
                 }
             } finally {
-                if (temp_src != null && GLib.FileUtils.test (temp_src, GLib.FileTest.EXISTS)) {
-                    GLib.FileUtils.remove (temp_src);
-                }
+                cleanup_temp_source (temp_src, output_path);
             }
 
             if (!cli_succeeded || !GLib.FileUtils.test (output_path, GLib.FileTest.EXISTS)) {
@@ -477,6 +475,8 @@ namespace Imladris.Services {
                         GLib.FileUtils.remove (aux_p);
                     }
                 }
+            } else if (temp_src.has_suffix (".qmd") || temp_src.has_suffix (".rmd") || temp_src.has_suffix (".Rmd")) {
+                cleanup_temp_quarto_files_dir (temp_src);
             }
         }
 
@@ -754,6 +754,7 @@ namespace Imladris.Services {
                     if (!cli_succeeded) {
                         // If LaTeX/TinyTeX failed (e.g. offline), try Quarto's built-in Typst PDF backend
                         if (Core.PlatformUtils.is_program_available ("typst", src_dir)) {
+                            GLib.warning ("LaTeX PDF render failed; falling back to Typst engine for '%s'.", out_file);
                             string typst_log = "";
                             cli_succeeded = run_tool_process_with_output ("quarto", { "render", actual_input, "--to", "typst", "--output", out_file }, src_dir, out typst_log)
                                             && move_quarto_output_if_needed (src_dir, out_file, output_path);
@@ -834,7 +835,11 @@ namespace Imladris.Services {
 
             if (!cli_succeeded || !GLib.FileUtils.test (output_path, GLib.FileTest.EXISTS)) {
                 string source_text = read_source_or_fallback (input_path, raw_buffer_fallback);
-                build_native_pdf_document (source_text, output_path, fmt);
+                string orig_dir = GLib.Path.get_dirname (input_path);
+                string? bib_base_dir = (orig_dir != "" && orig_dir != "." && GLib.FileUtils.test (orig_dir, GLib.FileTest.IS_DIR))
+                    ? orig_dir
+                    : null;
+                build_native_pdf_document (source_text, output_path, fmt, bib_base_dir);
             }
         }
 
@@ -1073,7 +1078,7 @@ namespace Imladris.Services {
             return source_text;
         }
 
-        private static void build_native_pdf_document (string source_text, string output_path, DocumentFormat fmt = DocumentFormat.MD) throws GLib.Error {
+        private static void build_native_pdf_document (string source_text, string output_path, DocumentFormat fmt = DocumentFormat.MD, string? source_dir = null) throws GLib.Error {
             string markdown_source = normalize_source_for_native_export (source_text, fmt);
             Core.FrontmatterData? meta;
             string body;
@@ -1083,7 +1088,16 @@ namespace Imladris.Services {
             string? author = (meta != null && meta.author != null && meta.author.strip () != "") ? meta.author.strip () : null;
             string? date = (meta != null && meta.date != null && meta.date.strip () != "") ? meta.date.strip () : null;
 
-            imladris_export_render_pdf (output_path, title, author, date, body);
+            string pdf_body = body;
+            if (meta != null && meta.bibliography != null && meta.bibliography.strip () != "") {
+                string bib_rel = meta.bibliography.strip ();
+                string resolved_bib = (!GLib.Path.is_absolute (bib_rel) && source_dir != null && source_dir != "")
+                    ? GLib.Path.build_filename (source_dir, bib_rel)
+                    : bib_rel;
+                pdf_body = @"---\nbibliography: $resolved_bib\n---\n" + body;
+            }
+
+            imladris_export_render_pdf (output_path, title, author, date, pdf_body);
         }
 
         /**

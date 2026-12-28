@@ -72,7 +72,7 @@ namespace Imladris.Bridges.Taniquetil {
         private string pdb_url = "";
         private string cif_url = "";
         private string pae_doc_url = "";
-        private int64 latest_version = 4;
+        private int64 latest_version = 6;
         private uint fragment_count = 1;
 
         public AlphaFoldBridgePopover () {
@@ -312,6 +312,10 @@ namespace Imladris.Bridges.Taniquetil {
         private async string resolve_uniprot_primary_accession (string raw_query, GLib.Cancellable cancellable) {
             string q = raw_query.strip ().up ();
             string search_url = @"https://rest.uniprot.org/uniprotkb/search?query=$(GLib.Uri.escape_string (q, null, false))&size=1&fields=accession";
+            string? egress_err = null;
+            if (!Core.EgressGuard.validate_url (search_url, "AlphaFold UniProt Search", out egress_err)) {
+                return q;
+            }
             var msg = new Soup.Message ("GET", search_url);
             msg.request_headers.append ("Accept", "application/json");
             try {
@@ -346,6 +350,10 @@ namespace Imladris.Bridges.Taniquetil {
             try {
                 string clean_q = query.strip ().up ();
                 string url = @"https://alphafold.ebi.ac.uk/api/prediction/$(GLib.Uri.escape_string (clean_q, null, false))";
+                string? egress_err = null;
+                if (!Core.EgressGuard.validate_url (url, "AlphaFold DB Lookup", out egress_err)) {
+                    throw new TaniquetilError.NETWORK_ERROR (egress_err ?? "Outbound AlphaFold request blocked by policy.");
+                }
                 var msg = new Soup.Message ("GET", url);
                 msg.request_headers.append ("Accept", "application/json");
 
@@ -407,7 +415,7 @@ namespace Imladris.Bridges.Taniquetil {
                 this.pdb_url = json_str (pred, "pdbUrl");
                 this.cif_url = json_str (pred, "cifUrl");
                 this.pae_doc_url = json_str (pred, "paeDocUrl");
-                this.latest_version = json_int (pred, "latestVersion", 4);
+                this.latest_version = json_int (pred, "latestVersion", 6);
 
                 // Update UI Labels
                 row_entry_id.subtitle = this.fragment_count > 1
@@ -479,20 +487,30 @@ namespace Imladris.Bridges.Taniquetil {
             string label = Core.PlatformUtils.sanitize_chunk_label (entry_id, "structure");
             string safe_entry = Core.PlatformUtils.strip_newlines (entry_id);
             string safe_gene = Core.PlatformUtils.strip_newlines (gene_symbol);
+            string safe_entry_file = Core.PlatformUtils.escape_string_literal (entry_id);
             string chunk = """
 ```{r taniquetil-%s, message=FALSE}
 # TANIQUETIL ALPHAFOLD PROVENANCE: %s v%lld (%s | Mean pLDDT: %.1f)
 af_version <- %lldL
 af_pdb_url <- "%s"
 af_pae_url <- "%s"
-af_pdb_file <- tempfile(fileext = ".pdb")
-utils::download.file(af_pdb_url, af_pdb_file, quiet = TRUE)
+dir.create("./data/alphafold", recursive = TRUE, showWarnings = FALSE)
+af_pdb_file <- file.path("./data/alphafold", "%s.pdb")
+if (!file.exists(af_pdb_file)) {
+  utils::download.file(af_pdb_url, af_pdb_file, mode = "wb", quiet = TRUE)
+}
+if (nzchar(af_pae_url)) {
+  af_pae_file <- file.path("./data/alphafold", "%s_pae.json")
+  if (!file.exists(af_pae_file)) {
+    utils::download.file(af_pae_url, af_pae_file, mode = "wb", quiet = TRUE)
+  }
+}
 pdb_model <- bio3d::read.pdb(af_pdb_file)
 # Extract per-residue pLDDT stored in B-factor column
 plddt_scores <- pdb_model$atom[pdb_model$calpha, "b"]
 summary(plddt_scores)
 ```
-""".printf (label, safe_entry, latest_version, safe_gene, global_plddt, latest_version, Core.PlatformUtils.escape_string_literal (pdb_url), Core.PlatformUtils.escape_string_literal (pae_doc_url));
+""".printf (label, safe_entry, latest_version, safe_gene, global_plddt, latest_version, Core.PlatformUtils.escape_string_literal (pdb_url), Core.PlatformUtils.escape_string_literal (pae_doc_url), safe_entry_file, safe_entry_file);
 
             insert_snippet_requested (chunk);
             this.popdown ();
@@ -507,21 +525,31 @@ summary(plddt_scores)
 ```{python}
 #| label: taniquetil-%s
 # TANIQUETIL ALPHAFOLD PROVENANCE: %s v%lld (%s | Mean pLDDT: %.1f)
-import requests
+import json, os, requests
 af_version = %lld
 af_cif_url = "%s"
 af_pae_url = "%s"
-cif_resp = requests.get(af_cif_url, timeout=15)
-cif_resp.raise_for_status()
-cif_path = "%s.cif"
-with open(cif_path, "w", encoding="utf-8") as _f:
-    _f.write(cif_resp.text)
-pae_resp = requests.get(af_pae_url, timeout=15)
-pae_resp.raise_for_status()
-pae_data = pae_resp.json()
+cache_dir = os.path.join(".", "data", "alphafold")
+os.makedirs(cache_dir, exist_ok=True)
+cif_path = os.path.join(cache_dir, "%s.cif")
+if not os.path.exists(cif_path):
+    cif_resp = requests.get(af_cif_url, timeout=15)
+    cif_resp.raise_for_status()
+    with open(cif_path, "w", encoding="utf-8") as _f:
+        _f.write(cif_resp.text)
+pae_data = None
+if af_pae_url:
+    pae_path = os.path.join(cache_dir, "%s_pae.json")
+    if not os.path.exists(pae_path):
+        pae_resp = requests.get(af_pae_url, timeout=15)
+        pae_resp.raise_for_status()
+        with open(pae_path, "w", encoding="utf-8") as _f:
+            _f.write(pae_resp.text)
+    with open(pae_path, "r", encoding="utf-8") as _f:
+        pae_data = json.load(_f)
 print(f"Loaded %s (v{af_version}): mean pLDDT = %.1f (%lld residues) -> {cif_path}")
 ```
-""".printf (label, safe_entry, latest_version, safe_gene, global_plddt, latest_version, Core.PlatformUtils.escape_string_literal (cif_url), Core.PlatformUtils.escape_string_literal (pae_doc_url), safe_entry_lit, safe_entry_lit, global_plddt, seq_length);
+""".printf (label, safe_entry, latest_version, safe_gene, global_plddt, latest_version, Core.PlatformUtils.escape_string_literal (cif_url), Core.PlatformUtils.escape_string_literal (pae_doc_url), safe_entry_lit, safe_entry_lit, safe_entry_lit, global_plddt, seq_length);
 
             insert_snippet_requested (chunk);
             this.popdown ();

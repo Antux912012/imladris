@@ -68,6 +68,18 @@ namespace Imladris.Editor {
             return in_fence;
         }
 
+        private static bool is_email_at_position (string prefix, int at_idx) {
+            if (at_idx <= 0) return false;
+            int prev_idx = at_idx;
+            unichar prev_ch;
+            if (prefix.get_prev_char (ref prev_idx, out prev_ch)) {
+                if (prev_ch.isalnum () || prev_ch == '.' || prev_ch == '_' || prev_ch == '-') {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         public bool is_trigger (Gtk.TextIter iter, unichar ch) {
             if (is_inside_code_fence (iter)) {
                 return false;
@@ -90,6 +102,9 @@ namespace Imladris.Editor {
                 string prefix = iter.get_buffer ().get_text (line_start, iter, false);
                 int at_idx = prefix.last_index_of ("@");
                 if (at_idx >= 0) {
+                    if (is_email_at_position (prefix, at_idx)) {
+                        return false;
+                    }
                     string after_at = prefix.substring (at_idx + 1);
                     if (!after_at.contains (" ") && !after_at.contains ("\t")) {
                         return true;

@@ -224,10 +224,12 @@ namespace Imladris.UI.Qual {
             } else {
                 foreach (var e in last_enrichments) {
                     string or_s = (e.odds_ratio.is_nan () || e.odds_ratio.is_infinity () != 0) ? "∞" : "%.2f".printf (e.odds_ratio);
+                    string ci_lo = (e.or_ci_low.is_nan () || e.or_ci_low.is_infinity () != 0) ? "0.00" : "%.2f".printf (e.or_ci_low);
+                    string ci_hi = (e.or_ci_high.is_nan () || e.or_ci_high.is_infinity () != 0) ? "∞" : "%.2f".printf (e.or_ci_high);
                     var r = new Adw.ActionRow () {
                         use_markup = false,
                         title = @"$(e.code_a) × $(e.code_b)",
-                        subtitle = @"Co-occurs: $(e.a_both) | OR: $or_s | Fisher p = %.4g | q_BH = %.4g | χ² = %.3f".printf (
+                        subtitle = @"Co-occurs: $(e.a_both) | OR: $or_s (95%% CI: $ci_lo–$ci_hi) | Fisher p = %.4g | q_BH = %.4g | χ² = %.3f".printf (
                             e.fisher_p_two_sided, e.fisher_q_bh, e.chi2_stat
                         )
                     };

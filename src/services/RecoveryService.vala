@@ -223,6 +223,23 @@ namespace Imladris.Services {
             return records;
         }
 
+        private static string json_str (Json.Object obj, string key, string fallback) {
+            if (!obj.has_member (key)) return fallback;
+            var node = obj.get_member (key);
+            if (node == null || node.get_node_type () != Json.NodeType.VALUE) return fallback;
+            if (node.get_value_type () != typeof (string)) return fallback;
+            return node.get_string () ?? fallback;
+        }
+
+        private static int json_int (Json.Object obj, string key, int fallback) {
+            if (!obj.has_member (key)) return fallback;
+            var node = obj.get_member (key);
+            if (node == null || node.get_node_type () != Json.NodeType.VALUE) return fallback;
+            if (node.get_value_type () == typeof (int64)) return (int) node.get_int ();
+            if (node.get_value_type () == typeof (double)) return (int) node.get_double ();
+            return fallback;
+        }
+
         private RecoveryRecord? parse_shadow_file (string path) {
             try {
                 var parser = new Json.Parser ();
@@ -230,16 +247,17 @@ namespace Imladris.Services {
                 var root = parser.get_root ();
                 if (root == null || root.get_node_type () != Json.NodeType.OBJECT) return null;
                 var obj = root.get_object ();
+                if (obj == null) return null;
 
                 var rec = new RecoveryRecord ();
-                rec.doc_id = obj.has_member ("doc_id") ? obj.get_string_member ("doc_id") : "";
-                string fp = obj.has_member ("file_path") ? obj.get_string_member ("file_path") : "";
+                rec.doc_id = json_str (obj, "doc_id", "");
+                string fp = json_str (obj, "file_path", "");
                 rec.file_path = (fp != "") ? fp : null;
-                rec.doc_type = obj.has_member ("doc_type") ? obj.get_string_member ("doc_type") : "markdown";
-                rec.content = obj.has_member ("content") ? obj.get_string_member ("content") : "";
-                rec.cursor_line = obj.has_member ("cursor_line") ? (int) obj.get_int_member ("cursor_line") : 0;
-                rec.cursor_offset = obj.has_member ("cursor_offset") ? (int) obj.get_int_member ("cursor_offset") : 0;
-                rec.timestamp = obj.has_member ("timestamp") ? obj.get_int_member ("timestamp") : 0;
+                rec.doc_type = json_str (obj, "doc_type", "markdown");
+                rec.content = json_str (obj, "content", "");
+                rec.cursor_line = json_int (obj, "cursor_line", 0);
+                rec.cursor_offset = json_int (obj, "cursor_offset", 0);
+                rec.timestamp = json_int (obj, "timestamp", 0);
                 rec.is_dirty = true;
                 return rec;
             } catch (GLib.Error e) {

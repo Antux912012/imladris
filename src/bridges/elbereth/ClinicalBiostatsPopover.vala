@@ -552,6 +552,31 @@ namespace Imladris.Bridges.Elbereth {
             if (endpoint_selector.selected == 1) design_name = "Two-Sample Binomial Proportions Test";
             else if (endpoint_selector.selected == 2) design_name = "Two-Sided Log-Rank Survival Test (Schoenfeld Formula)";
 
+            if (endpoint_selector.selected == 2) {
+                return """
+### Statistical Power & Sample Size Justification (ICH E9)
+
+To achieve **%.0f%% statistical power** ($1 - \beta = %.2f$) at a two-sided Type I error rate of **$\alpha = %.3f$** using a **%s**, a minimum of **$N = %d$ total subjects** (%s) is required to accrue the target number of events. Note: the specified event probability $P(\text{event}) = %.2f$ already incorporates expected censoring/maturity; therefore, no separate dropout inflation factor (%.1f%% ignored for survival mode) is applied to $N_{\text{total}} = %d$.
+
+| Study Design Parameter | Specification |
+| :--- | :--- |
+| **Primary Hypothesis Test** | %s |
+| **Two-Sided Significance Level ($\alpha$)** | %.3f |
+| **Target Statistical Power ($1 - \beta$)** | %.0f%% |
+| **Required Events ($d$)** | %d |
+| **Total Sample Size ($N_{\text{total}}$)** | %d (at $P(\text{event}) = %.2f$) |
+""".printf (
+                    power, power_spin.value, alpha, design_name,
+                    calc_evaluable_n, arm_breakdown_row.subtitle,
+                    double.max (0.05, param2_spin.value), dropout_spin.value, calc_enrolled_n,
+                    design_name, alpha, power, calc_events, calc_enrolled_n, double.max (0.05, param2_spin.value)
+                );
+            }
+
+            string approx_note = (endpoint_selector.selected == 0)
+                ? "\n> *Methodological Note:* Built-in power uses the normal approximation; R verification using `stats::power.t.test()` applies the exact non-central $t$-distribution, which may yield a slightly larger $N$ (typically +1 to +2 subjects per arm) for small sample sizes.\n"
+                : "";
+
             return """
 ### Statistical Power & Sample Size Justification (ICH E9)
 
@@ -564,11 +589,12 @@ To achieve **%.0f%% statistical power** ($1 - \beta = %.2f$) at a two-sided Type
 | **Target Statistical Power ($1 - \beta$)** | %.0f%% |
 | **Minimum Evaluable Sample Size ($N_{\text{eval}}$)** | %d |
 | **Attrition-Adjusted Enrollment ($N_{\text{enrolled}}$)** | %d (%.1f%% dropout) |
-""".printf (
+%s""".printf (
                 power, power_spin.value, alpha, design_name,
                 calc_evaluable_n, arm_breakdown_row.subtitle,
                 dropout_spin.value, calc_enrolled_n,
-                design_name, alpha, power, calc_evaluable_n, calc_enrolled_n, dropout_spin.value
+                design_name, alpha, power, calc_evaluable_n, calc_enrolled_n, dropout_spin.value,
+                approx_note
             );
         }
 
@@ -787,16 +813,16 @@ library(RSQLite)
 library(dplyr)
 library(brms)
 
-qual_con <- dbConnect(RSQLite::SQLite(), path.expand("~/.imladris-qual.db"))
-qual_codes <- dbReadTable(qual_con, "codings")
+qual_con <- dbConnect(RSQLite::SQLite(), file.path(getwd(), ".imladris-qual.db"))
+qual_codes <- dbReadTable(qual_con, "spans")
 dbDisconnect(qual_con)
 
 qual_summary <- qual_codes |>
-  group_by(document_id) |>
+  group_by(file_path) |>
   summarise(qual_theme_count = n(), .groups = "drop")
 
 triang_df <- %s |>
-  left_join(qual_summary, by = c("%s" = "document_id")) |>
+  left_join(qual_summary, by = c("%s" = "file_path")) |>
   mutate(qual_theme_count = coalesce(qual_theme_count, 0L))
 
 fit_brms <- brm(

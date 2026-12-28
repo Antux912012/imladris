@@ -31,18 +31,30 @@ namespace Imladris.Runners {
      */
     public class TypeScriptRunner : GLib.Object {
 
+        public const int DEFAULT_TIMEOUT_SECONDS = 30;
+        private const size_t MAX_OUTPUT_BYTES = 262144; // 256 KiB per stream
+
         private static GLib.Regex? ansi_regex = null;
         private static GLib.Regex? tsc_diag_regex = null;
 
         public static string strip_ansi (string input) {
             try {
                 if (ansi_regex == null) {
-                    ansi_regex = new GLib.Regex ("\\x1B\\[[0-9;]*[mGKHF]");
+                    ansi_regex = new GLib.Regex ("\\x1B\\[[0-9;]*[A-Za-z]");
                 }
                 return ansi_regex.replace (input, -1, 0, "");
             } catch (GLib.RegexError e) {
                 return input;
             }
+        }
+
+        private static string cap_output (string text) {
+            if ((size_t) text.length <= MAX_OUTPUT_BYTES) return text;
+            size_t cut = MAX_OUTPUT_BYTES;
+            while (cut > 0 && (text[(long) cut] & 0xC0) == 0x80) {
+                cut--;
+            }
+            return text.substring (0, (long) cut) + "\n[Output truncated at 256 KiB]";
         }
 
         private static string? find_local_bin (string? project_dir, string bin_name) {
@@ -82,7 +94,8 @@ namespace Imladris.Runners {
         public static async TsRunResult run_file_async (
             string ts_path,
             string? project_dir = null,
-            GLib.Cancellable? cancellable = null
+            GLib.Cancellable? cancellable = null,
+            int timeout_seconds = DEFAULT_TIMEOUT_SECONDS
         ) {
             var res = new TsRunResult ();
             string work_dir = (project_dir != null && project_dir != "") ? project_dir : GLib.Path.get_dirname (ts_path);
@@ -110,8 +123,24 @@ namespace Imladris.Runners {
                 raw_argv = { (src == Core.RuntimeSource.HOST_FLATPAK_SPAWN) ? "tsx" : bin, ts_path };
             }
 
+            int eff_timeout = (timeout_seconds > 0) ? timeout_seconds : DEFAULT_TIMEOUT_SECONDS;
             int64 t0 = GLib.get_monotonic_time ();
+            var op_cancellable = new GLib.Cancellable ();
+            ulong ext_hid = 0;
+            uint timeout_id = 0;
+            uint kill_id = 0;
+            bool timed_out = false;
+            GLib.Subprocess? proc = null;
+
             try {
+                if (cancellable != null && cancellable.is_cancelled ()) {
+                    res.duration_ms = (GLib.get_monotonic_time () - t0) / 1000;
+                    res.success = false;
+                    res.exit_code = -1;
+                    res.stderr_text = "TypeScript execution cancelled.";
+                    return res;
+                }
+
                 var launcher = new GLib.SubprocessLauncher (
                     GLib.SubprocessFlags.STDOUT_PIPE | GLib.SubprocessFlags.STDERR_PIPE
                 );
@@ -123,20 +152,63 @@ namespace Imladris.Runners {
                     Core.PlatformUtils.configure_managed_env (launcher, env_prefix);
                     argv = raw_argv;
                 }
-                var proc = launcher.spawnv (argv);
+                proc = launcher.spawnv (argv);
+                var running = proc;
+
+                if (cancellable != null) {
+                    ext_hid = cancellable.connect (() => {
+                        op_cancellable.cancel ();
+                        running.send_signal (15);
+                        if (kill_id == 0) {
+                            kill_id = GLib.Timeout.add (500, () => {
+                                kill_id = 0;
+                                running.force_exit ();
+                                return GLib.Source.REMOVE;
+                            });
+                        }
+                    });
+                }
+
+                timeout_id = GLib.Timeout.add_seconds ((uint) eff_timeout, () => {
+                    timeout_id = 0;
+                    timed_out = true;
+                    op_cancellable.cancel ();
+                    running.send_signal (15);
+                    if (kill_id == 0) {
+                        kill_id = GLib.Timeout.add (500, () => {
+                            kill_id = 0;
+                            running.force_exit ();
+                            return GLib.Source.REMOVE;
+                        });
+                    }
+                    return GLib.Source.REMOVE;
+                });
+
                 string? out_s = null;
                 string? err_s = null;
-                yield proc.communicate_utf8_async (null, cancellable, out out_s, out err_s);
+                yield proc.communicate_utf8_async (null, op_cancellable, out out_s, out err_s);
                 res.duration_ms = (GLib.get_monotonic_time () - t0) / 1000;
                 res.exit_code = proc.get_if_exited () ? proc.get_exit_status () : 1;
-                res.success = (res.exit_code == 0);
-                res.stdout_text = strip_ansi (out_s ?? "");
-                res.stderr_text = strip_ansi (err_s ?? "");
+                res.success = (res.exit_code == 0 && !timed_out);
+                res.stdout_text = cap_output (strip_ansi (out_s ?? ""));
+                res.stderr_text = cap_output (strip_ansi (err_s ?? ""));
             } catch (GLib.Error e) {
                 res.duration_ms = (GLib.get_monotonic_time () - t0) / 1000;
                 res.success = false;
                 res.exit_code = 1;
-                res.stderr_text = e.message;
+                res.stderr_text = timed_out ? @"TypeScript execution timed out after $(eff_timeout)s." : e.message;
+            } finally {
+                if (timeout_id != 0) {
+                    GLib.Source.remove (timeout_id);
+                    timeout_id = 0;
+                }
+                if (kill_id != 0) {
+                    GLib.Source.remove (kill_id);
+                    kill_id = 0;
+                }
+                if (cancellable != null && ext_hid != 0) {
+                    cancellable.disconnect (ext_hid);
+                }
             }
             return res;
         }
@@ -144,15 +216,15 @@ namespace Imladris.Runners {
         public static async TsRunResult run_snippet_async (
             string code,
             string? project_dir = null,
-            GLib.Cancellable? cancellable = null
+            GLib.Cancellable? cancellable = null,
+            int timeout_seconds = DEFAULT_TIMEOUT_SECONDS
         ) {
-            string dir = (project_dir != null && project_dir != "" && GLib.FileUtils.test (project_dir, GLib.FileTest.IS_DIR))
-                ? project_dir
-                : Core.PlatformUtils.get_shared_cache_dir ("ts-runs");
-            string tmp_path = GLib.Path.build_filename (dir, @"imladris_tmp_$(GLib.Uuid.string_random ().replace ("-", "")).ts");
+            string cache_dir = Core.PlatformUtils.get_shared_cache_dir ("ts-runs");
+            GLib.DirUtils.create_with_parents (cache_dir, 0755);
+            string tmp_path = GLib.Path.build_filename (cache_dir, @"imladris_tmp_$(GLib.Uuid.string_random ().replace ("-", "")).ts");
             try {
                 GLib.FileUtils.set_contents (tmp_path, code);
-                return yield run_file_async (tmp_path, dir, cancellable);
+                return yield run_file_async (tmp_path, project_dir, cancellable, timeout_seconds);
             } catch (GLib.Error e) {
                 var err_res = new TsRunResult ();
                 err_res.success = false;
@@ -168,7 +240,8 @@ namespace Imladris.Runners {
         public static async TsRunResult typecheck_async (
             string ts_path,
             string? project_dir = null,
-            GLib.Cancellable? cancellable = null
+            GLib.Cancellable? cancellable = null,
+            int timeout_seconds = DEFAULT_TIMEOUT_SECONDS
         ) {
             var res = new TsRunResult ();
             string work_dir = (project_dir != null && project_dir != "") ? project_dir : GLib.Path.get_dirname (ts_path);
@@ -193,8 +266,24 @@ namespace Imladris.Runners {
                 : new string[] { bin, "--noEmit", "--pretty", "false", ts_path };
 
             res.runtime_used = "tsc";
+            int eff_timeout = (timeout_seconds > 0) ? timeout_seconds : DEFAULT_TIMEOUT_SECONDS;
             int64 t0 = GLib.get_monotonic_time ();
+            var op_cancellable = new GLib.Cancellable ();
+            ulong ext_hid = 0;
+            uint timeout_id = 0;
+            uint kill_id = 0;
+            bool timed_out = false;
+            GLib.Subprocess? proc = null;
+
             try {
+                if (cancellable != null && cancellable.is_cancelled ()) {
+                    res.duration_ms = (GLib.get_monotonic_time () - t0) / 1000;
+                    res.success = false;
+                    res.exit_code = -1;
+                    res.stderr_text = "TypeScript check cancelled.";
+                    return res;
+                }
+
                 var launcher = new GLib.SubprocessLauncher (
                     GLib.SubprocessFlags.STDOUT_PIPE | GLib.SubprocessFlags.STDERR_PIPE
                 );
@@ -205,21 +294,64 @@ namespace Imladris.Runners {
                 if (src != Core.RuntimeSource.HOST_FLATPAK_SPAWN) {
                     Core.PlatformUtils.configure_managed_env (launcher, env_prefix);
                 }
-                var proc = launcher.spawnv (argv);
+                proc = launcher.spawnv (argv);
+                var running = proc;
+
+                if (cancellable != null) {
+                    ext_hid = cancellable.connect (() => {
+                        op_cancellable.cancel ();
+                        running.send_signal (15);
+                        if (kill_id == 0) {
+                            kill_id = GLib.Timeout.add (500, () => {
+                                kill_id = 0;
+                                running.force_exit ();
+                                return GLib.Source.REMOVE;
+                            });
+                        }
+                    });
+                }
+
+                timeout_id = GLib.Timeout.add_seconds ((uint) eff_timeout, () => {
+                    timeout_id = 0;
+                    timed_out = true;
+                    op_cancellable.cancel ();
+                    running.send_signal (15);
+                    if (kill_id == 0) {
+                        kill_id = GLib.Timeout.add (500, () => {
+                            kill_id = 0;
+                            running.force_exit ();
+                            return GLib.Source.REMOVE;
+                        });
+                    }
+                    return GLib.Source.REMOVE;
+                });
+
                 string? out_s = null;
                 string? err_s = null;
-                yield proc.communicate_utf8_async (null, cancellable, out out_s, out err_s);
+                yield proc.communicate_utf8_async (null, op_cancellable, out out_s, out err_s);
                 res.duration_ms = (GLib.get_monotonic_time () - t0) / 1000;
                 res.exit_code = proc.get_if_exited () ? proc.get_exit_status () : 1;
-                res.success = (res.exit_code == 0);
-                res.stdout_text = strip_ansi (out_s ?? "");
-                res.stderr_text = strip_ansi (err_s ?? "");
+                res.success = (res.exit_code == 0 && !timed_out);
+                res.stdout_text = cap_output (strip_ansi (out_s ?? ""));
+                res.stderr_text = cap_output (strip_ansi (err_s ?? ""));
                 parse_tsc_diagnostics (res.stdout_text + "\n" + res.stderr_text, res.diagnostics);
             } catch (GLib.Error e) {
                 res.duration_ms = (GLib.get_monotonic_time () - t0) / 1000;
                 res.success = false;
                 res.exit_code = 1;
-                res.stderr_text = e.message;
+                res.stderr_text = timed_out ? @"TypeScript check timed out after $(eff_timeout)s." : e.message;
+            } finally {
+                if (timeout_id != 0) {
+                    GLib.Source.remove (timeout_id);
+                    timeout_id = 0;
+                }
+                if (kill_id != 0) {
+                    GLib.Source.remove (kill_id);
+                    kill_id = 0;
+                }
+                if (cancellable != null && ext_hid != 0) {
+                    cancellable.disconnect (ext_hid);
+                }
             }
             return res;
         }

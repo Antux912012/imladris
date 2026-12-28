@@ -61,13 +61,58 @@ namespace Imladris.Core {
                 var sb = new StringBuilder ();
                 var arr = node.get_array ();
                 for (uint i = 0; i < arr.get_length (); i++) {
-                    sb.append (arr.get_string_element (i));
+                    var el = arr.get_element (i);
+                    if (el != null && el.get_node_type () == Json.NodeType.VALUE &&
+                        el.get_value_type () == typeof (string)) {
+                        sb.append (el.get_string () ?? "");
+                    }
                 }
                 return sb.str;
-            } else if (node.get_node_type () == Json.NodeType.VALUE) {
+            } else if (node.get_node_type () == Json.NodeType.VALUE &&
+                       node.get_value_type () == typeof (string)) {
                 return node.get_string () ?? "";
             }
             return "";
+        }
+
+        private static string get_json_string (Json.Object obj, string key, string fallback = "") {
+            if (!obj.has_member (key) || obj.get_null_member (key)) {
+                return fallback;
+            }
+            var node = obj.get_member (key);
+            if (node == null || node.get_node_type () != Json.NodeType.VALUE) {
+                return fallback;
+            }
+            if (node.get_value_type () != typeof (string)) {
+                return fallback;
+            }
+            return node.get_string () ?? fallback;
+        }
+
+        private static bool is_non_negative_int_string (string text) {
+            if (text.length == 0) return false;
+            for (int i = 0; i < text.length; i++) {
+                if (!text[i].isdigit ()) return false;
+            }
+            return true;
+        }
+
+        private static int count_leading_char (string text, char ch) {
+            int n = 0;
+            while (n < text.length && text[n] == ch) {
+                n++;
+            }
+            return n;
+        }
+
+        private static bool is_closing_fence_line (string trimmed, char fence_char, int fence_len) {
+            if (fence_len < 3) return false;
+            int count = count_leading_char (trimmed, fence_char);
+            if (count < fence_len) return false;
+            for (int i = count; i < trimmed.length; i++) {
+                if (!trimmed[i].isspace ()) return false;
+            }
+            return true;
         }
 
         /**
@@ -181,34 +226,43 @@ namespace Imladris.Core {
                 string text = cell_text.str;
 
                 // Extract cell id if present
-                string cell_id = "";
-                if (cell.has_member ("id") && !cell.get_null_member ("id")) {
-                    cell_id = cell.get_string_member ("id") ?? "";
-                }
+                string cell_id = get_json_string (cell, "id", "");
 
                 // Extract custom cell language or fallback to notebook default
                 string cell_lang = default_lang;
-                if (cell.has_member ("metadata")) {
+                if (cell.has_member ("metadata") && !cell.get_null_member ("metadata") &&
+                    cell.get_member ("metadata").get_node_type () == Json.NodeType.OBJECT) {
                     var c_meta = cell.get_object_member ("metadata");
-                    if (c_meta.has_member ("language")) {
-                        cell_lang = c_meta.get_string_member ("language");
-                    }
+                    cell_lang = get_json_string (c_meta, "language", default_lang);
                 }
 
                 // Extract execution count if present
                 int exec_count = -1;
                 if (cell.has_member ("execution_count") && !cell.get_null_member ("execution_count")) {
-                    exec_count = (int) cell.get_int_member ("execution_count");
+                    var ec_node = cell.get_member ("execution_count");
+                    if (ec_node != null && ec_node.get_node_type () == Json.NodeType.VALUE &&
+                        ec_node.get_value_type () == typeof (int64)) {
+                        exec_count = (int) ec_node.get_int ();
+                    }
                 }
 
                 // Extract tags if present
                 var tag_list = new Gee.ArrayList<string> ();
-                if (cell.has_member ("metadata")) {
+                if (cell.has_member ("metadata") && !cell.get_null_member ("metadata") &&
+                    cell.get_member ("metadata").get_node_type () == Json.NodeType.OBJECT) {
                     var c_meta = cell.get_object_member ("metadata");
-                    if (c_meta.has_member ("tags")) {
+                    if (c_meta.has_member ("tags") && !c_meta.get_null_member ("tags") &&
+                        c_meta.get_member ("tags").get_node_type () == Json.NodeType.ARRAY) {
                         var t_arr = c_meta.get_array_member ("tags");
                         for (uint t = 0; t < t_arr.get_length (); t++) {
-                            tag_list.add (t_arr.get_string_element (t));
+                            var t_el = t_arr.get_element (t);
+                            if (t_el != null && t_el.get_node_type () == Json.NodeType.VALUE &&
+                                t_el.get_value_type () == typeof (string)) {
+                                string? tag_val = t_el.get_string ();
+                                if (tag_val != null) {
+                                    tag_list.add (tag_val);
+                                }
+                            }
                         }
                     }
                 }
@@ -250,14 +304,14 @@ namespace Imladris.Core {
                                 var preview_sb = new StringBuilder ();
                                 for (uint oi = 0; oi < out_arr.get_length (); oi++) {
                                     var o_el = out_arr.get_element (oi);
-                                    if (o_el.get_node_type () != Json.NodeType.OBJECT) continue;
+                                    if (o_el == null || o_el.get_node_type () != Json.NodeType.OBJECT) continue;
                                     var o_obj = o_el.get_object ();
                                     if (o_obj.has_member ("text") && !o_obj.get_null_member ("text")) {
                                         string txt = extract_source_node (o_obj.get_member ("text")).strip ();
                                         if (txt.length > 0) preview_sb.append (txt).append ("\n");
                                     } else if (o_obj.has_member ("data") && !o_obj.get_null_member ("data")) {
                                         var d_node = o_obj.get_member ("data");
-                                        if (d_node.get_node_type () == Json.NodeType.OBJECT) {
+                                        if (d_node != null && d_node.get_node_type () == Json.NodeType.OBJECT) {
                                             var d_obj = d_node.get_object ();
                                             if (d_obj.has_member ("text/plain") && !d_obj.get_null_member ("text/plain")) {
                                                 string txt = extract_source_node (d_obj.get_member ("text/plain")).strip ();
@@ -267,15 +321,15 @@ namespace Imladris.Core {
                                                 string png_b64 = extract_source_node (d_obj.get_member ("image/png")).replace ("\n", "").strip ();
                                                 if (png_b64.length > 0) preview_sb.append ("[Image PNG output preserved]\n");
                                             }
-                                            if (d_obj.has_member ("text/html") && !d_obj.get_null_member ("text/html") && !d_obj.has_member ("text/plain")) {
+                                            if (d_obj.has_member ("text/html") && !d_obj.get_null_member ("text/html") &&
+                                                (!d_obj.has_member ("text/plain") || d_obj.get_null_member ("text/plain"))) {
                                                 string html_txt = extract_source_node (d_obj.get_member ("text/html")).strip ();
                                                 if (html_txt.length > 0) preview_sb.append (html_txt).append ("\n");
                                             }
                                         }
                                     } else if (o_obj.has_member ("ename") && !o_obj.get_null_member ("ename")) {
-                                        string ename = o_obj.get_string_member ("ename") ?? "Error";
-                                        string evalue = (o_obj.has_member ("evalue") && !o_obj.get_null_member ("evalue"))
-                                            ? (o_obj.get_string_member ("evalue") ?? "") : "";
+                                        string ename = get_json_string (o_obj, "ename", "Error");
+                                        string evalue = get_json_string (o_obj, "evalue", "");
                                         preview_sb.append_printf ("%s: %s\n", ename, evalue);
                                     }
                                 }
@@ -354,21 +408,29 @@ namespace Imladris.Core {
                 var existing_node = existing_parser.get_root ();
                 if (existing_node != null && existing_node.get_node_type () == Json.NodeType.OBJECT) {
                     existing_root = existing_node.get_object ();
-                    if (existing_root.has_member ("cells")) {
+                    if (existing_root.has_member ("cells") && !existing_root.get_null_member ("cells") &&
+                        existing_root.get_member ("cells").get_node_type () == Json.NodeType.ARRAY) {
                         var old_cells = existing_root.get_array_member ("cells");
                         for (uint i = 0; i < old_cells.get_length (); i++) {
-                            var old_cell = old_cells.get_object_element (i);
-                            if (old_cell.has_member ("id")) {
-                                existing_cells.set (old_cell.get_string_member ("id"), old_cell);
+                            var old_cell_node = old_cells.get_element (i);
+                            if (old_cell_node == null || old_cell_node.get_node_type () != Json.NodeType.OBJECT) continue;
+                            var old_cell = old_cell_node.get_object ();
+                            string old_id = get_json_string (old_cell, "id", "");
+                            if (old_id != "") {
+                                existing_cells.set (old_id, old_cell);
                             }
                         }
                     }
-                    if (!has_explicit_language && existing_root.has_member ("metadata")) {
+                    if (!has_explicit_language && existing_root.has_member ("metadata") &&
+                        !existing_root.get_null_member ("metadata") &&
+                        existing_root.get_member ("metadata").get_node_type () == Json.NodeType.OBJECT) {
                         var metadata = existing_root.get_object_member ("metadata");
-                        if (metadata.has_member ("kernelspec")) {
+                        if (metadata.has_member ("kernelspec") && !metadata.get_null_member ("kernelspec") &&
+                            metadata.get_member ("kernelspec").get_node_type () == Json.NodeType.OBJECT) {
                             var kernelspec = metadata.get_object_member ("kernelspec");
-                            if (kernelspec.has_member ("language")) {
-                                default_lang = kernelspec.get_string_member ("language").down ();
+                            string ks_lang = get_json_string (kernelspec, "language", "");
+                            if (ks_lang != "") {
+                                default_lang = ks_lang.down ();
                             }
                         }
                     }
@@ -395,6 +457,9 @@ namespace Imladris.Core {
             string current_outputs_b64 = "";
             string marker_cell_id = "";
             string marker_cell_type = "";
+            bool in_marked_markdown = false;
+            char md_fence_char = '\0';
+            int md_fence_len = 0;
             bool in_ipynb_output_block = false;
             var current_source = new StringBuilder ();
             bool in_yaml_frontmatter = false;
@@ -434,7 +499,8 @@ namespace Imladris.Core {
                 }
 
                 if (!in_code_chunk) {
-                    if (trimmed.has_prefix ("<!-- imladris:cell ")) {
+                    bool at_md_fence_boundary = (in_marked_markdown && md_fence_len > 0);
+                    if (!at_md_fence_boundary && trimmed.has_prefix ("<!-- imladris:cell ")) {
                         if (current_source.str.strip () != "") {
                             add_cell_to_builder (
                                 builder,
@@ -452,6 +518,28 @@ namespace Imladris.Core {
                         marker_cell_type = marker_attribute (trimmed, "type");
                         marker_cell_id = marker_attribute (trimmed, "id");
                         current_cell_id = marker_cell_id;
+                        in_marked_markdown = (marker_cell_type == "markdown");
+                        md_fence_char = '\0';
+                        md_fence_len = 0;
+                        continue;
+                    }
+                    if (in_marked_markdown) {
+                        if (md_fence_len == 0) {
+                            int bt = count_leading_char (trimmed, '`');
+                            int tl = count_leading_char (trimmed, '~');
+                            if (bt >= 3) {
+                                md_fence_char = '`';
+                                md_fence_len = bt;
+                            } else if (tl >= 3) {
+                                md_fence_char = '~';
+                                md_fence_len = tl;
+                            }
+                        } else if (is_closing_fence_line (trimmed, md_fence_char, md_fence_len)) {
+                            md_fence_char = '\0';
+                            md_fence_len = 0;
+                        }
+                        current_source.append (line);
+                        current_source.append ("\n");
                         continue;
                     }
                     if (trimmed == "::: {.ipynb-output}") {
@@ -524,7 +612,10 @@ namespace Imladris.Core {
                         current_cell_id = trimmed.substring (colon_idx + 1).strip ();
                     } else if (trimmed.has_prefix ("#| execution_count:")) {
                         int colon_idx = trimmed.index_of (":");
-                        current_exec_count = int.parse (trimmed.substring (colon_idx + 1).strip ());
+                        string ec_text = trimmed.substring (colon_idx + 1).strip ();
+                        if (is_non_negative_int_string (ec_text)) {
+                            current_exec_count = int.parse (ec_text);
+                        }
                     } else if (trimmed.has_prefix ("#| outputs_b64:")) {
                         int colon_idx = trimmed.index_of (":");
                         current_outputs_b64 = trimmed.substring (colon_idx + 1).strip ();
@@ -576,7 +667,9 @@ namespace Imladris.Core {
 
             // metadata
             builder.set_member_name ("metadata");
-            if (existing_root != null && existing_root.has_member ("metadata")) {
+            if (existing_root != null && existing_root.has_member ("metadata") &&
+                !existing_root.get_null_member ("metadata") &&
+                existing_root.get_member ("metadata").get_node_type () == Json.NodeType.OBJECT) {
                 builder.add_value (existing_root.get_member ("metadata").copy ());
             } else {
                 builder.begin_object ();
@@ -730,15 +823,16 @@ namespace Imladris.Core {
             builder.add_string_value (cell_type);
 
             builder.set_member_name ("id");
+            string existing_id = (existing_cell != null) ? get_json_string (existing_cell, "id", "") : "";
             string final_id = (cell_id != null && cell_id.strip ().length > 0)
                 ? cell_id.strip ()
-                : ((existing_cell != null && existing_cell.has_member ("id"))
-                    ? existing_cell.get_string_member ("id")
-                    : generate_cell_id ());
+                : (existing_id != "" ? existing_id : generate_cell_id ());
             builder.add_string_value (final_id);
 
             builder.set_member_name ("metadata");
-            if (existing_cell != null && existing_cell.has_member ("metadata")) {
+            if (existing_cell != null && existing_cell.has_member ("metadata") &&
+                !existing_cell.get_null_member ("metadata") &&
+                existing_cell.get_member ("metadata").get_node_type () == Json.NodeType.OBJECT) {
                 builder.add_value (existing_cell.get_member ("metadata").copy ());
             } else {
                 builder.begin_object ();
@@ -783,9 +877,10 @@ namespace Imladris.Core {
                         }
                     } catch (GLib.Error e) {}
                 }
-                if (!restored_outputs && existing_cell != null && existing_cell.has_member ("outputs")) {
+                if (!restored_outputs && existing_cell != null && existing_cell.has_member ("outputs") &&
+                    !existing_cell.get_null_member ("outputs")) {
                     var existing_outputs = existing_cell.get_member ("outputs");
-                    if (existing_outputs.get_node_type () == Json.NodeType.ARRAY) {
+                    if (existing_outputs != null && existing_outputs.get_node_type () == Json.NodeType.ARRAY) {
                         builder.add_value (existing_outputs.copy ());
                         restored_outputs = true;
                     }

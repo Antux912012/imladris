@@ -147,9 +147,15 @@ namespace Imladris.UI {
             pages_row.add_suffix (pages_btn);
             sites_group.add (pages_row);
 
+            string default_wiki_title = "Home";
+            if (active_doc_path != null) {
+                string b = GLib.Path.get_basename (active_doc_path);
+                int dot = b.last_index_of_char ('.');
+                default_wiki_title = (dot > 0) ? b.substring (0, dot) : b;
+            }
             var wiki_title_row = new Adw.EntryRow () {
                 title = "Wiki Page Title",
-                text = (active_doc_path != null) ? GLib.Path.get_basename (active_doc_path).replace (".qmd", "").replace (".md", "") : "Home"
+                text = default_wiki_title
             };
             sites_group.add (wiki_title_row);
 

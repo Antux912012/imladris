@@ -300,6 +300,7 @@ namespace Imladris {
             tools_sec.append ("Command Palette...", "app.command_palette");
             tools_sec.append ("Visual Flow & Mindmap Studio...", "app.mermaid_studio");
             tools_sec.append ("Math & Chemical Reaction Studio...", "app.math_chem_editor");
+            tools_sec.append ("Lean 4 & Geometry Studio (2D/3D)...", "win.open_lean_geometry");
             tools_sec.append ("Data Science Toolchains...", "app.toolchain_setup");
             brand_menu.append_section (null, tools_sec);
 
@@ -3018,6 +3019,12 @@ namespace Imladris {
             });
             this.add_action (action_open_help_hub);
 
+            var action_lean_geom = new GLib.SimpleAction ("open_lean_geometry", null);
+            action_lean_geom.activate.connect (() => {
+                show_lean_geometry_dialog ();
+            });
+            this.add_action (action_lean_geom);
+
             var action_coding_ide = new GLib.SimpleAction ("layout_coding_ide", null);
             action_coding_ide.activate.connect (() => {
                 var d = get_active_document ();
@@ -4401,6 +4408,37 @@ namespace Imladris {
             if (doc != null) {
                 doc.run_chunks_below ();
             }
+        }
+
+        public void show_lean_geometry_dialog () {
+            string sel = get_active_selected_text ();
+            var doc = get_active_document ();
+            string? proj_dir = (doc != null && doc.project_root != null && doc.project_root.length > 0)
+                ? doc.project_root
+                : current_project_dir;
+            string? initial = (sel.length > 0) ? sel : null;
+            if (initial == null && doc != null && doc.file_location != null) {
+                string path = doc.file_location.get_path () ?? "";
+                if (path.down ().has_suffix (".lean")) {
+                    Gtk.TextIter s, e;
+                    doc.source_buffer.get_bounds (out s, out e);
+                    initial = doc.source_buffer.get_text (s, e, true);
+                }
+            }
+            var dlg = new UI.LeanGeometryDialog (initial, proj_dir);
+            dlg.insert_text_requested.connect ((text) => {
+                var target = get_active_document ();
+                if (target == null) {
+                    add_document_tab ("theorem.lean", "lean");
+                    target = get_active_document ();
+                }
+                if (target != null && target.source_buffer != null) {
+                    target.source_buffer.begin_user_action ();
+                    target.source_buffer.insert_at_cursor (text, text.length);
+                    target.source_buffer.end_user_action ();
+                }
+            });
+            dlg.present (this);
         }
 
         public void show_math_chem_editor_dialog (Core.FormulaMode initial_mode = Core.FormulaMode.AUTO) {

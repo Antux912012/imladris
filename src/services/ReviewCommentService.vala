@@ -19,7 +19,7 @@ namespace Imladris.Services {
         private Gtk.TextTag active_tag;
         private Gee.HashMap<string, Gtk.TextMark> start_marks;
         private Gee.HashMap<string, Gtk.TextMark> end_marks;
-        private Gee.ArrayList<GtkSource.Mark> gutter_marks;
+        private Gee.HashMap<string, GtkSource.Mark> gutter_marks;
 
         public signal void threads_changed ();
         public signal void active_thread_changed (string? thread_id);
@@ -30,7 +30,7 @@ namespace Imladris.Services {
             this.store = new ReviewCommentStore ();
             this.start_marks = new Gee.HashMap<string, Gtk.TextMark> ();
             this.end_marks = new Gee.HashMap<string, Gtk.TextMark> ();
-            this.gutter_marks = new Gee.ArrayList<GtkSource.Mark> ();
+            this.gutter_marks = new Gee.HashMap<string, GtkSource.Mark> ();
 
             setup_tags_and_gutter ();
         }
@@ -169,10 +169,13 @@ namespace Imladris.Services {
             if (t == null) return;
             var sm = start_marks.get (thread_id);
             var em = end_marks.get (thread_id);
+            var gm = gutter_marks.get (thread_id);
             if (sm != null && !sm.get_deleted ()) buffer.delete_mark (sm);
             if (em != null && !em.get_deleted ()) buffer.delete_mark (em);
+            if (gm != null && !gm.get_deleted ()) buffer.delete_mark (gm);
             start_marks.unset (thread_id);
             end_marks.unset (thread_id);
+            gutter_marks.unset (thread_id);
             store.threads.remove (t);
             if (active_thread_id == thread_id) active_thread_id = null;
             refresh_highlights ();
@@ -272,7 +275,7 @@ namespace Imladris.Services {
             start_marks.set (t.thread_id, sm);
             end_marks.set (t.thread_id, em);
             var gm = buffer.create_source_mark (null, "review-comment", si);
-            gutter_marks.add (gm);
+            gutter_marks.set (t.thread_id, gm);
         }
 
         public void refresh_highlights () {
@@ -307,7 +310,7 @@ namespace Imladris.Services {
             }
             start_marks.clear ();
             end_marks.clear ();
-            foreach (var gm in gutter_marks) {
+            foreach (var gm in gutter_marks.values) {
                 if (!gm.get_deleted ()) buffer.delete_mark (gm);
             }
             gutter_marks.clear ();

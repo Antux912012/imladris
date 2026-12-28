@@ -553,19 +553,19 @@ namespace Imladris.Core {
             }
 
             var visited = new Gee.HashSet<string> ();
-            emit_mindmap_Subtree (sb, root, nodes, parent_map, visited, 1, true);
+            emit_mindmap_subtree (sb, root, nodes, parent_map, visited, 1, true);
 
             // Emit any disconnected orphan nodes under root
             foreach (var n in nodes) {
                 if (!visited.contains (n.id)) {
-                    emit_mindmap_Subtree (sb, n, nodes, parent_map, visited, 2, false);
+                    emit_mindmap_subtree (sb, n, nodes, parent_map, visited, 2, false);
                 }
             }
 
             return sb.str.strip ();
         }
 
-        private static void emit_mindmap_Subtree (
+        private static void emit_mindmap_subtree (
             StringBuilder sb,
             MermaidNode current,
             Gee.ArrayList<MermaidNode> all_nodes,
@@ -582,7 +582,7 @@ namespace Imladris.Core {
 
             foreach (var child in all_nodes) {
                 if (!visited.contains (child.id) && parent_map.has_key (child.id) && parent_map.get (child.id) == current.id) {
-                    emit_mindmap_Subtree (sb, child, all_nodes, parent_map, visited, depth + 1, false);
+                    emit_mindmap_subtree (sb, child, all_nodes, parent_map, visited, depth + 1, false);
                 }
             }
         }

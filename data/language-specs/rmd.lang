@@ -22,7 +22,7 @@
       <start>\%^---$</start>
       <end>^(---|\.\.\.)$</end>
       <include>
-        <context ref="yaml:yaml" ignore-style="true"/>
+        <context ref="yaml:yaml"/>
       </include>
     </context>
 
@@ -32,7 +32,7 @@
       <include>
         <context sub-pattern="0" where="start" style-ref="chunk-fence"/>
         <context sub-pattern="0" where="end" style-ref="chunk-fence"/>
-        <context ref="r:r" ignore-style="true"/>
+        <context ref="r:r"/>
       </include>
     </context>
 
@@ -42,7 +42,7 @@
       <include>
         <context sub-pattern="0" where="start" style-ref="chunk-fence"/>
         <context sub-pattern="0" where="end" style-ref="chunk-fence"/>
-        <context ref="python3:python3" ignore-style="true"/>
+        <context ref="python3:python3"/>
       </include>
     </context>
 

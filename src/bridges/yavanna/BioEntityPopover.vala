@@ -308,6 +308,17 @@ namespace Imladris.Bridges.Yavanna {
         private async void resolve_uniprot_async (string accession, GLib.Cancellable cancellable, uint64 my_gen) {
             string clean_acc = accession.strip ().up ();
             string url = @"https://rest.uniprot.org/uniprotkb/$(GLib.Uri.escape_string (clean_acc, null, false)).json";
+            string? egress_err = null;
+            if (!Core.EgressGuard.validate_url (url, "UniProtKB Lookup", out egress_err)) {
+                if (my_gen == request_gen) {
+                    resolve_status_label.label = @"✖ $(egress_err ?? "Blocked by policy")";
+                    clear_resolved_cache ();
+                    resolve_spinner.spinning = false;
+                    resolve_spinner.visible = false;
+                    btn_resolve.sensitive = true;
+                }
+                return;
+            }
             var msg = new Soup.Message ("GET", url);
             msg.request_headers.append ("Accept", "application/json");
 
@@ -439,6 +450,18 @@ namespace Imladris.Bridges.Yavanna {
                 url = @"https://rest.ensembl.org/lookup/id/$(GLib.Uri.escape_string (symbol.up (), null, false))?content-type=application/json";
             }
 
+            string? egress_err = null;
+            if (!Core.EgressGuard.validate_url (url, "Ensembl Lookup", out egress_err)) {
+                if (my_gen == request_gen) {
+                    resolve_status_label.label = @"✖ $(egress_err ?? "Blocked by policy")";
+                    clear_resolved_cache ();
+                    resolve_spinner.spinning = false;
+                    resolve_spinner.visible = false;
+                    btn_resolve.sensitive = true;
+                }
+                return;
+            }
+
             var msg = new Soup.Message ("GET", url);
             msg.request_headers.append ("Accept", "application/json");
 
@@ -515,10 +538,15 @@ namespace Imladris.Bridges.Yavanna {
             btn_inject_py.sensitive = false;
         }
 
+        private static string escape_md_link_text (string s) {
+            return s.replace ("\\", "\\\\").replace ("[", "\\[").replace ("]", "\\]");
+        }
+
         private void on_inject_md_clicked () {
             if (resolved_id.length == 0) return;
             string date_str = new GLib.DateTime.now_local ().format ("%Y-%m-%d");
-            string snippet = @"[**$resolved_name** ($resolved_db:$resolved_id | $resolved_spec | Verified: $date_str)]($resolved_canonical_url)";
+            string safe_name = escape_md_link_text (resolved_name);
+            string snippet = @"[**$safe_name** ($resolved_db:$resolved_id | $resolved_spec | Verified: $date_str)]($resolved_canonical_url)";
             insert_snippet_requested (snippet);
             this.popdown ();
         }
@@ -767,11 +795,14 @@ entity_data = resp.json()
             oligo_gc_percent = (frac_gc / (double) n) * 100.0;
 
             // 5. Melting Temperature (Tm)
-            if (n < 14) {
-                // Wallace Rule
+            double? nn_tm = compute_santalucia_nn_tm (clean_sequence, 0.05, 2.5e-7);
+            if (nn_tm != null) {
+                oligo_tm = nn_tm;
+            } else if (n < 14) {
+                // Wallace Rule fallback for short / degenerate oligos
                 oligo_tm = 2.0 * frac_at + 4.0 * frac_gc;
             } else {
-                // Standard Salt-Adjusted Marmur-Doty Approximation for 50 mM Na+
+                // Salt-Adjusted Marmur-Doty fallback for degenerate / RNA oligos
                 oligo_tm = 64.9 + 41.0 * ((frac_gc - 16.4) / (double) n);
             }
 
@@ -830,6 +861,70 @@ entity_data = resp.json()
 
             insert_snippet_requested (table_snippet);
             this.popdown ();
+        }
+
+        /**
+         * SantaLucia (1998) unified nearest-neighbor Tm (°C) with monovalent salt correction.
+         * Returns null when the sequence is shorter than 8 nt or contains non-ACGT bases
+         * so callers can fall back to Wallace / Marmur-Doty.
+         */
+        private static double? compute_santalucia_nn_tm (string seq, double na_conc_m = 0.05, double primer_conc_m = 2.5e-7) {
+            int n = seq.length;
+            if (n < 8) return null;
+
+            for (int i = 0; i < n; i++) {
+                char c = seq[i];
+                if (c != 'A' && c != 'T' && c != 'G' && c != 'C') {
+                    return null;
+                }
+            }
+
+            // Initiation parameters (SantaLucia 1998, PNAS 95:1460-1465)
+            double dh = 0.2;
+            double ds = -5.7;
+
+            // Nearest-neighbor steps (kcal/mol and cal/(mol*K))
+            for (int i = 0; i < n - 1; i++) {
+                string di = seq.substring (i, 2);
+                switch (di) {
+                    case "AA": case "TT": dh += -7.9; ds += -22.2; break;
+                    case "AT":            dh += -7.2; ds += -20.4; break;
+                    case "TA":            dh += -7.2; ds += -21.3; break;
+                    case "CA": case "TG": dh += -8.5; ds += -22.7; break;
+                    case "GT": case "AC": dh += -8.4; ds += -22.4; break;
+                    case "CT": case "AG": dh += -7.8; ds += -21.0; break;
+                    case "GA": case "TC": dh += -8.2; ds += -22.2; break;
+                    case "CG":            dh += -10.6; ds += -27.2; break;
+                    case "GC":            dh += -9.8; ds += -24.4; break;
+                    case "GG": case "CC": dh += -8.0; ds += -19.9; break;
+                }
+            }
+
+            // Terminal A/T penalties
+            char first = seq[0];
+            char last = seq[n - 1];
+            if (first == 'A' || first == 'T') { dh += 2.3; ds += 4.1; }
+            if (last == 'A' || last == 'T') { dh += 2.3; ds += 4.1; }
+
+            // Symmetry correction for self-complementary oligos
+            bool self_comp = true;
+            for (int i = 0; i < n; i++) {
+                if (iupac_complement (seq[i], false) != seq[n - 1 - i]) {
+                    self_comp = false;
+                    break;
+                }
+            }
+            if (self_comp) {
+                ds -= 1.4;
+            }
+
+            // Monovalent cation salt correction (SantaLucia 1998)
+            double ds_salt = ds + 0.368 * (double) (n - 1) * GLib.Math.log (na_conc_m);
+            double ct_factor = self_comp ? primer_conc_m : (primer_conc_m / 4.0);
+            double denom = ds_salt + 1.987 * GLib.Math.log (ct_factor);
+            if (denom == 0.0) return null;
+
+            return (dh * 1000.0) / denom - 273.15;
         }
 
         private static bool is_iupac_base (char c) {

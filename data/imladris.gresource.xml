@@ -9,6 +9,7 @@
     <file>language-specs/latex.lang</file>
     <file>language-specs/nextflow.lang</file>
     <file>language-specs/snakemake.lang</file>
+    <file>language-specs/lean.lang</file>
   </gresource>
   <gresource prefix="/org/imladris/icons/hicolor">
     <file alias="scalable/apps/io.github.Antux912012.Imladris.svg">icons/hicolor/scalable/apps/io.github.Antux912012.Imladris.svg</file>

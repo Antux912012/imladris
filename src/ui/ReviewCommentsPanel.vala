@@ -21,6 +21,7 @@ namespace Imladris.UI {
         private Gtk.ToggleButton filter_all_btn;
         private Gtk.Button flip_btn;
         private string filter_mode = "open";
+        private Gee.HashMap<string, Gtk.Widget> thread_cards = new Gee.HashMap<string, Gtk.Widget> ();
 
         public signal void flip_side_requested ();
         public signal void close_requested ();
@@ -38,7 +39,13 @@ namespace Imladris.UI {
 
             service.threads_changed.connect (rebuild_threads_ui);
             service.active_thread_changed.connect ((tid) => {
-                rebuild_threads_ui ();
+                foreach (var entry in thread_cards.entries) {
+                    if (tid != null && entry.key == tid) {
+                        entry.value.add_css_class ("accent");
+                    } else {
+                        entry.value.remove_css_class ("accent");
+                    }
+                }
             });
             rebuild_threads_ui ();
         }
@@ -189,6 +196,7 @@ namespace Imladris.UI {
                 child = next;
             }
 
+            thread_cards.clear ();
             service.sync_marks_to_store ();
             int open_cnt = 0;
             int shown_cnt = 0;
@@ -198,7 +206,9 @@ namespace Imladris.UI {
                 if (filter_mode == "open" && t.is_resolved ()) continue;
                 if (filter_mode == "resolved" && !t.is_resolved ()) continue;
                 shown_cnt++;
-                threads_box.append (build_thread_card (t));
+                var card = build_thread_card (t);
+                thread_cards.set (t.thread_id, card);
+                threads_box.append (card);
             }
             count_label.label = @"$(open_cnt) open";
 
@@ -365,7 +375,14 @@ namespace Imladris.UI {
                     var f = dlg.save.end (r);
                     if (f != null && f.get_path () != null) {
                         service.sync_marks_to_store ();
-                        string md = service.store.export_rebuttal_markdown (GLib.Path.get_basename (f.get_path ()));
+                        string doc_label = "manuscript";
+                        if (service.sidecar_path != null && service.sidecar_path.length > 0) {
+                            doc_label = GLib.Path.get_basename (service.sidecar_path);
+                            if (doc_label.has_suffix (".comments.json")) {
+                                doc_label = doc_label.substring (0, doc_label.length - ".comments.json".length);
+                            }
+                        }
+                        string md = service.store.export_rebuttal_markdown (doc_label);
                         GLib.FileUtils.set_contents (f.get_path (), md);
                         if (parent_window != null) {
                             parent_window.show_toast ("Exported review summary Markdown");

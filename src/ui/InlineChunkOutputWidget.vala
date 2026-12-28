@@ -71,20 +71,26 @@ namespace Imladris.UI {
             this.append (expander);
         }
 
-        public void set_output (string text_output, string? plot_path, int execution_count = 1, double elapsed_ms = -1.0) {
+        public void set_output (string text_output, string? plot_path, int execution_count = 1, double elapsed_ms = -1.0, bool success = true) {
             var label_box = expander.label_widget as Gtk.Box;
             var title_label = (label_box != null) ? (label_box.get_first_child () as Gtk.Label) : null;
             if (title_label != null) {
                 title_label.label = @"Out [$execution_count]:";
             }
+            string status_icon = success ? "✔" : "✖";
+            if (success) {
+                timing_label.remove_css_class ("error");
+            } else {
+                timing_label.add_css_class ("error");
+            }
             if (elapsed_ms >= 0.0) {
                 if (elapsed_ms >= 1000.0) {
-                    timing_label.label = "✔ " + "%.2f".printf (elapsed_ms / 1000.0) + " s";
+                    timing_label.label = status_icon + " " + "%.2f".printf (elapsed_ms / 1000.0) + " s";
                 } else {
-                    timing_label.label = @"✔ $( ((int) elapsed_ms).to_string () ) ms";
+                    timing_label.label = @"$status_icon $( ((int) elapsed_ms).to_string () ) ms";
                 }
             } else {
-                timing_label.label = "";
+                timing_label.label = success ? "" : status_icon;
             }
 
             log_view.get_buffer ().set_text (text_output);
@@ -99,9 +105,10 @@ namespace Imladris.UI {
                 plot_picture.paintable = null;
                 plot_picture.set_visible (false);
             }
+            string state_word = success ? "finished" : "failed";
             string summary = (plot_path != null && GLib.FileUtils.test (plot_path, GLib.FileTest.EXISTS))
-                ? @"Chunk $execution_count finished with plot output"
-                : @"Chunk $execution_count finished";
+                ? @"Chunk $execution_count $state_word with plot output"
+                : @"Chunk $execution_count $state_word";
             this.announce (summary, Gtk.AccessibleAnnouncementPriority.MEDIUM);
         }
     }

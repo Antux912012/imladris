@@ -297,15 +297,31 @@ namespace Imladris.Qual {
         }
 
         /**
-         * Exports a publication-grade Nord-styled vector SVG directly from QualGraph.
+         * Exports a publication-grade vector SVG directly from QualGraph.
+         * Uses the Nord dark palette by default, or a crisp white print-journal
+         * theme when light_theme is true.
          */
-        public static string export_svg (QualGraph g, int width = 800, int height = 520) {
+        public static string export_svg (QualGraph g, int width = 800, int height = 520, bool light_theme = false) {
+            string bg_fill = light_theme ? "#FFFFFF" : "#2E3440";
+            string edge_stroke = light_theme ? "#4C566A" : "#81A1C1";
+            string edge_opacity = light_theme ? "0.65" : "0.58";
+            string label_fill = light_theme ? "#1F2328" : "#ECEFF4";
+            string verified_border = light_theme ? "#2E3440" : "#ECEFF4";
+            string unverified_border = light_theme ? "#B42318" : "#BF616A";
+
             var sb = new GLib.StringBuilder ();
             sb.append_printf (
                 "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 %d %d\" width=\"%d\" height=\"%d\">\n",
                 width, height, width, height
             );
-            sb.append_printf ("  <rect width=\"%d\" height=\"%d\" rx=\"10\" fill=\"#2E3440\"/>\n", width, height);
+            if (light_theme) {
+                sb.append_printf (
+                    "  <rect width=\"%d\" height=\"%d\" rx=\"10\" fill=\"%s\" stroke=\"#D0D7DE\" stroke-width=\"1\"/>\n",
+                    width, height, bg_fill
+                );
+            } else {
+                sb.append_printf ("  <rect width=\"%d\" height=\"%d\" rx=\"10\" fill=\"%s\"/>\n", width, height, bg_fill);
+            }
 
             foreach (var e in g.edges) {
                 var s = g.node_by_id.get (e.source_id);
@@ -313,15 +329,15 @@ namespace Imladris.Qual {
                 if (s == null || t == null) continue;
                 double sw = (1.2 + e.weight * 0.7).clamp (1.2, 6.0);
                 sb.append_printf (
-                    "  <line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#81A1C1\" stroke-opacity=\"0.58\" stroke-width=\"%.2f\"/>\n",
-                    s.x, s.y, t.x, t.y, sw
+                    "  <line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"%s\" stroke-opacity=\"%s\" stroke-width=\"%.2f\"/>\n",
+                    s.x, s.y, t.x, t.y, edge_stroke, edge_opacity, sw
                 );
             }
 
             foreach (var n in g.nodes) {
                 double r = (14.0 + GLib.Math.sqrt (n.groundedness) * 4.0).clamp (14.0, 32.0);
                 double bw = n.sdv_verified ? 3.0 : 1.5;
-                string bc = n.sdv_verified ? "#ECEFF4" : "#BF616A";
+                string bc = n.sdv_verified ? verified_border : unverified_border;
                 sb.append_printf (
                     "  <circle cx=\"%.1f\" cy=\"%.1f\" r=\"%.1f\" fill=\"%s\" stroke=\"%s\" stroke-width=\"%.1f\"/>\n",
                     n.x, n.y, r,
@@ -329,8 +345,9 @@ namespace Imladris.Qual {
                     bc, bw
                 );
                 sb.append_printf (
-                    "  <text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" fill=\"#ECEFF4\" font-family=\"Inter, system-ui, sans-serif\" font-size=\"11\" font-weight=\"600\">%s</text>\n",
+                    "  <text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" fill=\"%s\" font-family=\"Inter, system-ui, sans-serif\" font-size=\"11\" font-weight=\"600\">%s</text>\n",
                     n.x, n.y + r + 14.0,
+                    label_fill,
                     GLib.Markup.escape_text (n.label)
                 );
             }

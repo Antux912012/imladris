@@ -179,6 +179,13 @@ CONDA_BIN=""
 for cb in conda mamba micromamba; do
   if command -v "$cb" >/dev/null 2>&1; then CONDA_BIN=$(command -v "$cb"); break; fi
 done
+if [ -z "$CONDA_BIN" ]; then
+  for cprefix in "$HOME/miniforge3" "$HOME/mambaforge" "$HOME/miniconda3" "$HOME/anaconda3" /opt/conda /opt/miniforge3; do
+    for cb in conda mamba micromamba; do
+      if [ -x "$cprefix/bin/$cb" ]; then CONDA_BIN="$cprefix/bin/$cb"; break 2; fi
+    done
+  done
+fi
 
 QUARTO_BIN=""
 QUARTO_VER=""
@@ -215,11 +222,11 @@ if [ -f "$HOME/.conda/environments.txt" ]; then
 fi
 if [ "$FIRST_CONDA" -eq 1 ] && [ -n "$CONDA_BIN" ]; then
   case "$(basename "$CONDA_BIN")" in
-    micromamba) CONDA_LIST=$("$CONDA_BIN" env list 2>/dev/null | awk '/^\s*[^#]/ && NF>=2 {print $NF}') ;;
-    *) CONDA_LIST=$("$CONDA_BIN" info --envs 2>/dev/null | awk '/^\s*[^#]/ && NF>=2 {print $NF}') ;;
+    micromamba) CONDA_LIST=$("$CONDA_BIN" env list 2>/dev/null | awk '/^[[:space:]]*[^#]/ && NF>=2 {print $NF}') ;;
+    *) CONDA_LIST=$("$CONDA_BIN" info --envs 2>/dev/null | awk '/^[[:space:]]*[^#]/ && NF>=2 {print $NF}') ;;
   esac
-  for ep in $CONDA_LIST; do
-    [ -d "$ep" ] || continue
+  printf '%s\n' "$CONDA_LIST" | while IFS= read -r ep; do
+    [ -n "$ep" ] && [ -d "$ep" ] || continue
     [ "$FIRST_CONDA" -eq 0 ] && printf ','
     FIRST_CONDA=0
     printf '"%s"' "$(esc "$ep")"

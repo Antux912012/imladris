@@ -431,7 +431,19 @@ namespace Imladris.UI {
                     string low = path.down ();
                     if (low.has_suffix (".parquet") || low.has_suffix (".csv") || low.has_suffix (".tsv") || low.has_suffix (".tsv.gz")) {
                         sql_buffer.text = "SELECT * FROM '%s' LIMIT 100;\n".printf (path.replace ("'", "''"));
-                        profile_dropdown.selected = 0;
+                        int duckdb_idx = -1;
+                        for (int i = 0; i < db_service.profiles.size; i++) {
+                            if (db_service.profiles[i].id == "duckdb-workspace") {
+                                duckdb_idx = i;
+                                break;
+                            }
+                        }
+                        if (duckdb_idx >= 0) {
+                            profile_dropdown.selected = (uint) duckdb_idx;
+                        } else {
+                            status_label.label = "DuckDB workspace profile ('duckdb-workspace') not found.";
+                            return;
+                        }
                         run_current_query.begin ();
                     } else {
                         var eng = (low.has_suffix (".duckdb") || low.has_suffix (".ddb")) ? DbEngineType.DUCKDB : DbEngineType.SQLITE;
@@ -462,12 +474,28 @@ namespace Imladris.UI {
             var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
             var engine_dd = new Gtk.DropDown.from_strings ({ "PostgreSQL", "MySQL / MariaDB" });
             var host_e = new Gtk.Entry () { placeholder_text = "Host (e.g. localhost)" };
+            var port_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+            port_row.append (new Gtk.Label ("Port:") { xalign = 0 });
+            var port_spin = new Gtk.SpinButton.with_range (1, 65535, 1) {
+                value = 5432,
+                numeric = true,
+                hexpand = true
+            };
+            port_row.append (port_spin);
+            engine_dd.notify["selected"].connect (() => {
+                port_spin.value = (engine_dd.selected == 0) ? 5432 : 3306;
+            });
             var db_e = new Gtk.Entry () { placeholder_text = "Database name" };
             var user_e = new Gtk.Entry () { placeholder_text = "Username" };
+            var ssl_check = new Gtk.CheckButton.with_label ("Require SSL / TLS") {
+                active = true
+            };
             box.append (engine_dd);
             box.append (host_e);
+            box.append (port_row);
             box.append (db_e);
             box.append (user_e);
+            box.append (ssl_check);
             dlg.extra_child = box;
             dlg.add_response ("cancel", "Cancel");
             dlg.add_response ("add", "Connect");
@@ -478,11 +506,17 @@ namespace Imladris.UI {
                     string h = host_e.text.strip ();
                     string d = db_e.text.strip ();
                     string u = user_e.text.strip ();
+                    int port = (int) port_spin.value;
+                    if (h.length == 0 || d.length == 0 || port < 1 || port > 65535) {
+                        status_label.label = "Invalid remote connection: host, database name, and port (1–65535) are required.";
+                        return;
+                    }
                     var prof = new DbConnectionProfile ("remote-" + GLib.Uuid.string_random ().substring (0, 8), "%s (%s)".printf (d, h), eng);
                     prof.host = h;
-                    prof.port = (eng == DbEngineType.POSTGRESQL) ? 5432 : 3306;
+                    prof.port = port;
                     prof.database = d;
                     prof.username = u;
+                    prof.ssl_enabled = ssl_check.active;
                     prof.read_only = true;
                     db_service.profiles.add (prof);
                     refresh_profiles_dropdown ((uint) (db_service.profiles.size - 1));
