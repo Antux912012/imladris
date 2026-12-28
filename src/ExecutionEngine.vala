@@ -142,6 +142,10 @@ namespace Imladris {
                 return false;
             } finally {
                 if (timeout_id != 0) GLib.Source.remove (timeout_id);
+                if (kill_timeout_id != 0) {
+                    GLib.Source.remove (kill_timeout_id);
+                    kill_timeout_id = 0;
+                }
                 if (cancellable != null && cancel_hid != 0) cancellable.disconnect (cancel_hid);
             }
         }

@@ -78,6 +78,11 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.50.0" date="2026-12-28" type="stable">
+      <description>
+        <p>Deep UI/UX, scientific execution, and IDE polish release: fixes Elrond AI empty-pane clipping and context chip gating, adds empty state Stack to Environment pane, strips raw Mermaid bracket syntax from Studio labels, neutralizes System Environment status styling, fixes Focus Mode / F1 / Comment shortcut bindings, guards renv and sandbox pip installs, adds Python 3.9-3.11 and pandas 3.0 compatibility to DataGridViewer, splits GitPanel read/write cancellables, buffers PTY multi-byte UTF-8 and NUL bytes, debounces Galaxy keyring saves, fixes RMarkdown chunk header parsing, and preserves subdirectories under Quarto output-dir.</p>
+      </description>
+    </release>
     <release version="0.49.9" date="2026-12-25" type="stable">
       <description>
         <p>Fix missing icons in Flatpak and startup Onboarding Tour by matching lowercase papirus theme name, preserving Adwaita fallback search paths, adding Inherits=Adwaita,hicolor, bundling git-branch-symbolic.svg, replacing missing symbolic icon names, and fixing all remaining Pango markup and use_markup ordering warnings.</p>

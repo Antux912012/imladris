@@ -46,6 +46,7 @@ namespace Imladris.UI {
             // Document and Execution
             all_items.add (new CommandPaletteItem ("Run Active Chunk", "Execute current code chunk (Ctrl+Shift+Enter)", "media-playback-start-symbolic", "app.run_cell", "Execution"));
             all_items.add (new CommandPaletteItem ("Run All Chunks", "Execute all notebook code cells sequentially (Ctrl+Alt+R)", "media-seek-forward-symbolic", "app.run_all_cells", "Execution"));
+            all_items.add (new CommandPaletteItem ("Run All Chunks Above", "Execute all code chunks above the cursor (Ctrl+Alt+P)", "media-skip-backward-symbolic", "win.run_chunks_above", "Execution"));
             all_items.add (new CommandPaletteItem ("Run Line or Selection", "Execute active line in persistent REPL console (Ctrl+Enter)", "go-next-symbolic", "app.run_line_selection", "Execution"));
             all_items.add (new CommandPaletteItem ("Restart Execution Kernel", "Clear persistent session states for R and Python (Ctrl+Shift+F10)", "view-refresh-symbolic", "app.restart_kernel", "Execution"));
             all_items.add (new CommandPaletteItem ("Interrupt Execution", "Send SIGINT to active background worker", "process-stop-symbolic", "app.interrupt_execution", "Execution"));
@@ -79,12 +80,15 @@ namespace Imladris.UI {
             all_items.add (new CommandPaletteItem ("Qualitative Analysis & Cytoscape Studio", "Domain codebooks, ALCOA+ audit log, SDV, Evidence Matrix, and live CyREST graph bridge", "view-list-bullet-symbolic", "win.open_qual_studio", "Scientific"));
             all_items.add (new CommandPaletteItem ("Qualitative Biostatistics & IRR Dashboard", "Cohen's Kappa, Fleiss' Kappa, Krippendorff's Alpha, Fisher's Exact enrichment, and saturation curves", "view-statistics-symbolic", "win.open_qual_biostats", "Scientific"));
             all_items.add (new CommandPaletteItem ("Help & Documentation Hub (11 Manuals)", "Offline-cacheable R, CRAN, Python, Galaxy, Cytoscape, Markdown, Web, and Bash manuals (F1)", "help-browser-symbolic", "win.open_help_hub", "General"));
+            all_items.add (new CommandPaletteItem ("Look Up Symbol in Help", "Open offline documentation for the symbol at cursor", "help-browser-symbolic", "win.lookup_symbol_help", "General"));
             all_items.add (new CommandPaletteItem ("Elbereth Clinical Biostatistics", "ICH E9 sample size, power curves, ADSL Table 1, and survival analysis", "view-statistics-symbolic", "bridge.elbereth", "Scientific"));
             all_items.add (new CommandPaletteItem ("Taniquetil AlphaFold Structural Bridge", "Macromolecular structures, pLDDT metrics, and Bio3D coordinates", "network-cellular-symbolic", "bridge.taniquetil", "Scientific"));
             all_items.add (new CommandPaletteItem ("Yavanna Bio-Entity Inspector", "UniProtKB, Ensembl genes, and RT-qPCR oligo melting curves", "applications-science-symbolic", "bridge.yavanna", "Scientific"));
             all_items.add (new CommandPaletteItem ("Elrond AI Assistant", "Open AI editing and research assistant (Ctrl+Shift+E)", "system-run-symbolic", "app.elrond_assist", "Scientific"));
             all_items.add (new CommandPaletteItem ("Insert Code Chunk", "Insert executable R or Python code chunk at cursor (Ctrl+Alt+I)", "list-add-symbolic", "win.insert_chunk", "Editing"));
-            all_items.add (new CommandPaletteItem ("Toggle Line Comment", "Comment or uncomment active line or selection (Ctrl+Shift+C)", "edit-copy-symbolic", "win.toggle_comment", "Editing"));
+            all_items.add (new CommandPaletteItem ("Toggle Line Comment", "Comment or uncomment active line or selection (Ctrl+/)", "edit-copy-symbolic", "win.toggle_comment", "Editing"));
+            all_items.add (new CommandPaletteItem ("Add Review Comment", "Add an inline review comment at cursor or selection (Ctrl+Alt+M)", "mail-reply-sender-symbolic", "win.add_review_comment", "Editing"));
+            all_items.add (new CommandPaletteItem ("Toggle Review Comments Sidebar", "Show or hide inline review comment threads (Ctrl+Shift+R)", "view-list-symbolic", "win.toggle_review_comments", "Editing"));
             all_items.add (new CommandPaletteItem ("Math and Chemical Reaction Studio", "Natural scientific notation to LaTeX and Markdown formulas (Ctrl+M)", "accessories-text-editor-symbolic", "app.math_chem_editor", "Scientific"));
             all_items.add (new CommandPaletteItem ("Insert Table...", "Quickly insert a table by choosing rows and columns (Ctrl+Alt+T)", "view-grid-symbolic", "win.insert_table", "Editing"));
             all_items.add (new CommandPaletteItem ("Visual Flow and Mermaid Studio", "Mindmaps, flowcharts, and sequence diagrams studio", "view-grid-symbolic", "app.mermaid_studio", "Scientific"));
@@ -97,6 +101,7 @@ namespace Imladris.UI {
             all_items.add (new CommandPaletteItem ("New HTML5 + CSS + LaTeX Document", "Create HTML document with embedded CSS and LaTeX math", "text-html-symbolic", "app.new_html", "File"));
             all_items.add (new CommandPaletteItem ("New BibTeX Bibliography (.bib)", "Create a new .bib bibliography file", "x-office-document-symbolic", "app.new_bib", "File"));
             all_items.add (new CommandPaletteItem ("New CSS Stylesheet (.css)", "Create a new CSS stylesheet file", "preferences-desktop-theme-symbolic", "app.new_css", "File"));
+            all_items.add (new CommandPaletteItem ("Print Document", "Print the rendered document preview", "document-print-symbolic", "app.print", "File"));
             all_items.add (new CommandPaletteItem ("Provision Data Science Toolchains", "Install pre-compiled R 4.4, Python 3.12, and Quarto binaries", "preferences-system-symbolic", "app.toolchain_setup", "Scientific"));
 
             // Accessibility & Speech (TTS / STT)

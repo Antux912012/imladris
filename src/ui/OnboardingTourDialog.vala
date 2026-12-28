@@ -28,8 +28,8 @@ namespace Imladris.UI {
         public OnboardingTourDialog () {
             Object (
                 title: "Welcome to Imladris",
-                content_width: 620,
-                content_height: 580
+                content_width: 560,
+                content_height: 480
             );
             build_ui ();
         }

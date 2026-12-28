@@ -158,9 +158,9 @@
     border-color: color-mix(in srgb, var(--success-color) 32%, transparent);
 }
 .status-badge.env-standard {
-    background-color: color-mix(in srgb, var(--warning-color) 15%, transparent);
-    color: var(--warning-color);
-    border-color: color-mix(in srgb, var(--warning-color) 32%, transparent);
+    background-color: color-mix(in srgb, var(--window-fg-color) 8%, transparent);
+    color: color-mix(in srgb, var(--window-fg-color) 75%, transparent);
+    border-color: color-mix(in srgb, var(--window-fg-color) 18%, transparent);
 }
 .numeric {
     font-variant-numeric: tabular-nums;
@@ -181,7 +181,7 @@
 .rstudio-quadrant-header {
     background-color: color-mix(in srgb, var(--headerbar-bg-color), black 3.0%);
     border-bottom: 1px solid var(--border-color);
-    min-height: 36px;
+    min-height: 30px;
     padding: 2px 6px;
 }
 
@@ -195,7 +195,7 @@
     border: 1px solid transparent;
     border-bottom: 2px solid transparent;
     border-radius: 4px 4px 0 0;
-    padding: 4px 10px;
+    padding: 3px 7px;
     font-size: 0.82rem;
     font-weight: 500;
     opacity: 0.78;
@@ -343,8 +343,8 @@
     background-color: var(--accent-bg-color);
     color: var(--accent-fg-color);
     padding: 2px;
-    margin-bottom: -2px;
-    margin-right: -2px;
+    margin-bottom: 1px;
+    margin-right: 1px;
 }
 
 /* GNOME Accent Color Swatches (Normal GNOME Settings Appearance Style) */

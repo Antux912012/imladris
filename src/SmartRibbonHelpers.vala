@@ -47,7 +47,10 @@ namespace Imladris {
                 var btn = new Gtk.Button.with_label (lang.up ());
                 btn.clicked.connect (() => {
                     popover.popdown ();
-                    string snippet = @"\n```{$lang}\n#| echo: true\n\n```\n";
+                    bool is_exec = (lang == "r" || lang == "python" || lang == "julia" || lang == "bash" || lang == "sql");
+                    string snippet = is_exec
+                        ? @"\n```{$lang}\n#| echo: true\n\n```\n"
+                        : @"\n```$lang\n\n```\n";
                     cb (snippet);
                 });
                 grid.attach (btn, col, row, 1, 1);
@@ -110,6 +113,9 @@ namespace Imladris {
                     if (!key.has_prefix ("@")) key = "@" + key;
                     cb (key + " ");
                 }
+            });
+            entry.activate.connect (() => {
+                btn.activate ();
             });
             vbox.append (btn);
 

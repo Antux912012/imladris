@@ -564,6 +564,9 @@ namespace Imladris.UI {
             foreach (string t in tokens) {
                 string clean = t.strip ();
                 if (clean.length > 0) {
+                    if (clean.has_prefix ("bioc:") && !clean.has_prefix ("bioc::")) {
+                        clean = "bioc::" + clean.substring (5);
+                    }
                     if (!is_valid_r_package_spec (clean)) {
                         GLib.warning ("Rejected unsafe R package identifier: %s", clean);
                         status_changed (@"✖ Invalid R package name: '$clean'");
@@ -604,8 +607,8 @@ namespace Imladris.UI {
                     r_cmd = "{ " + r_cmd + "; if (requireNamespace('renv', quietly = TRUE)) renv::snapshot(prompt = FALSE) }";
                 }
             } else if (is_sandboxed) {
-                r_cmd = "if (requireNamespace('pak', quietly = TRUE)) { pak::pkg_install(%s, dependencies = %s); renv::snapshot(prompt = FALSE) } else { renv::install(packages = %s, dependencies = %s); renv::snapshot(prompt = FALSE) }".printf (
-                    pkg_vec, pak_deps, pkg_vec, deps
+                r_cmd = "if (requireNamespace('pak', quietly = TRUE)) { pak::pkg_install(%s, dependencies = %s); if (requireNamespace('renv', quietly = TRUE)) renv::snapshot(prompt = FALSE) } else if (requireNamespace('renv', quietly = TRUE)) { renv::install(packages = %s, dependencies = %s); renv::snapshot(prompt = FALSE) } else { install.packages(%s, repos = 'https://cloud.r-project.org', dependencies = %s) }".printf (
+                    pkg_vec, pak_deps, pkg_vec, deps, pkg_vec, deps
                 );
             } else {
                 r_cmd = "if (requireNamespace('pak', quietly = TRUE)) { pak::pkg_install(%s, dependencies = %s) } else { install.packages(%s, repos = \"https://cloud.r-project.org\", dependencies = %s) }".printf (
@@ -621,11 +624,12 @@ namespace Imladris.UI {
             string raw = py_search_entry.text.strip ();
             if (raw.length == 0) return;
 
-            // Split on commas (or whitespace only when no version operators like >=, ==, ~= are present)
-            string[] tokens = (raw.contains (",") || raw.contains (">") || raw.contains ("<") || raw.contains ("=") || raw.contains ("~"))
+            // Split on commas if present, otherwise on whitespace not adjacent to comparison operators
+            string[] tokens = raw.contains (",")
                 ? Regex.split_simple ("\\s*,\\s*", raw)
-                : Regex.split_simple ("[\\s,]+", raw);
+                : Regex.split_simple ("(?<![<>=!~\\s])\\s+(?![<>=!~])", raw);
             var args = build_base_pip_argv ();
+            if (args == null) return;
             int count = 0;
             foreach (string t in tokens) {
                 string clean = t.strip ();
@@ -654,8 +658,8 @@ namespace Imladris.UI {
                 string pak_deps = deps_check.active ? "NA" : "FALSE";
                 string r_cmd;
                 if (is_sandboxed) {
-                    r_cmd = "if (requireNamespace('pak', quietly = TRUE)) { pak::pkg_install(\"%s\", dependencies = %s); renv::snapshot(prompt = FALSE) } else { renv::install(\"%s\", dependencies = %s); renv::snapshot(prompt = FALSE) }".printf (
-                        safe_spec, pak_deps, safe_spec, deps
+                    r_cmd = "if (requireNamespace('pak', quietly = TRUE)) { pak::pkg_install(\"%s\", dependencies = %s); if (requireNamespace('renv', quietly = TRUE)) renv::snapshot(prompt = FALSE) } else if (requireNamespace('renv', quietly = TRUE)) { renv::install(\"%s\", dependencies = %s); renv::snapshot(prompt = FALSE) } else { if (!requireNamespace('remotes', quietly = TRUE)) install.packages('remotes', repos = 'https://cloud.r-project.org'); remotes::install_github(\"%s\", dependencies = %s) }".printf (
+                        safe_spec, pak_deps, safe_spec, deps, safe_spec, deps
                     );
                 } else {
                     r_cmd = "if (requireNamespace('pak', quietly = TRUE)) { pak::pkg_install(\"%s\", dependencies = %s) } else { if (!requireNamespace('remotes', quietly = TRUE)) install.packages('remotes', repos = 'https://cloud.r-project.org'); remotes::install_github(\"%s\", dependencies = %s) }".printf (
@@ -675,6 +679,7 @@ namespace Imladris.UI {
                         : @"git+https://github.com/$repo_spec.git");
 
                 var args = build_base_pip_argv ();
+                if (args == null) return;
                 args.add (git_url);
                 dispatch_python_install (to_null_terminated_strv (args), project_root, is_sandboxed, repo_spec);
             }
@@ -712,11 +717,12 @@ namespace Imladris.UI {
                     string safe_path = escape_r_string (local_path);
                     string deps = deps_check.active ? "TRUE" : "FALSE";
                     string r_cmd = is_sandboxed
-                        ? "renv::install(\"%s\"); renv::snapshot(prompt = FALSE)".printf (safe_path)
+                        ? "if (requireNamespace('renv', quietly = TRUE)) { renv::install(\"%s\"); renv::snapshot(prompt = FALSE) } else { install.packages(\"%s\", repos = NULL, type = \"source\", dependencies = %s) }".printf (safe_path, safe_path, deps)
                         : "install.packages(\"%s\", repos = NULL, type = \"source\", dependencies = %s)".printf (safe_path, deps);
                     dispatch_r_install (r_cmd, Path.get_basename (local_path));
                 } else {
                     var args = build_base_pip_argv ();
+                    if (args == null) return;
                     args.add (local_path);
                     dispatch_python_install (to_null_terminated_strv (args), project_root, is_sandboxed, Path.get_basename (local_path));
                 }
@@ -733,10 +739,15 @@ namespace Imladris.UI {
             return null;
         }
 
-        private GenericArray<string> build_base_pip_argv () {
+        private GenericArray<string>? build_base_pip_argv () {
             var argv = new GenericArray<string> ();
             string? uv_bin = Core.PlatformUtils.find_program ("uv", project_root);
             string? sandbox_py = is_sandboxed ? find_sandbox_python () : null;
+
+            if (is_sandboxed && sandbox_py == null) {
+                status_changed ("✖ Project Python environment not found (.venv or .imladris-env).");
+                return null;
+            }
 
             if (uv_bin != null) {
                 argv.add (uv_bin);

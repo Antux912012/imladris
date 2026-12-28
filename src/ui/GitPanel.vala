@@ -18,7 +18,8 @@ namespace Imladris.UI {
         private string current_dir = "";
         private bool initialized_on_map = false;
         private bool disposed_flag = false;
-        private GLib.Cancellable? active_cancellable = null;
+        private GLib.Cancellable? status_cancellable = null;
+        private GLib.Cancellable? mutating_cancellable = null;
 
         private Gtk.Stack root_stack;
 
@@ -400,12 +401,20 @@ namespace Imladris.UI {
             }
         }
 
-        private GLib.Cancellable reset_cancellable () {
-            if (active_cancellable != null) {
-                active_cancellable.cancel ();
+        private GLib.Cancellable reset_status_cancellable () {
+            if (status_cancellable != null) {
+                status_cancellable.cancel ();
             }
-            active_cancellable = new GLib.Cancellable ();
-            return active_cancellable;
+            status_cancellable = new GLib.Cancellable ();
+            return status_cancellable;
+        }
+
+        private GLib.Cancellable reset_mutating_cancellable () {
+            if (mutating_cancellable != null) {
+                mutating_cancellable.cancel ();
+            }
+            mutating_cancellable = new GLib.Cancellable ();
+            return mutating_cancellable;
         }
 
         private void set_busy (bool busy) {
@@ -431,7 +440,7 @@ namespace Imladris.UI {
 
         public async void refresh_async () {
             if (disposed_flag || current_dir == "") return;
-            var cancellable = reset_cancellable ();
+            var cancellable = reset_status_cancellable ();
             set_busy (true);
             show_feedback ("");
 
@@ -501,7 +510,7 @@ namespace Imladris.UI {
         }
 
         private async void switch_branch_async (string branch_name) {
-            var cancellable = reset_cancellable ();
+            var cancellable = reset_mutating_cancellable ();
             set_busy (true);
             try {
                 yield GitService.get_default ().checkout_branch_async (current_dir, branch_name, false, cancellable);
@@ -654,7 +663,7 @@ namespace Imladris.UI {
         }
 
         private async void stage_file_async (string path) {
-            var cancellable = reset_cancellable ();
+            var cancellable = reset_mutating_cancellable ();
             try {
                 yield GitService.get_default ().stage_file_async (current_dir, path, cancellable);
                 yield refresh_async ();
@@ -664,7 +673,7 @@ namespace Imladris.UI {
         }
 
         private async void unstage_file_async (string path) {
-            var cancellable = reset_cancellable ();
+            var cancellable = reset_mutating_cancellable ();
             try {
                 yield GitService.get_default ().unstage_file_async (current_dir, path, cancellable);
                 yield refresh_async ();
@@ -674,7 +683,7 @@ namespace Imladris.UI {
         }
 
         private async void discard_file_async (string path) {
-            var cancellable = reset_cancellable ();
+            var cancellable = reset_mutating_cancellable ();
             try {
                 yield GitService.get_default ().discard_file_async (current_dir, path, cancellable);
                 yield refresh_async ();
@@ -684,7 +693,7 @@ namespace Imladris.UI {
         }
 
         private async void resolve_conflict_file_async (string path, string strategy) {
-            var cancellable = reset_cancellable ();
+            var cancellable = reset_mutating_cancellable ();
             try {
                 bool ok = yield GitService.get_default ().resolve_conflict_async (current_dir, path, strategy, cancellable);
                 if (!ok && !disposed_flag && !cancellable.is_cancelled ()) {
@@ -697,7 +706,7 @@ namespace Imladris.UI {
         }
 
         private async void load_diff_async (string path, bool staged) {
-            var cancellable = reset_cancellable ();
+            var cancellable = reset_status_cancellable ();
             try {
                 string diff_text = yield GitService.get_default ().get_diff_async (current_dir, path, staged, cancellable);
                 if (disposed_flag || cancellable.is_cancelled ()) return;
@@ -722,7 +731,7 @@ namespace Imladris.UI {
         }
 
         private async void run_commit (string msg) {
-            var cancellable = reset_cancellable ();
+            var cancellable = reset_mutating_cancellable ();
             set_busy (true);
             try {
                 yield GitService.get_default ().commit_async (current_dir, msg, cancellable);
@@ -736,7 +745,7 @@ namespace Imladris.UI {
         }
 
         private async void run_pull () {
-            var cancellable = reset_cancellable ();
+            var cancellable = reset_mutating_cancellable ();
             set_busy (true);
             try {
                 yield GitService.get_default ().pull_async (current_dir, cancellable);
@@ -749,7 +758,7 @@ namespace Imladris.UI {
         }
 
         private async void run_push () {
-            var cancellable = reset_cancellable ();
+            var cancellable = reset_mutating_cancellable ();
             set_busy (true);
             try {
                 yield GitService.get_default ().push_async (current_dir, cancellable);
@@ -762,7 +771,7 @@ namespace Imladris.UI {
         }
 
         private async void run_init_repo () {
-            var cancellable = reset_cancellable ();
+            var cancellable = reset_mutating_cancellable ();
             try {
                 yield GitService.get_default ().init_repo_async (current_dir, cancellable);
                 yield refresh_async ();
@@ -782,9 +791,13 @@ namespace Imladris.UI {
 
         public override void dispose () {
             disposed_flag = true;
-            if (active_cancellable != null) {
-                active_cancellable.cancel ();
-                active_cancellable = null;
+            if (status_cancellable != null) {
+                status_cancellable.cancel ();
+                status_cancellable = null;
+            }
+            if (mutating_cancellable != null) {
+                mutating_cancellable.cancel ();
+                mutating_cancellable = null;
             }
             base.dispose ();
         }

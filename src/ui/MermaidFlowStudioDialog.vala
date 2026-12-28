@@ -228,7 +228,7 @@ namespace Imladris.UI {
 
             top_config_bar.append (new Gtk.Label ("Output:") { css_classes = { "dim-label", "caption" } });
             var fmt_model = new Gtk.StringList ({
-                "Quarto Chunk (```{mermaid})",
+                "Quarto Mermaid Chunk",
                 "Markdown Fence (```mermaid)",
                 "Raw Mermaid Syntax"
             });
@@ -291,15 +291,15 @@ namespace Imladris.UI {
             };
             palette_box.append (lbl_shapes);
 
-            palette_box.append (create_shape_add_button ("Process [ ]", "Add Process Rectangle Node", Core.MermaidNodeShape.RECTANGLE));
-            palette_box.append (create_shape_add_button ("Decision { }", "Add Decision Diamond Node", Core.MermaidNodeShape.DIAMOND));
-            palette_box.append (create_shape_add_button ("Start / End ([ ])", "Add Terminal Stadium Node", Core.MermaidNodeShape.STADIUM));
-            palette_box.append (create_shape_add_button ("Rounded ( )", "Add Rounded Event Node", Core.MermaidNodeShape.ROUNDED));
-            palette_box.append (create_shape_add_button ("Database [( )]", "Add Cylinder Database Node", Core.MermaidNodeShape.DATABASE));
-            palette_box.append (create_shape_add_button ("Input / Out [/ /]", "Add Parallelogram Data Node", Core.MermaidNodeShape.PARALLELOGRAM));
-            palette_box.append (create_shape_add_button ("Subroutine [[ ]]", "Add Subroutine Module Node", Core.MermaidNodeShape.SUBROUTINE));
-            palette_box.append (create_shape_add_button ("Hexagon {{ }}", "Add Hexagon Preparation Node", Core.MermaidNodeShape.HEXAGON));
-            palette_box.append (create_shape_add_button ("Circle (( ))", "Add Circle / Root Topic Node", Core.MermaidNodeShape.CIRCLE));
+            palette_box.append (create_shape_add_button ("Process", "Add Process Rectangle Node [ ]", Core.MermaidNodeShape.RECTANGLE));
+            palette_box.append (create_shape_add_button ("Decision", "Add Decision Diamond Node { }", Core.MermaidNodeShape.DIAMOND));
+            palette_box.append (create_shape_add_button ("Start / End", "Add Terminal Stadium Node ([ ])", Core.MermaidNodeShape.STADIUM));
+            palette_box.append (create_shape_add_button ("Rounded", "Add Rounded Event Node ( )", Core.MermaidNodeShape.ROUNDED));
+            palette_box.append (create_shape_add_button ("Database", "Add Cylinder Database Node [( )]", Core.MermaidNodeShape.DATABASE));
+            palette_box.append (create_shape_add_button ("Data I/O", "Add Parallelogram Data Node [/ /]", Core.MermaidNodeShape.PARALLELOGRAM));
+            palette_box.append (create_shape_add_button ("Subroutine", "Add Subroutine Module Node [[ ]]", Core.MermaidNodeShape.SUBROUTINE));
+            palette_box.append (create_shape_add_button ("Hexagon", "Add Hexagon Preparation Node {{ }}", Core.MermaidNodeShape.HEXAGON));
+            palette_box.append (create_shape_add_button ("Circle", "Add Circle / Root Topic Node (( ))", Core.MermaidNodeShape.CIRCLE));
 
             palette_box.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL) { margin_top = 6, margin_bottom = 6 });
 
@@ -511,7 +511,7 @@ namespace Imladris.UI {
             };
             var btn_parse_code = new Gtk.Button.with_label ("Sync Code → Canvas") {
                 tooltip_text = "Parse edited Mermaid code back onto the visual canvas",
-                css_classes = { "flat", "caption" }
+                css_classes = { "flat" }
             };
             btn_parse_code.clicked.connect (() => {
                 push_undo_snapshot ();
@@ -651,16 +651,16 @@ namespace Imladris.UI {
 
             inner.append (new Gtk.Label ("Geometric Shape:") { css_classes = { "caption", "dim-label" }, xalign = 0 });
             var shape_model = new Gtk.StringList ({
-                "Rectangle [Process]",
+                "Rectangle (Process)",
                 "Rounded (Event)",
-                "Stadium ([Start / End])",
-                "Diamond {Decision}",
-                "Database [(Storage)]",
-                "Subroutine [[Module]]",
-                "Hexagon {{Condition}}",
-                "Circle ((Topic))",
-                "Parallelogram [/Data I/O/]",
-                "Cloud )Idea("
+                "Stadium (Start / End)",
+                "Diamond (Decision)",
+                "Database (Storage)",
+                "Subroutine (Module)",
+                "Hexagon (Condition)",
+                "Circle (Topic)",
+                "Parallelogram (Data I/O)",
+                "Cloud (Idea)"
             });
             node_shape_dropdown = new Gtk.DropDown (shape_model, null);
             node_shape_dropdown.notify["selected"].connect (() => {
@@ -1365,7 +1365,7 @@ namespace Imladris.UI {
                     canvas_status_label.label = @"Connect Mode: Click the TARGET node to connect from '$(connect_source_node.label)'...";
                 }
             } else if (selected_node != null) {
-                canvas_status_label.label = @"Selected Node: $(selected_node.label) ($(nodes.size) nodes, $(edges.size) edges) • Drag ○ port to connect";
+                canvas_status_label.label = @"$(selected_node.label) • $(nodes.size) nodes, $(edges.size) edges";
             } else if (selected_edge != null) {
                 canvas_status_label.label = @"Selected Connector: $(selected_edge.from_id) → $(selected_edge.to_id)";
             } else {

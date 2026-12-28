@@ -236,6 +236,7 @@ namespace Imladris {
             this.set_accels_for_action ("win.undo", { "<Control>z" });
             this.set_accels_for_action ("win.redo", { "<Control><Shift>z", "<Control>y" });
             this.set_accels_for_action ("win.collapse_ribbon", { "<Control>F1" });
+            this.set_accels_for_action ("win.open_help_hub", { "F1" });
             this.set_accels_for_action ("win.zoom_in", { "<Control>plus", "<Control>equal" });
             this.set_accels_for_action ("win.zoom_out", { "<Control>minus" });
             this.set_accels_for_action ("win.zoom_reset", { "<Control>0" });

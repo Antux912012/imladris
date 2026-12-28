@@ -34,6 +34,7 @@ namespace Imladris.UI {
 
         private Adw.ToolbarView toolbar_view;
         private Gtk.MenuButton session_btn;
+        private Gtk.Label session_btn_label;
         private Gtk.SearchEntry session_search;
         private Gtk.ListBox session_list;
         private Gtk.Popover session_popover;
@@ -101,9 +102,11 @@ namespace Imladris.UI {
             composer.attach_context (new ElrondContextItem (
                 ElrondContextKind.ACTIVE_FILE, "active-file", "Active Document"
             ));
-            composer.attach_context (new ElrondContextItem (
-                ElrondContextKind.ACTIVE_SELECTION, "selection", "Active Selection"
-            ));
+            if (doc_page.get_selected_text ().strip ().length > 0) {
+                composer.attach_context (new ElrondContextItem (
+                    ElrondContextKind.ACTIVE_SELECTION, "selection", "Active Selection"
+                ));
+            }
             composer.send_requested.connect ((text) => {
                 submit_prompt_async.begin (text);
             });
@@ -173,8 +176,16 @@ namespace Imladris.UI {
             pop_box.append (pop_scroll);
             session_popover.set_child (pop_box);
 
+            session_btn_label = new Gtk.Label (active_session.title) {
+                ellipsize = Pango.EllipsizeMode.END,
+                xalign = 0
+            };
+            var session_btn_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+            session_btn_box.append (session_btn_label);
+            session_btn_box.append (new Gtk.Image.from_icon_name ("pan-down-symbolic"));
+
             session_btn = new Gtk.MenuButton () {
-                label = active_session.title,
+                child = session_btn_box,
                 popover = session_popover,
                 css_classes = { "flat" },
                 tooltip_text = "Switch chat session"
@@ -219,7 +230,8 @@ namespace Imladris.UI {
             var status_page = new Adw.StatusPage () {
                 icon_name = "ai-elrond",
                 title = "Elrond AI",
-                description = "Zero-configuration scientific copilot for R, Python, and Quarto"
+                description = "Zero-configuration scientific copilot for R, Python, and Quarto",
+                css_classes = { "compact" }
             };
 
             var starters_box = new Gtk.FlowBox () {
@@ -241,9 +253,11 @@ namespace Imladris.UI {
                 };
                 pill.clicked.connect (() => {
                     if (prompt_text == "Explain Selection") {
-                        composer.attach_context (new ElrondContextItem (
-                            ElrondContextKind.ACTIVE_SELECTION, "selection", "Active Selection"
-                        ));
+                        if (doc_page.get_selected_text ().strip ().length > 0) {
+                            composer.attach_context (new ElrondContextItem (
+                                ElrondContextKind.ACTIVE_SELECTION, "selection", "Active Selection"
+                            ));
+                        }
                     } else if (prompt_text == "Debug Active Chunk") {
                         composer.attach_context (new ElrondContextItem (
                             ElrondContextKind.LAST_ERROR, "last-error", "Last Console Error"
@@ -254,7 +268,14 @@ namespace Imladris.UI {
                 starters_box.append (pill);
             }
             status_page.set_child (starters_box);
-            content_stack.add_named (status_page, "empty");
+            var status_scroller = new Gtk.ScrolledWindow () {
+                child = status_page,
+                hexpand = true,
+                vexpand = true,
+                hscrollbar_policy = Gtk.PolicyType.NEVER,
+                vscrollbar_policy = Gtk.PolicyType.AUTOMATIC
+            };
+            content_stack.add_named (status_scroller, "empty");
 
             // Page 2: Chat Stream + Smart Auto-Scroll Overlay
             var overlay = new Gtk.Overlay ();
@@ -338,7 +359,7 @@ namespace Imladris.UI {
 
         private void switch_to_session (ElrondChatSession sess) {
             active_session = sess;
-            session_btn.label = sess.title;
+            session_btn_label.label = sess.title;
             clear_message_widgets ();
 
             if (sess.turns.size == 0) {
@@ -376,7 +397,7 @@ namespace Imladris.UI {
             while (sessions.size > 20) {
                 sessions.remove_at (sessions.size - 1);
             }
-            session_btn.label = active_session.title;
+            session_btn_label.label = active_session.title;
             clear_message_widgets ();
             content_stack.set_visible_child_name ("empty");
             rebuild_session_list ();
@@ -449,7 +470,7 @@ namespace Imladris.UI {
             if (active_session.turns.size == 0) {
                 string short_title = prompt.length > 26 ? prompt.substring (0, 26) + "…" : prompt;
                 active_session.title = short_title;
-                session_btn.label = short_title;
+                session_btn_label.label = short_title;
                 rebuild_session_list ();
             }
 

@@ -318,6 +318,7 @@ namespace Imladris.UI {
 
         private async void start_async_read_loop () {
             var buf = new uint8[READ_BUFFER_SIZE];
+            uint8[] leftover = new uint8[0];
             var input = pty_input;
             var cancellable = read_cancellable;
 
@@ -328,10 +329,52 @@ namespace Imladris.UI {
                         break;
                     }
 
-                    // Copy valid bytes into a null-terminated UTF-8 safe string
-                    var sb = new GLib.StringBuilder.sized ((size_t) n);
-                    for (ssize_t i = 0; i < n; i++) {
-                        sb.append_c ((char) buf[i]);
+                    // Prepend any trailing incomplete UTF-8 bytes from the previous chunk
+                    int total = leftover.length + (int) n;
+                    var combined = new uint8[total];
+                    for (int i = 0; i < leftover.length; i++) {
+                        combined[i] = leftover[i];
+                    }
+                    for (int i = 0; i < (int) n; i++) {
+                        combined[leftover.length + i] = buf[i];
+                    }
+
+                    // Detect trailing incomplete UTF-8 sequence (0-3 bytes)
+                    int trailing = 0;
+                    int max_check = int.min (total, 3);
+                    for (int back = 1; back <= max_check; back++) {
+                        uint8 b = combined[total - back];
+                        if ((b & 0x80) == 0) {
+                            break;
+                        }
+                        if ((b & 0xC0) != 0x80) {
+                            int expected = 0;
+                            if ((b & 0xE0) == 0xC0) expected = 2;
+                            else if ((b & 0xF0) == 0xE0) expected = 3;
+                            else if ((b & 0xF8) == 0xF0) expected = 4;
+                            if (expected > back) {
+                                trailing = back;
+                            }
+                            break;
+                        }
+                    }
+
+                    int emit_len = total - trailing;
+                    leftover = new uint8[trailing];
+                    for (int i = 0; i < trailing; i++) {
+                        leftover[i] = combined[emit_len + i];
+                    }
+
+                    if (emit_len <= 0) {
+                        continue;
+                    }
+
+                    // Copy complete bytes into a null-terminated UTF-8 safe string (skipping NUL bytes)
+                    var sb = new GLib.StringBuilder.sized ((size_t) emit_len);
+                    for (int i = 0; i < emit_len; i++) {
+                        if (combined[i] != 0) {
+                            sb.append_c ((char) combined[i]);
+                        }
                     }
                     string chunk = sb.str.make_valid ();
 

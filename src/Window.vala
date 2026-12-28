@@ -72,6 +72,9 @@ namespace Imladris {
         private Gtk.Widget? btn_live_preview = null;
         private Gtk.ToggleButton? btn_preview = null;
         private Gtk.CheckButton? chk_console = null;
+        private Gtk.CheckButton? chk_line_no = null;
+        private Gtk.CheckButton? chk_syntax = null;
+        private Gtk.CheckButton? chk_wrap = null;
         private Gtk.ToggleButton? btn_mode_apostrophe = null;
         private Gtk.ToggleButton? btn_mode_rstudio = null;
         private Gtk.ToggleButton? btn_topo_quad = null;
@@ -119,7 +122,7 @@ namespace Imladris {
                 application: app,
                 title: "Imladris — Polyglot Scientific & Web Studio",
                 default_width: 1100,
-                default_height: 680
+                default_height: 760
             );
         }
 
@@ -1731,7 +1734,8 @@ namespace Imladris {
             add_shortcut_row (docs_group, "Manage Panels & Popouts", "<Control><Shift>l");
             add_shortcut_row (docs_group, "6-Quadrant Ultrawide Layout", "<Control><Alt>6");
             add_shortcut_row (docs_group, "Imladris on Web Sync", "<Control><Shift>w");
-            add_shortcut_row (docs_group, "Toggle Ribbon Deck", "F1");
+            add_shortcut_row (docs_group, "Toggle Ribbon Deck", "<Control>F1");
+            add_shortcut_row (docs_group, "Help & Manuals Hub", "F1");
             add_shortcut_row (docs_group, "Focus Editor", "<Control>1");
             add_shortcut_row (docs_group, "Focus Console", "<Control>2");
             add_shortcut_row (docs_group, "Preferences", "<Control>comma");
@@ -1751,7 +1755,7 @@ namespace Imladris {
             add_shortcut_row (sci_group, "Insert Table (Popup Picker)", "<Control><Alt>t");
             add_shortcut_row (sci_group, "Insert R Assignment (<-)", "<Alt>minus");
             add_shortcut_row (sci_group, "Insert R Pipe (|>)", "<Control><Shift>m");
-            add_shortcut_row (sci_group, "Toggle Line Comment", "<Control><Shift>c");
+            add_shortcut_row (sci_group, "Toggle Line Comment", "<Control>slash");
             add_shortcut_row (sci_group, "Math & Chemical Reaction Studio", "<Control>m");
             add_shortcut_row (sci_group, "Visual Flow & Mermaid Studio", "<Control><Shift>d");
             add_shortcut_row (sci_group, "Insert Zotero Citation", "<Control><Shift>i");
@@ -2845,7 +2849,9 @@ namespace Imladris {
             action_focus_terminal.activate.connect (() => {
                 var d = get_active_document ();
                 if (d != null && d.panel_registry != null && d.panel_registry.terminal_panel != null) {
-                    if (d.dock_layout_state != null) {
+                    if (d.rstudio_dock_grid != null && d.rstudio_dock_grid.dock_manager.is_panel_undocked (Core.Layout.PanelId.TERMINAL)) {
+                        d.rstudio_dock_grid.dock_manager.focus_undocked_panel (Core.Layout.PanelId.TERMINAL);
+                    } else if (d.dock_layout_state != null) {
                         d.dock_layout_state.activate_panel (Core.Layout.PanelId.TERMINAL);
                     }
                     d.panel_registry.terminal_panel.grab_focus ();
@@ -2922,8 +2928,11 @@ namespace Imladris {
 
             var action_focus_mode = new GLib.SimpleAction ("toggle_focus_mode", null);
             action_focus_mode.activate.connect (() => {
-                var act = this.lookup_action ("collapse_ribbon");
-                if (act != null) act.activate (null);
+                var mgr = Services.WorkspaceStateManager.get_default ();
+                var next_mode = mgr.active_layout == Services.LayoutMode.APOSTROPHE
+                    ? Services.LayoutMode.RSTUDIO
+                    : Services.LayoutMode.APOSTROPHE;
+                mgr.set_layout_mode (next_mode, true);
             });
             this.add_action (action_focus_mode);
 
@@ -2933,6 +2942,8 @@ namespace Imladris {
                 if (d != null && d.rstudio_dock_grid != null) {
                     d.rstudio_dock_grid.dock_manager.redock_all_panels ();
                     show_toast ("Re-docked all independent floating panels");
+                } else {
+                    show_toast ("Open or create a document first to re-dock panels");
                 }
             });
             this.add_action (action_redock_all);
@@ -2995,6 +3006,8 @@ namespace Imladris {
                 var d = get_active_document ();
                 if (d != null && d.panel_registry != null && d.panel_registry.qual_panel != null) {
                     d.panel_registry.qual_panel.open_biostats_dashboard ();
+                } else {
+                    show_toast ("Open or create a document first to open Qualitative Biostatistics");
                 }
             });
             this.add_action (action_open_qual_bio);
@@ -3012,6 +3025,8 @@ namespace Imladris {
                     d.set_workbench_mode (Services.LayoutMode.RSTUDIO);
                     d.rstudio_dock_grid.dock_state.apply_coding_ide_defaults ();
                     show_toast ("Switched to Coding View");
+                } else {
+                    show_toast ("Open or create a document first to switch to Coding View");
                 }
             });
             this.add_action (action_coding_ide);
@@ -3619,7 +3634,7 @@ namespace Imladris {
             btn_render_pdf = RibbonFactory.create_tool_button ("document-send-symbolic", "PDF", "Render Document to PDF", false, false, true, null, "app.export_pdf");
             btn_export_odt = RibbonFactory.create_tool_button ("x-office-document-symbolic", "ODT", "Export to OpenDocument Text (.odt)", false, false, true, null, "app.export_odt");
             btn_export_odp = RibbonFactory.create_tool_button ("x-office-presentation-symbolic", "ODP", "Export to OpenDocument Presentation (.odp)", false, false, true, null, "app.export_odp");
-            btn_export_rtf = RibbonFactory.create_tool_button ("document-save-as-symbolic", "RTF", "Export to Rich Text Format (.rtf)", false, false, true, null, "app.export_rtf");
+            btn_export_rtf = RibbonFactory.create_tool_button ("x-office-document-symbolic", "RTF", "Export to Rich Text Format (.rtf)", false, false, true, null, "app.export_rtf");
 
             box.append (RibbonFactory.create_linked_group ({ btn_render_html, btn_render_pdf, btn_export_odt, btn_export_odp, btn_export_rtf }));
             box.append (RibbonFactory.create_vseparator ());
@@ -4933,20 +4948,23 @@ namespace Imladris {
 
             // Group 4: Editor Display Options
             var chk_grid = new Gtk.Grid () { row_spacing = 2, column_spacing = 8, valign = Gtk.Align.CENTER };
-            var chk_line_no = new Gtk.CheckButton.with_label ("Line Numbers") { active = true };
+            chk_line_no = new Gtk.CheckButton.with_label ("Line Numbers") { active = true };
             chk_line_no.toggled.connect (() => {
+                if (syncing_ui_toggles) return;
                 var d = get_active_document ();
-                if (d != null) d.source_view.show_line_numbers = chk_line_no.active;
+                if (d != null && d.source_view != null) d.source_view.show_line_numbers = chk_line_no.active;
             });
-            var chk_syntax = new Gtk.CheckButton.with_label ("Highlight") { active = true };
+            chk_syntax = new Gtk.CheckButton.with_label ("Highlight") { active = true };
             chk_syntax.toggled.connect (() => {
+                if (syncing_ui_toggles) return;
                 var d = get_active_document ();
-                if (d != null) d.source_buffer.highlight_syntax = chk_syntax.active;
+                if (d != null && d.source_buffer != null) d.source_buffer.highlight_syntax = chk_syntax.active;
             });
-            var chk_wrap = new Gtk.CheckButton.with_label ("Word Wrap") { active = true };
+            chk_wrap = new Gtk.CheckButton.with_label ("Word Wrap") { active = true };
             chk_wrap.toggled.connect (() => {
+                if (syncing_ui_toggles) return;
                 var d = get_active_document ();
-                if (d != null) d.source_view.wrap_mode = chk_wrap.active ? Gtk.WrapMode.WORD_CHAR : Gtk.WrapMode.NONE;
+                if (d != null && d.source_view != null) d.source_view.wrap_mode = chk_wrap.active ? Gtk.WrapMode.WORD_CHAR : Gtk.WrapMode.NONE;
             });
             chk_console = new Gtk.CheckButton.with_label ("Side Panel");
             chk_console.tooltip_text = "Show or hide Focus Mode side panel";
@@ -4980,6 +4998,18 @@ namespace Imladris {
                 }
                 if (chk_console != null && chk_console.active != panel_open) {
                     chk_console.active = panel_open;
+                }
+                if (chk_line_no != null && d.source_view != null && chk_line_no.active != d.source_view.show_line_numbers) {
+                    chk_line_no.active = d.source_view.show_line_numbers;
+                }
+                if (chk_syntax != null && d.source_buffer != null && chk_syntax.active != d.source_buffer.highlight_syntax) {
+                    chk_syntax.active = d.source_buffer.highlight_syntax;
+                }
+                if (chk_wrap != null && d.source_view != null) {
+                    bool wrapped = (d.source_view.wrap_mode != Gtk.WrapMode.NONE);
+                    if (chk_wrap.active != wrapped) {
+                        chk_wrap.active = wrapped;
+                    }
                 }
                 var mode = d.get_workbench_mode ();
                 bool is_rstudio = (mode == Services.LayoutMode.RSTUDIO);

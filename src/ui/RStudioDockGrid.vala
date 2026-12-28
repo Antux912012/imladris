@@ -768,7 +768,11 @@ namespace Imladris.UI {
             } else if (q_top != null && (q_top.size_state == QuadrantSizeState.MINIMIZED || q_top.tabs.size == 0 || q_top.active_tab == null)) {
                 vpaned.position = 38;
             } else {
-                vpaned.position = (int) (ratio * total_h);
+                int desired = (int) (ratio * total_h);
+                if (bot_id == QuadrantId.Q2_BOTTOM_LEFT && total_h >= 480) {
+                    desired = int.min (desired, total_h - 240);
+                }
+                vpaned.position = desired;
             }
         }
 

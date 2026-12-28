@@ -1,0 +1,59 @@
+# Maintainer: Antonio De Gaetano <antux912012@users.noreply.github.com>
+pkgname=imladris
+pkgver=0.50.0
+pkgrel=0
+pkgdesc="Native GTK4/Libadwaita polyglot scientific workbench for Quarto, R, Python, Julia, LaTeX, and AI"
+url="https://github.com/Antux912012/imladris"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="
+	cairo
+	gtk4.0
+	gtksourceview5
+	json-glib
+	libadwaita
+	libgee
+	libsecret
+	libsoup3
+	pango
+	sqlite-libs
+	webkitgtk-6.0
+	zlib
+"
+makedepends="
+	cairo-dev
+	glib-dev
+	gtk4.0-dev
+	gtksourceview5-dev
+	json-glib-dev
+	libadwaita-dev
+	libgee-dev
+	libsecret-dev
+	libsoup3-dev
+	meson
+	ninja
+	pango-dev
+	pkgconf
+	sqlite-dev
+	vala
+	webkitgtk-6.0-dev
+	zlib-dev
+"
+options="!check"
+source="$pkgname-$pkgver.tar.gz::https://github.com/Antux912012/imladris/archive/refs/tags/v$pkgver.tar.gz"
+builddir="$srcdir/$pkgname-$pkgver"
+
+build() {
+	abuild-meson \
+		-Db_lto=true \
+		. output
+	meson compile -C output
+}
+
+check() {
+	meson test --print-errorlogs -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}

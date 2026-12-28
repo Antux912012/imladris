@@ -98,10 +98,10 @@ namespace Imladris.UI {
 
             gen_page.add (appearance_group);
 
-            // Ptyxis / Rewaita Color Palette Grid
+            // Color Palette Grid
             var palette_group = new Adw.PreferencesGroup () {
                 title = "Palette",
-                description = "Rewaita &amp; Ptyxis-inspired color schemes (keeps your chosen Accent Color)"
+                description = "Choose a color palette for your editor and workspace (keeps your chosen Accent Color)"
             };
             var show_all_btn = new Gtk.ToggleButton () {
                 valign = Gtk.Align.CENTER
@@ -360,13 +360,27 @@ namespace Imladris.UI {
 
             var galaxy_client = Imladris.GalaxyClient.get_default ();
 
+            uint galaxy_save_tid = 0;
+            this.closed.connect (() => {
+                if (galaxy_save_tid != 0) {
+                    GLib.Source.remove (galaxy_save_tid);
+                    galaxy_save_tid = 0;
+                    galaxy_client.save_credentials (galaxy_client.server_url, galaxy_client.api_key);
+                }
+            });
+
             var g_server_row = new Adw.EntryRow () {
                 title = "Galaxy Server URL",
                 text = galaxy_client.server_url
             };
             g_server_row.notify["text"].connect (() => {
                 galaxy_client.server_url = g_server_row.text;
-                galaxy_client.save_credentials (galaxy_client.server_url, galaxy_client.api_key);
+                if (galaxy_save_tid != 0) GLib.Source.remove (galaxy_save_tid);
+                galaxy_save_tid = GLib.Timeout.add (500, () => {
+                    galaxy_save_tid = 0;
+                    galaxy_client.save_credentials (galaxy_client.server_url, galaxy_client.api_key);
+                    return GLib.Source.REMOVE;
+                });
             });
             galaxy_group.add (g_server_row);
 
@@ -376,13 +390,19 @@ namespace Imladris.UI {
             };
             g_key_row.notify["text"].connect (() => {
                 galaxy_client.api_key = g_key_row.text;
-                galaxy_client.save_credentials (galaxy_client.server_url, galaxy_client.api_key);
+                if (galaxy_save_tid != 0) GLib.Source.remove (galaxy_save_tid);
+                galaxy_save_tid = GLib.Timeout.add (500, () => {
+                    galaxy_save_tid = 0;
+                    galaxy_client.save_credentials (galaxy_client.server_url, galaxy_client.api_key);
+                    return GLib.Source.REMOVE;
+                });
             });
             galaxy_group.add (g_key_row);
 
             var g_test_row = new Adw.ActionRow () {
                 title = "Connection Status",
-                subtitle = galaxy_client.is_authenticated ? "Connected" : "Not validated"
+                subtitle = galaxy_client.is_authenticated ? "Connected" : "Not validated",
+                use_markup = false
             };
             var g_test_btn = new Gtk.Button.with_label ("Test Connection") {
                 valign = Gtk.Align.CENTER
@@ -603,7 +623,8 @@ namespace Imladris.UI {
 
             var elrond_status_row = new Adw.ActionRow () {
                 title = "Elrond Engine Status",
-                subtitle = initial_elrond_status
+                subtitle = initial_elrond_status,
+                use_markup = false
             };
             var dl_progress = new Gtk.ProgressBar () {
                 valign = Gtk.Align.CENTER,
@@ -1032,6 +1053,14 @@ namespace Imladris.UI {
                 });
             });
 
+            bool comm_loaded = false;
+            ext_page.map.connect (() => {
+                if (!comm_loaded) {
+                    comm_loaded = true;
+                    load_community_registry (false);
+                }
+            });
+
             this.add (ext_page);
         }
 
@@ -1259,8 +1288,12 @@ namespace Imladris.UI {
                     confirm_alert.set_response_appearance ("delete", Adw.ResponseAppearance.DESTRUCTIVE);
                     confirm_alert.set_default_response ("cancel");
                     confirm_alert.choose.begin (this, null, (o, r) => {
-                        if (confirm_alert.choose.end (r) == "delete") {
-                            pm.delete_plugin (p.manifest.id);
+                        try {
+                            if (confirm_alert.choose.end (r) == "delete") {
+                                pm.delete_plugin (p.manifest.id);
+                            }
+                        } catch (GLib.Error e) {
+                            // Dismissed or cancelled
                         }
                     });
                 });

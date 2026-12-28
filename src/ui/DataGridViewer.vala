@@ -718,8 +718,8 @@ local({
         headers <- c('rowname [character]', headers)
       }
       cat('__COLS__\t', paste(headers, collapse = '\t'), '\n', sep='')
-      if (nr > 0L) {
-        idx <- seq.int(min(%dL, nr), min(%dL, nr))
+      if (nr > 0L && %dL <= nr) {
+        idx <- seq.int(%dL, min(%dL, nr))
         sub_d <- if (is_sparse_s4) as.data.frame(as.matrix(d[idx, col_idx, drop = FALSE])) else d[idx, col_idx, drop = FALSE]
         sub_chr <- lapply(sub_d, function(col) {
           v <- as.character(col)
@@ -737,7 +737,7 @@ local({
     }
   }
 })
-""".printf (b64_name, current_col_offset + 1, col_page_size, start_row, end_row);
+""".printf (b64_name, current_col_offset + 1, col_page_size, start_row, start_row, end_row);
 
             string? plot_out = null;
             string out_str = yield Services.PersistentSessionManager.peek_for_key (session_key).execute_r_with_options (r_code, null, null, 15000, false, out plot_out);
@@ -752,6 +752,8 @@ local({
             string py_code = """
 def _imladris_fetch_df():
     import base64 as _b64
+    def _clean(v):
+        return str(v).replace('\t', ' ').replace('\r', ' ').replace('\n', ' ')
     try:
         _obj_name = _b64.b64decode('%s').decode('utf-8')
         _ns = globals()
@@ -785,17 +787,17 @@ def _imladris_fetch_df():
             nc_total = len(_d.columns)
             show_cols = list(_d.columns[_col_start:_col_end])
             _dtypes = _d.dtypes
-            cols = [f"{str(c).replace('\t', ' ').replace('\r', ' ').replace('\n', ' ')} [{_dtypes[i + _col_start]}]" for i, c in enumerate(show_cols)]
+            cols = [f"{_clean(c)} [{_dtypes.iloc[i + _col_start]}]" for i, c in enumerate(show_cols)]
             has_idx = hasattr(_d, 'index') and (getattr(_d.index, 'name', None) is not None or type(_d.index).__name__ in ('DatetimeIndex', 'Index', 'MultiIndex'))
             if has_idx:
-                _idx_name = str(_d.index.name or 'index').replace('\t', ' ').replace('\r', ' ').replace('\n', ' ')
+                _idx_name = _clean(_d.index.name or 'index')
                 cols = [f"{_idx_name} [{type(_d.index).__name__}]"] + cols
             print('__COLS__\t' + '\t'.join(cols))
             nc = len(show_cols)
             sub = _d.iloc[_r_start:_r_end, _col_start:_col_start + nc]
             if nc > 0 and len(sub) > 0:
                 _rows = sub.astype(str).apply(lambda col: col.str.replace('\t', ' ', regex=False).str.replace('\r', ' ', regex=False).str.replace('\n', ' ', regex=False))
-                _idx_vals = [str(ix).replace('\t', ' ').replace('\r', ' ').replace('\n', ' ') for ix in sub.index] if has_idx else None
+                _idx_vals = [_clean(ix) for ix in sub.index] if has_idx else None
                 for idx, row in enumerate(_rows.itertuples(index=False, name=None), start=%d):
                     if _idx_vals is not None:
                         print(f'__ROW__\t{idx}\t{_idx_vals[idx - %d]}\t' + '\t'.join(row))
@@ -812,7 +814,7 @@ def _imladris_fetch_df():
             if hasattr(sub, 'toarray'):
                 sub = sub.toarray()
             for idx, r in enumerate(sub, start=%d):
-                row_vals = [str(v).replace('\t', ' ').replace('\r', ' ').replace('\n', ' ') for v in r]
+                row_vals = [_clean(v) for v in r]
                 print(f'__ROW__\t{idx}\t' + '\t'.join(row_vals))
             print(f'__DONE__\t{nr}\t{nc_total}')
         else:
@@ -879,8 +881,18 @@ del _imladris_fetch_df
         private void copy_to_clipboard () {
             var sb = new GLib.StringBuilder ();
             sb.append (string.joinv ("\t", current_col_names) + "\n");
-            foreach (var r in all_rows) {
-                sb.append (string.joinv ("\t", r.cells) + "\n");
+            if (sort_model != null) {
+                uint n = sort_model.get_n_items ();
+                for (uint i = 0; i < n; i++) {
+                    var r = sort_model.get_item (i) as DataRow;
+                    if (r != null) {
+                        sb.append (string.joinv ("\t", r.cells) + "\n");
+                    }
+                }
+            } else {
+                foreach (var r in all_rows) {
+                    sb.append (string.joinv ("\t", r.cells) + "\n");
+                }
             }
             var display = Gdk.Display.get_default ();
             if (display != null) {

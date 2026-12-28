@@ -40,6 +40,7 @@ namespace Imladris.UI {
         public signal void view_dataframe_requested (string object_name, string runtime_engine);
         public signal void toast_requested (string message);
 
+        private Gtk.Stack content_stack;
         private Gtk.ListBox list_box;
         private Gtk.Label header_status_lbl;
         private Gtk.Spinner refresh_spinner;
@@ -84,7 +85,7 @@ namespace Imladris.UI {
             var icon = new Gtk.Image.from_icon_name ("view-list-symbolic");
             toolbar.append (icon);
 
-            header_status_lbl = new Gtk.Label ("Global Environment") {
+            header_status_lbl = new Gtk.Label ("Global Env") {
                 css_classes = { "dim-label", "caption" },
                 xalign = 0
             };
@@ -141,7 +142,8 @@ namespace Imladris.UI {
 
             search_entry = new Gtk.SearchEntry () {
                 placeholder_text = "Filter objects...",
-                width_request = 130
+                hexpand = true,
+                width_request = 90
             };
             search_entry.search_changed.connect (apply_filter);
             toolbar.append (search_entry);
@@ -173,6 +175,21 @@ namespace Imladris.UI {
         }
 
         private void setup_list_view () {
+            content_stack = new Gtk.Stack () {
+                transition_type = Gtk.StackTransitionType.CROSSFADE,
+                transition_duration = 150,
+                hexpand = true,
+                vexpand = true
+            };
+
+            var empty_page = new Adw.StatusPage () {
+                icon_name = "view-list-symbolic",
+                title = "Environment is Empty",
+                description = "Run a chunk or console command to inspect objects.",
+                css_classes = { "compact" }
+            };
+            content_stack.add_named (empty_page, "empty");
+
             list_box = new Gtk.ListBox () {
                 selection_mode = Gtk.SelectionMode.NONE,
                 css_classes = { "boxed-list" },
@@ -189,7 +206,9 @@ namespace Imladris.UI {
                 hscrollbar_policy = Gtk.PolicyType.NEVER,
                 vscrollbar_policy = Gtk.PolicyType.AUTOMATIC
             };
-            this.append (scroller);
+            content_stack.add_named (scroller, "list");
+            content_stack.set_visible_child_name ("empty");
+            this.append (content_stack);
         }
 
         public void prompt_clear_environment () {
@@ -491,31 +510,14 @@ del _imladris_env_probe
                 child = next;
             }
 
-            header_status_lbl.label = @"Global Environment ($(items.size) Objects)";
+            header_status_lbl.label = @"Global Env ($(items.size) Objects)";
 
             if (items.size == 0) {
-                var empty_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8) {
-                    margin_top = 32,
-                    margin_bottom = 32,
-                    halign = Gtk.Align.CENTER,
-                    valign = Gtk.Align.CENTER
-                };
-                var empty_icon = new Gtk.Image.from_icon_name ("view-list-symbolic") {
-                    pixel_size = 48,
-                    css_classes = { "dim-label" }
-                };
-                var empty_title = new Gtk.Label ("Environment is empty") {
-                    css_classes = { "heading", "dim-label" }
-                };
-                var empty_sub = new Gtk.Label ("Execute code chunks or console commands to inspect objects") {
-                    css_classes = { "caption", "dim-label" }
-                };
-                empty_box.append (empty_icon);
-                empty_box.append (empty_title);
-                empty_box.append (empty_sub);
-                list_box.append (empty_box);
+                content_stack.set_visible_child_name ("empty");
                 return;
             }
+
+            content_stack.set_visible_child_name ("list");
 
             var data_items = new Gee.ArrayList<EnvVariableItem> ();
             var value_items = new Gee.ArrayList<EnvVariableItem> ();

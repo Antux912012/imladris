@@ -1,5 +1,5 @@
 Name:           imladris
-Version:        0.49.9
+Version:        0.50.0
 Release:        1%{?dist}
 Summary:        Native scientific notebook studio for Quarto, R, Python, and Jupyter
 
@@ -93,6 +93,12 @@ export GSETTINGS_BACKEND=memory
 %{_datadir}/imladris/
 
 %changelog
+* Mon Dec 28 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.50.0-1
+- UI/UX overhaul: Elrond AI pane clamping & compact welcome, Environment empty-state Stack, Mermaid Studio clean labels, neutral status badge
+- IDE fixes: Focus Mode toggle, F1 help binding, Comment shortcut sync, View toggle guards, GitPanel split cancellables, debounced Galaxy saves
+- Scientific fixes: DataGridViewer Py<3.12 & pandas .iloc, renv/sandbox guards, ChunkParser quote/comment handling, Quarto output-dir subdirs, PTY UTF-8/NUL buffering
+- Add AGENTS.md and Alpine Linux packaging/APKBUILD
+
 * Fri Dec 25 2026 Antonio De Gaetano <antux912012@users.noreply.github.com> - 0.49.9-1
 - Fix missing icons in Flatpak and startup tour (lowercase papirus theme, Adwaita fallback, git-branch-symbolic)
 - Fix remaining Pango markup and use_markup ordering warnings

@@ -114,9 +114,13 @@ namespace Imladris.Core {
                     continue;
                 }
 
-                if (current != null && trimmed.has_prefix ("#|")) {
-                    parse_option (current, trimmed.substring (2).strip ());
-                    continue;
+                if (current != null && current.is_executable && trimmed.has_prefix ("#|")) {
+                    string opt_text = trimmed.substring (2).strip ();
+                    int colon = opt_text.index_of_char (':');
+                    if (colon > 0 && !opt_text.substring (0, colon).strip ().contains (" ")) {
+                        parse_option (current, opt_text);
+                        continue;
+                    }
                 }
                 code.append (raw);
                 code.append_c ('\n');
@@ -240,17 +244,45 @@ namespace Imladris.Core {
                 clean = close > 0 ? clean.substring (1, close - 1) : clean.substring (1);
             }
 
-            string[] parts = clean.split (",");
-            for (int i = 0; i < parts.length; i++) {
-                string[] words = parts[i].strip ().split (" ");
-                for (int j = 0; j < words.length; j++) {
-                    string token = words[j].strip ();
-                    if (token == "") continue;
-                    if (i == 0 && j == 0) continue;
-                    if (i == 0 && j == 1 && !token.contains ("=")) continue;
-                    string[] pair = token.split ("=", 2);
-                    if (pair.length == 2) {
-                        apply_option (chunk, pair[0].strip (), pair[1].strip ());
+            // Split on commas outside quotes so values like fig.cap="A, B" stay intact
+            var parts = new Gee.ArrayList<string> ();
+            var cur = new GLib.StringBuilder ();
+            char quote = '\0';
+            for (int idx = 0; idx < clean.length; idx++) {
+                char c = clean[idx];
+                if (quote != '\0') {
+                    cur.append_c (c);
+                    if (c == quote && (idx == 0 || clean[idx - 1] != '\\')) {
+                        quote = '\0';
+                    }
+                } else if (c == '"' || c == '\'') {
+                    quote = c;
+                    cur.append_c (c);
+                } else if (c == ',') {
+                    parts.add (cur.str.strip ());
+                    cur.truncate (0);
+                } else {
+                    cur.append_c (c);
+                }
+            }
+            if (cur.len > 0) parts.add (cur.str.strip ());
+
+            for (int i = 0; i < parts.size; i++) {
+                string part = parts[i];
+                if (part == "") continue;
+                if (i == 0) {
+                    // First segment is "<engine>" or "<engine> <label>" or "<engine> key=val"
+                    int sp = part.index_of_char (' ');
+                    if (sp < 0) continue;
+                    part = part.substring (sp + 1).strip ();
+                    if (!part.contains ("=")) continue;
+                }
+                int eq = part.index_of_char ('=');
+                if (eq > 0) {
+                    string k = part.substring (0, eq).strip ();
+                    string v = part.substring (eq + 1).strip ();
+                    if (k.length > 0) {
+                        apply_option (chunk, k, v);
                     }
                 }
             }
@@ -293,13 +325,14 @@ namespace Imladris.Core {
                 chunk.error_enabled = enabled;
                 break;
             case "output":
-                chunk.output_mode = value.strip ().replace ("\"", "").replace ("'", "");
+                chunk.output_mode = cleaned.replace ("\"", "").replace ("'", "");
                 break;
             case "fig-cap":
-                chunk.fig_cap = value.strip ().replace ("\"", "").replace ("'", "");
+            case "fig.cap":
+                chunk.fig_cap = cleaned.replace ("\"", "").replace ("'", "");
                 break;
             case "label":
-                chunk.chunk_label = value.strip ().replace ("\"", "").replace ("'", "");
+                chunk.chunk_label = cleaned.replace ("\"", "").replace ("'", "");
                 break;
             }
         }

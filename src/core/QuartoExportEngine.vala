@@ -168,10 +168,19 @@ namespace Imladris.Core {
                             if (trimmed.has_prefix ("output-dir:")) {
                                 string out_dir = trimmed.substring ("output-dir:".length).strip ().replace ("\"", "").replace ("'", "");
                                 if (out_dir.length > 0) {
-                                    string candidate = GLib.Path.is_absolute (out_dir)
-                                        ? GLib.Path.build_filename (out_dir, root_name + ext)
-                                        : GLib.Path.build_filename (dir, out_dir, root_name + ext);
-                                    return candidate;
+                                    string base_out = GLib.Path.is_absolute (out_dir)
+                                        ? out_dir
+                                        : GLib.Path.build_filename (dir, out_dir);
+                                    string? rel_sub = null;
+                                    if (working_dir != dir) {
+                                        var root_f = GLib.File.new_for_path (dir);
+                                        var work_f = GLib.File.new_for_path (working_dir);
+                                        rel_sub = root_f.get_relative_path (work_f);
+                                    }
+                                    if (rel_sub != null && rel_sub != "" && rel_sub != ".") {
+                                        return GLib.Path.build_filename (base_out, rel_sub, root_name + ext);
+                                    }
+                                    return GLib.Path.build_filename (base_out, root_name + ext);
                                 }
                             }
                         }
@@ -193,8 +202,9 @@ namespace Imladris.Core {
             Core.PlatformUtils.inject_galaxy_credentials (launcher);
             launcher.set_cwd (working_dir);
 
+            string quarto_bin = (resolved_quarto != null && resolved_quarto.length > 0) ? resolved_quarto : "quarto";
             string target_flag = format.to_quarto_flag ();
-            string[] raw_args = { (resolved_quarto != null) ? resolved_quarto : "quarto", "render", qmd_path, "--to", target_flag };
+            string[] raw_args = { quarto_bin, "render", qmd_path, "--to", target_flag };
 
             var env_list = new Gee.ArrayList<string> ();
             string? search_dir = working_dir;
@@ -233,7 +243,7 @@ namespace Imladris.Core {
 
             string[] argv;
             if (source == Core.RuntimeSource.HOST_FLATPAK_SPAWN) {
-                string[] host_cmd = { "quarto", "render", qmd_path, "--to", target_flag };
+                string[] host_cmd = { quarto_bin, "render", qmd_path, "--to", target_flag };
                 argv = Core.HostBridge.wrap_command (host_cmd, working_dir, env_list.to_array ());
             } else {
                 Core.PlatformUtils.configure_managed_env (launcher, env_prefix);
@@ -275,10 +285,11 @@ namespace Imladris.Core {
             var launcher = new GLib.SubprocessLauncher (GLib.SubprocessFlags.STDOUT_PIPE | GLib.SubprocessFlags.STDERR_MERGE);
             launcher.set_cwd (working_dir);
 
-            string[] raw_args = { (resolved_quarto != null) ? resolved_quarto : "quarto", "install", "tinytex", "--no-prompt" };
+            string quarto_bin = (resolved_quarto != null && resolved_quarto.length > 0) ? resolved_quarto : "quarto";
+            string[] raw_args = { quarto_bin, "install", "tinytex", "--no-prompt" };
             string[] argv;
             if (source == Core.RuntimeSource.HOST_FLATPAK_SPAWN) {
-                string[] host_cmd = { "quarto", "install", "tinytex", "--no-prompt" };
+                string[] host_cmd = { quarto_bin, "install", "tinytex", "--no-prompt" };
                 argv = Core.PlatformUtils.build_host_command (host_cmd, working_dir);
             } else if (source == Core.RuntimeSource.MANAGED_GLOBAL || source == Core.RuntimeSource.PROJECT_SANDBOX) {
                 Core.PlatformUtils.configure_managed_env (launcher, env_prefix);
