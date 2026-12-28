@@ -43,6 +43,6 @@ pkgbase = imladris
 	conflicts = imladris-toolchain
 	replaces = imladris-toolchain
 	source = imladris-0.50.1.tar.gz::https://github.com/Antux912012/imladris/archive/refs/tags/v0.50.1.tar.gz
-	sha256sums = SKIP
+	sha256sums = cbbddd6b10871cd832a0966067947b7f5a10ec0651eaf8eb450c38216d362765
 
 pkgname = imladris
