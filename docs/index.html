@@ -1077,8 +1077,8 @@
         var lbl = dark ? 'Switch to light theme' : 'Switch to dark theme';
         themeBtn.setAttribute('aria-label', lbl);
         themeBtn.setAttribute('title', lbl);
-        if (iconSun) iconSun.hidden = !dark;
-        if (iconMoon) iconMoon.hidden = dark;
+        if (iconSun) iconSun.style.display = dark ? 'block' : 'none';
+        if (iconMoon) iconMoon.style.display = dark ? 'none' : 'block';
       }
       syncTheme();
       if (themeBtn && metaScheme) {
