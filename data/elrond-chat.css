@@ -7,15 +7,13 @@
 .elrond-composer {
     border-radius: 14px;
     border: 1px solid color-mix(in srgb, var(--border-color) 75%, transparent);
-    background-color: color-mix(in srgb, var(--card-bg-color), #2e3440 5.0%);
+    background-color: var(--card-bg-color);
     padding: 8px 10px 8px 10px;
-    box-shadow: 0 2px 8px color-mix(in srgb, black 6%, transparent);
-    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+    transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 .elrond-composer:focus-within {
-    border-color: color-mix(in srgb, var(--accent-bg-color) 85%, transparent);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-bg-color) 18%, transparent), 0 4px 12px color-mix(in srgb, black 8%, transparent);
+    border-color: var(--accent-bg-color);
 }
 
 .elrond-composer textview.inline {
@@ -77,7 +75,7 @@
 }
 
 .elrond-hover-actions {
-    opacity: 0;
+    opacity: 0.72;
     transition: opacity 150ms ease;
 }
 

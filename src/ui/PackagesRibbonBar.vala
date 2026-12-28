@@ -90,16 +90,18 @@ namespace Imladris.UI {
                 tooltip_text = "R Packages (CRAN, GitHub, Local)"
             };
 
-            var r_label = new Gtk.Label ("<b>R</b>") {
-                use_markup = true,
-                margin_end = 2
+            var r_label = new Gtk.Label ("R") {
+                margin_end = 2,
+                css_classes = { "heading" }
             };
 
             r_search_entry = new Gtk.Entry () {
                 placeholder_text = "Install CRAN or bioc: pkg (e.g. tidyverse, bioc:DESeq2)...",
                 secondary_icon_name = "folder-download-symbolic",
                 secondary_icon_tooltip_text = "Install from CRAN or Bioconductor (Enter)",
-                width_chars = 34
+                width_chars = 18,
+                max_width_chars = 34,
+                hexpand = true
             };
 
             r_spinner = new Gtk.Spinner () {
@@ -140,16 +142,18 @@ namespace Imladris.UI {
                 tooltip_text = "Python Packages (PyPI, GitHub, Local Wheel)"
             };
 
-            var py_label = new Gtk.Label ("<b>Python</b>") {
-                use_markup = true,
-                margin_end = 2
+            var py_label = new Gtk.Label ("Python") {
+                margin_end = 2,
+                css_classes = { "heading" }
             };
 
             py_search_entry = new Gtk.Entry () {
                 placeholder_text = "Install Python package from PyPI (e.g. numpy, scipy)...",
                 secondary_icon_name = "folder-download-symbolic",
                 secondary_icon_tooltip_text = "Install from PyPI (Enter)",
-                width_chars = 34
+                width_chars = 18,
+                max_width_chars = 34,
+                hexpand = true
             };
 
             py_spinner = new Gtk.Spinner () {
@@ -202,14 +206,14 @@ namespace Imladris.UI {
 
         public void update_target_badge () {
             if (is_sandboxed) {
-                env_badge.label = "[Target: Sandboxed (renv / .venv)]";
+                env_badge.label = "Target: Sandboxed (renv / .venv)";
                 env_badge.remove_css_class ("system");
                 env_badge.remove_css_class ("warning");
                 env_badge.add_css_class ("sandboxed");
                 env_badge.add_css_class ("success");
                 env_badge.tooltip_text = "Packages install into project-local sandbox. Reproducibility guaranteed.";
             } else {
-                env_badge.label = "[Target: System Library]";
+                env_badge.label = "Target: System Library";
                 env_badge.remove_css_class ("sandboxed");
                 env_badge.remove_css_class ("success");
                 env_badge.add_css_class ("system");

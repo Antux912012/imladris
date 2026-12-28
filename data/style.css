@@ -24,7 +24,7 @@
     font-weight: 600;
     font-size: 0.85rem;
     line-height: 1.2;
-    transition: all 120ms ease;
+    transition: background-color 120ms ease, color 120ms ease;
 }
 .ribbon-tab-btn:hover {
     color: var(--window-fg-color);
@@ -45,7 +45,7 @@
     padding: 3px 10px;
     font-size: 0.80rem;
     font-weight: 600;
-    transition: all 150ms ease;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
 .target-env-pill.sandboxed {
@@ -553,9 +553,6 @@ window.physics-putty stack {
 
 /* Inline Chunk Output Cards */
 .inline-chunk-card {
-    background-color: color-mix(in srgb, var(--view-fg-color) 4%, transparent);
-    border: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent);
-    border-radius: 8px;
     padding: 8px 12px;
     margin: 4px 0;
 }

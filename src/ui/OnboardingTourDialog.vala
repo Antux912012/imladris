@@ -59,7 +59,7 @@ namespace Imladris.UI {
             add_slide (
                 "io.github.Antux912012.Imladris",
                 "Welcome to Imladris",
-                "A native GTK4 & Libadwaita scientific workbench for R, Python, Bioconductor, Quarto, Jupyter, and LaTeX—under 120 MB RAM with < 0.6s startup."
+                "A native GTK4 & Libadwaita scientific workbench for R, Python, Bioconductor, Quarto, Jupyter, and LaTeX."
             );
 
             add_slide (

@@ -154,7 +154,7 @@ namespace Imladris.UI {
 
             options_pop_box.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
             options_pop_box.append (new Gtk.Label ("Move active tab to:") {
-                css_classes = { "dim-label", "caption" },
+                css_classes = { "dimmed", "caption" },
                 xalign = 0
             });
 
@@ -176,7 +176,7 @@ namespace Imladris.UI {
 
             options_pop_box.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
             options_pop_box.append (new Gtk.Label ("Swap entire quadrant with:") {
-                css_classes = { "dim-label", "caption" },
+                css_classes = { "dimmed", "caption" },
                 xalign = 0
             });
 
@@ -228,7 +228,7 @@ namespace Imladris.UI {
 
             vbox.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
             vbox.append (new Gtk.Label (@"Move $(pid.to_title ()) to:") {
-                css_classes = { "dim-label", "caption" },
+                css_classes = { "dimmed", "caption" },
                 xalign = 0
             });
 

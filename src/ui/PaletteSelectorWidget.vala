@@ -21,6 +21,7 @@ namespace Imladris.UI {
         private Gee.HashMap<string, Gtk.Image> check_badges = new Gee.HashMap<string, Gtk.Image> ();
         private Gee.ArrayList<Gtk.FlowBoxChild> extra_children = new Gee.ArrayList<Gtk.FlowBoxChild> ();
         private bool show_all = false;
+        private Gtk.CssProvider? card_css_provider = null;
 
         public signal void palette_selected (RewaitaPalette palette);
 
@@ -28,6 +29,13 @@ namespace Imladris.UI {
             if (palette_changed_hid != 0) {
                 settings.disconnect (palette_changed_hid);
                 palette_changed_hid = 0;
+            }
+            if (card_css_provider != null) {
+                var disp = Gdk.Display.get_default ();
+                if (disp != null) {
+                    Gtk.StyleContext.remove_provider_for_display (disp, card_css_provider);
+                }
+                card_css_provider = null;
             }
             base.dispose ();
         }
@@ -45,10 +53,11 @@ namespace Imladris.UI {
                 selection_mode = Gtk.SelectionMode.NONE
             };
 
+            var css_sb = new GLib.StringBuilder ();
             var catalog = ThemePalettes.get_catalog ();
             for (int i = 0; i < catalog.size; i++) {
                 var pal = catalog[i];
-                var btn = build_palette_card (pal);
+                var btn = build_palette_card (pal, css_sb);
                 var child = new Gtk.FlowBoxChild () {
                     child = btn,
                     focusable = false
@@ -58,6 +67,14 @@ namespace Imladris.UI {
                     extra_children.add (child);
                 }
                 flow_box.append (child);
+            }
+            var disp = Gdk.Display.get_default ();
+            if (disp != null) {
+                card_css_provider = new Gtk.CssProvider ();
+                card_css_provider.load_from_string (css_sb.str);
+                Core.SettingsManager.add_css_provider_for_display (
+                    disp, card_css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 20
+                );
             }
 
             this.append (flow_box);
@@ -75,7 +92,7 @@ namespace Imladris.UI {
             }
         }
 
-        private Gtk.Button build_palette_card (RewaitaPalette pal) {
+        private Gtk.Button build_palette_card (RewaitaPalette pal, GLib.StringBuilder css_sb) {
             var btn = new Gtk.Button () {
                 accessible_role = Gtk.AccessibleRole.RADIO
             };
@@ -87,7 +104,6 @@ namespace Imladris.UI {
             btn.tooltip_text = pal.name;
             btn.update_property (Gtk.AccessibleProperty.LABEL, pal.name);
 
-            var css_sb = new GLib.StringBuilder ();
             css_sb.append_printf (
                 "button.%s { background-color: %s; color: %s; border: 1px solid color-mix(in srgb, %s 22%%, transparent); border-radius: 12px; padding: 10px 12px; }\n"
                 + "button.%s:hover { border-color: color-mix(in srgb, %s 45%%, transparent); }\n",
@@ -137,12 +153,6 @@ namespace Imladris.UI {
                 css_sb.append_printf (".%s { background-color: %s; border-radius: 4px; }\n", sw_cls, hex);
                 swatch_row.append (sw);
                 sw_idx++;
-            }
-            var disp = Gdk.Display.get_default ();
-            if (disp != null) {
-                var card_prov = new Gtk.CssProvider ();
-                card_prov.load_from_string (css_sb.str);
-                Core.SettingsManager.add_css_provider_for_display (disp, card_prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 20);
             }
             vbox.append (swatch_row);
 

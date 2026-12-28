@@ -57,7 +57,7 @@ namespace Imladris.UI {
             header.add_css_class ("elrond-code-header");
 
             var lang_lbl = new Gtk.Label (lang.up ()) {
-                css_classes = { "dim-label", "caption", "monospace" },
+                css_classes = { "dimmed", "caption", "monospace" },
                 xalign = 0
             };
             header.append (lang_lbl);
@@ -279,9 +279,9 @@ namespace Imladris.UI {
             thinking_done_icon = new Gtk.Image.from_icon_name ("emblem-ok-symbolic") {
                 visible = false
             };
-            thinking_done_icon.add_css_class ("dim-label");
+            thinking_done_icon.add_css_class ("dimmed");
             thinking_label = new Gtk.Label (thinking_status) {
-                css_classes = { "caption", "dim-label" },
+                css_classes = { "caption", "dimmed" },
                 xalign = 0
             };
             thinking_header_box.append (thinking_spinner);
@@ -294,7 +294,7 @@ namespace Imladris.UI {
                 xalign = 0,
                 wrap = true,
                 wrap_mode = Pango.WrapMode.WORD_CHAR,
-                css_classes = { "caption", "dim-label" },
+                css_classes = { "caption", "dimmed" },
                 margin_top = 4,
                 margin_start = 4,
                 margin_end = 4,
@@ -542,7 +542,7 @@ namespace Imladris.UI {
             footer.append (new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0) { hexpand = true });
 
             ctx_meter_lbl = new Gtk.Label ("0% ctx") {
-                css_classes = { "caption", "dim-label" },
+                css_classes = { "caption", "dimmed" },
                 valign = Gtk.Align.CENTER
             };
             footer.append (ctx_meter_lbl);
@@ -610,7 +610,7 @@ namespace Imladris.UI {
             };
 
             var hdr = new Gtk.Label ("Attach Context") {
-                css_classes = { "caption", "dim-label" },
+                css_classes = { "caption", "dimmed" },
                 xalign = 0,
                 margin_start = 6
             };
@@ -771,13 +771,13 @@ namespace Imladris.UI {
             ctx_meter_lbl.label = @"$pct% ctx";
             ctx_meter_lbl.remove_css_class ("elrond-ctx-warn");
             ctx_meter_lbl.remove_css_class ("elrond-ctx-err");
-            ctx_meter_lbl.add_css_class ("dim-label");
+            ctx_meter_lbl.add_css_class ("dimmed");
 
             if (pct > 90) {
-                ctx_meter_lbl.remove_css_class ("dim-label");
+                ctx_meter_lbl.remove_css_class ("dimmed");
                 ctx_meter_lbl.add_css_class ("elrond-ctx-err");
             } else if (pct > 75) {
-                ctx_meter_lbl.remove_css_class ("dim-label");
+                ctx_meter_lbl.remove_css_class ("dimmed");
                 ctx_meter_lbl.add_css_class ("elrond-ctx-warn");
             }
         }

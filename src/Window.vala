@@ -120,7 +120,7 @@ namespace Imladris {
         public Window (Adw.Application app) {
             Object (
                 application: app,
-                title: "Imladris — Polyglot Scientific & Web Studio",
+                title: "Imladris",
                 default_width: 1100,
                 default_height: 760
             );
@@ -867,18 +867,18 @@ namespace Imladris {
             bp_960.add_setter (status_kernel_lbl, "visible", false);
             this.add_breakpoint (bp_960);
             elrond_telemetry_label.add_css_class ("caption");
-            elrond_telemetry_label.add_css_class ("dim-label");
+            elrond_telemetry_label.add_css_class ("dimmed");
             status_bar.append (elrond_telemetry_label);
 
             var elrond_ctrl = Imladris.AI.ElrondEngineController.get_default ();
             elrond_telemetry_hid = elrond_ctrl.statusbar_telemetry_updated.connect ((telemetry_text, is_active) => {
                 elrond_telemetry_label.label = telemetry_text;
                 if (is_active) {
-                    elrond_telemetry_label.remove_css_class ("dim-label");
+                    elrond_telemetry_label.remove_css_class ("dimmed");
                     elrond_telemetry_label.add_css_class ("accent");
                 } else {
                     elrond_telemetry_label.remove_css_class ("accent");
-                    elrond_telemetry_label.add_css_class ("dim-label");
+                    elrond_telemetry_label.add_css_class ("dimmed");
                 }
             });
             elrond_toast_hid = elrond_ctrl.toast_notification_requested.connect ((msg) => {

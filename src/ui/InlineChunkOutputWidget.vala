@@ -28,7 +28,7 @@ namespace Imladris.UI {
             this.margin_start = 12;
             this.margin_end = 12;
 
-            expander = new Gtk.Expander ("Chunk Execution Output") {
+            expander = new Gtk.Expander ("") {
                 expanded = true
             };
 
@@ -38,7 +38,7 @@ namespace Imladris.UI {
                 xalign = 0.0f
             };
             timing_label = new Gtk.Label ("") {
-                css_classes = { "caption", "numeric", "dim-label" }
+                css_classes = { "caption", "numeric", "dimmed" }
             };
             header_box.append (title_label);
             header_box.append (timing_label);
@@ -52,7 +52,6 @@ namespace Imladris.UI {
                 cursor_visible = false,
                 wrap_mode = Gtk.WrapMode.WORD_CHAR
             };
-            log_view.add_css_class ("dim-label");
 
             log_scroller = new Gtk.ScrolledWindow () {
                 min_content_height = 60,
