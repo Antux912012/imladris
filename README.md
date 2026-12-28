@@ -66,32 +66,62 @@ For teams requiring browser-based multi-user co-authoring, inline peer review, a
 
 ---
 
-## Visual Overview
+## Visual Overview (v0.50.0)
 
 <p align="center">
-  <img src="data/screenshots/imladris-screenshot.png" alt="Imladris 4-Pane Scientific Workbench with Elrond AI" width="100%">
-  <em>Figure 1: Four-quadrant scientific workbench featuring live Quarto preview, interactive console, environment inspector, and Elrond AI copilot with multi-context chips.</em>
+  <img src="data/screenshots/v0.50/01-workbench.png" alt="Imladris v0.50.0 Scientific Workbench" width="100%">
+  <em>Figure 1: Imladris v0.50.0 multi-pane scientific workbench with Quarto source editor, live WebKitGTK 6.0 preview, console, Elrond AI, environment inspector, and file browser.</em>
 </p>
 
 <table width="100%">
   <tr>
     <td width="50%" align="center">
-      <img src="data/screenshots/imladris-welcome.png" alt="Welcome Screen" width="100%"><br>
-      <em>Figure 2: Welcome screen with quick-start actions and templates.</em>
+      <img src="data/screenshots/v0.50/02-terminal.png" alt="Integrated Terminal & Live Preview" width="100%"><br>
+      <em>Figure 2: Integrated PTY terminal with multi-byte UTF-8 buffering alongside live HTML5 preview.</em>
     </td>
     <td width="50%" align="center">
-      <img src="data/screenshots/imladris-ai-copilot.png" alt="Elrond Direct Editor Writing" width="100%"><br>
-      <em>Figure 3: Direct Editor Writing with in-place chunk updates and Quarto option preservation.</em>
+      <img src="data/screenshots/v0.50/03-command-palette.png" alt="Command Palette" width="100%"><br>
+      <em>Figure 3: Command Palette (Ctrl+K) with instant search across execution, editing, and navigation actions.</em>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="data/screenshots/imladris-preferences-workspace.png" alt="Workspace Preferences" width="100%"><br>
-      <em>Figure 4: Workspace and editor preferences (4-Pane vs Focus mode, ribbon toggle, zoom).</em>
+      <img src="data/screenshots/v0.50/04-preferences.png" alt="Preferences & Color Palettes" width="100%"><br>
+      <em>Figure 4: Preferences dialog with system/light/eye-friendly/dark themes, accent colors, and palettes.</em>
     </td>
     <td width="50%" align="center">
-      <img src="data/screenshots/imladris-preferences-theming.png" alt="Appearance Preferences" width="100%"><br>
-      <em>Figure 5: GNOME system themes, Eye Friendly mode, and accent color selection.</em>
+      <img src="data/screenshots/v0.50/05-mermaid-studio.png" alt="Visual Flow & Mindmap Studio" width="100%"><br>
+      <em>Figure 5: Visual Flow &amp; Mindmap Studio with clean shape labels and two-way Mermaid code sync.</em>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="data/screenshots/v0.50/06-math-chem-studio.png" alt="Math & Chemical Reaction Studio" width="100%"><br>
+      <em>Figure 6: Math &amp; Chemical Reaction Studio with auto-detected LaTeX structures and quick-insert palette.</em>
+    </td>
+    <td width="50%" align="center">
+      <img src="data/screenshots/v0.50/07-help-hub.png" alt="Help & Manuals Hub" width="100%"><br>
+      <em>Figure 7: Built-in Help &amp; Manuals Hub (F1) with searchable R, Python, Quarto, and bioinformatics guides.</em>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="data/screenshots/v0.50/08-panel-manager.png" alt="Panels & Displays Manager" width="100%"><br>
+      <em>Figure 8: Panels &amp; Displays manager for 2×2, 3×2 ultrawide, Tall, and multi-screen popout layouts.</em>
+    </td>
+    <td width="50%" align="center">
+      <img src="data/screenshots/v0.50/09-package-manager.png" alt="Packages Ribbon Bar" width="100%"><br>
+      <em>Figure 9: Unified R (CRAN / Bioconductor / renv) and Python (PyPI / uv) package installer ribbon.</em>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="data/screenshots/v0.50/10-collapsed-ribbon.png" alt="Collapsed Ribbon Mode" width="100%"><br>
+      <em>Figure 10: Collapsed ribbon deck (Ctrl+F1) maximizing vertical workspace height.</em>
+    </td>
+    <td width="50%" align="center">
+      <img src="data/screenshots/v0.50/11-toolchain-setup.png" alt="Toolchain Setup" width="100%"><br>
+      <em>Figure 11: First-run Micromamba Toolchain Setup for isolated Python, R, LaTeX, and Quarto environments.</em>
     </td>
   </tr>
 </table>
