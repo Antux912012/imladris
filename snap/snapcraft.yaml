@@ -1,4 +1,4 @@
-# Snapcraft manifest for Imladris v0.50.1 (strict confinement on core26 + gnome extension).
+# Snapcraft manifest for Imladris v0.60.0 (strict confinement on core26 + gnome extension).
 # Multi-arch (amd64, arm64); for local destructive-mode builds pass:
 #   snapcraft pack --destructive-mode --platform=amd64
 # Verify squashfs before upload (meta/snap.yaml, meta/gui/icon.png, .desktop, bin):
@@ -54,6 +54,7 @@ parts:
       - usr/share/metainfo/io.github.Antux912012.Imladris.metainfo.xml
     build-packages:
       - desktop-file-utils
+      - g++
       - gettext
       - libadwaita-1-dev
       - libcairo2-dev
@@ -67,6 +68,8 @@ parts:
       - libsecret-1-dev
       - libsoup-3.0-dev
       - libsqlite3-dev
+      - libssl-dev
+      - libvte-2.91-gtk4-dev
       - libwebkitgtk-6.0-dev
       - linux-libc-dev
       - meson
@@ -81,6 +84,7 @@ parts:
     stage-packages:
       - libgee-0.8-2
       - libgtksourceview-5-0
+      - libvte-2.91-gtk4-0
     prime:
       - -usr/lib/*/libglib-2.0*
       - -usr/lib/*/libgobject-2.0*

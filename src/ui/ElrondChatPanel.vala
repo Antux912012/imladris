@@ -541,7 +541,7 @@ namespace Imladris.UI {
                         stream_dirty = true;
                     };
 
-                    if (agent_mode_btn != null && agent_mode_btn.active && !controller.is_ready && (has_cloud_or_local_api || has_failover_backup)) {
+                    if (agent_mode_btn != null && agent_mode_btn.active && (controller.is_ready || has_cloud_or_local_api || has_failover_backup)) {
                         string agent_sys = "You are Elrond Agent inside Imladris IDE (R, Python, Quarto, LaTeX, Biostats). Use tools to inspect the active document, tabs, or environment before proposing or applying edits. Keep explanations concise.";
                         response = yield ElrondAgentLoop.run_async (
                             agent_sys,

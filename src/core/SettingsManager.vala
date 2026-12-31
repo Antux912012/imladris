@@ -969,25 +969,37 @@ namespace Imladris.Core {
             if (path == null || !GLib.FileUtils.test (path, GLib.FileTest.EXISTS)) {
                 return;
             }
+            string raw_json = "";
             try {
-                var parser = new Json.Parser ();
-                parser.load_from_file (path);
-                var root = parser.get_root ();
-                if (root == null || root.get_node_type () != Json.NodeType.OBJECT) {
-                    return;
+                if (!GLib.FileUtils.get_contents (path, out raw_json)) {
+                    throw new GLib.FileError.FAILED ("Cannot read policy file.");
                 }
-                var obj = root.get_object ();
-                if (obj.has_member ("airgapped_mode") && obj.get_boolean_member ("airgapped_mode")) {
+                Imladris.Mithril.PolicyResult parsed;
+                Imladris.Mithril.parse_enterprise_policy (raw_json, out parsed);
+                if (!parsed.valid) {
+                    GLib.warning ("Enterprise policy %s failed closed: %s", path, parsed.error_message ?? "invalid JSON");
+                    _airgapped_mode = true;
+                    _airgapped_policy_locked = true;
+                    _phi_data_lock = true;
+                    _phi_policy_locked = true;
+                    GLib.Environment.set_variable ("IMLADRIS_AIRGAPPED", "1", true);
+                }
+                if (parsed.airgapped_locked) {
                     _airgapped_mode = true;
                     _airgapped_policy_locked = true;
                     GLib.Environment.set_variable ("IMLADRIS_AIRGAPPED", "1", true);
                 }
-                if (obj.has_member ("phi_data_lock") && obj.get_boolean_member ("phi_data_lock")) {
+                if (parsed.phi_lock_locked) {
                     _phi_data_lock = true;
                     _phi_policy_locked = true;
                 }
             } catch (GLib.Error e) {
-                GLib.warning ("Failed to parse enterprise policy %s: %s", path, e.message);
+                GLib.warning ("Failed to load enterprise policy %s (failing closed): %s", path, e.message);
+                _airgapped_mode = true;
+                _airgapped_policy_locked = true;
+                _phi_data_lock = true;
+                _phi_policy_locked = true;
+                GLib.Environment.set_variable ("IMLADRIS_AIRGAPPED", "1", true);
             }
             if (airgapped_mode) {
                 GLib.Environment.set_variable ("IMLADRIS_AIRGAPPED", "1", true);

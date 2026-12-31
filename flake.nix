@@ -20,7 +20,7 @@
         {
           default = pkgs.stdenv.mkDerivation {
             pname = "imladris";
-            version = "0.50.1";
+            version = "0.60.0";
 
             src = self;
 
@@ -40,6 +40,8 @@
               libadwaita
               gtksourceview5
               webkitgtk_6_0
+              vte-gtk4
+              openssl
               libsoup_3
               json-glib
               sqlite

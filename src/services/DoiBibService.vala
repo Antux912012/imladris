@@ -121,7 +121,7 @@ namespace Imladris.Services {
             string url = @"https://export.arxiv.org/api/query?id_list=$escaped_id";
             var msg = new Soup.Message ("GET", url);
             msg.request_headers.append ("Accept", "application/atom+xml");
-            var bytes = yield session.send_and_read_async (msg, Priority.DEFAULT, null);
+            var bytes = yield Core.PolicyTransportFactory.send_and_read_async (session, msg, false, null);
             if (msg.status_code == 200 && bytes != null) {
                 string body = Core.PlatformUtils.bytes_to_string (bytes);
                 string? bib = arxiv_atom_to_bibtex (body, arxiv_id);
@@ -217,7 +217,7 @@ namespace Imladris.Services {
             string url = @"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id=$pmid&retmode=json";
             var msg = new Soup.Message ("GET", url);
             msg.request_headers.append ("Accept", "application/json");
-            var bytes = yield session.send_and_read_async (msg, Priority.DEFAULT, null);
+            var bytes = yield Core.PolicyTransportFactory.send_and_read_async (session, msg, false, null);
             if (msg.status_code == 200 && bytes != null) {
                 string body = Core.PlatformUtils.bytes_to_string (bytes);
                 string? bib = pubmed_json_to_bibtex (body, pmid);
@@ -330,7 +330,7 @@ namespace Imladris.Services {
                 string cr_url = @"https://api.crossref.org/works/$encoded_doi";
                 var msg = new Soup.Message ("GET", cr_url);
                 msg.request_headers.append ("Accept", "application/json");
-                var bytes = yield session.send_and_read_async (msg, Priority.DEFAULT, null);
+                var bytes = yield Core.PolicyTransportFactory.send_and_read_async (session, msg, false, null);
                 if (msg.status_code == 200 && bytes != null) {
                     string body = Core.PlatformUtils.bytes_to_string (bytes);
                     string? bib = crossref_json_to_bibtex (body, doi);
@@ -345,7 +345,7 @@ namespace Imladris.Services {
             // Tier 2: doi.org BibTeX content negotiation
             var doi_msg = new Soup.Message ("GET", @"https://doi.org/$encoded_doi");
             doi_msg.request_headers.append ("Accept", "application/x-bibtex");
-            var doi_bytes = yield session.send_and_read_async (doi_msg, Priority.DEFAULT, null);
+            var doi_bytes = yield Core.PolicyTransportFactory.send_and_read_async (session, doi_msg, false, null);
             if (doi_msg.status_code >= 200 && doi_msg.status_code < 300 && doi_bytes != null) {
                 string raw_bib = Core.PlatformUtils.bytes_to_string (doi_bytes).strip ();
                 if (raw_bib.has_prefix ("@")) {

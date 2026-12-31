@@ -325,7 +325,7 @@ namespace Imladris.Bridges.WebSync {
 
             GLib.Bytes resp_bytes;
             try {
-                resp_bytes = yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, cancellable);
+                resp_bytes = yield Imladris.Core.PolicyTransportFactory.send_and_read_async (session, msg, false, cancellable);
             } catch (GLib.Error e) {
                 is_online = false;
                 throw new WebSyncError.OFFLINE (@"Cannot reach $(_instance_url): $(e.message)");

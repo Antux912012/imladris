@@ -165,7 +165,6 @@ namespace Imladris.Services {
         public async string publish_project_async (string local_dir, string repo_name, string description, bool is_private, Cancellable? cancellable = null) throws GLib.Error {
             validate_egress ();
             var repo = yield create_repo_async (repo_name, description, is_private, cancellable);
-            string auth_url = build_authenticated_git_url (repo.clone_url);
 
             if (!GLib.FileUtils.test (GLib.Path.build_filename (local_dir, ".git"), GLib.FileTest.IS_DIR)) {
                 yield run_git_async (local_dir, { "git", "init", "-b", "main" }, cancellable);
@@ -180,7 +179,7 @@ namespace Imladris.Services {
                 yield run_git_async (local_dir, { "git", "remote", "remove", "origin" }, cancellable);
             } catch (GLib.Error e) {}
             yield run_git_async (local_dir, { "git", "remote", "add", "origin", repo.clone_url }, cancellable);
-            yield run_git_async (local_dir, { "git", "push", "-u", auth_url, "HEAD:refs/heads/main" }, cancellable);
+            yield run_git_authenticated_async (local_dir, { "git", "push", "-u", repo.clone_url, "HEAD:refs/heads/main" }, cancellable);
             return repo.html_url;
         }
 
@@ -235,8 +234,8 @@ jobs:
                 yield run_git_async (local_dir, { "git", "commit", "-m", "Publish report/docs to GitHub Pages" }, cancellable);
             } catch (GLib.Error e) {}
 
-            string auth_url = build_authenticated_git_url ("https://github.com/" + full_name + ".git");
-            yield run_git_async (local_dir, { "git", "push", auth_url, "HEAD:refs/heads/main" }, cancellable);
+            string repo_url = "https://github.com/" + full_name + ".git";
+            yield run_git_authenticated_async (local_dir, { "git", "push", repo_url, "HEAD:refs/heads/main" }, cancellable);
 
             try {
                 yield api_request_async ("POST", "/repos/%s/pages".printf (full_name), "{\"build_type\":\"workflow\"}", cancellable);
@@ -253,29 +252,69 @@ jobs:
 
         public async string publish_wiki_page_async (string full_name, string page_title, string markdown_content, Cancellable? cancellable = null) throws GLib.Error {
             validate_egress ();
-            string wiki_url = build_authenticated_git_url ("https://github.com/%s.wiki.git".printf (full_name));
+            string wiki_url = "https://github.com/%s.wiki.git".printf (full_name);
             string tmp_dir = GLib.DirUtils.make_tmp ("imladris-wiki-XXXXXX");
             try {
-                yield run_git_async (tmp_dir, { "git", "clone", wiki_url, "." }, cancellable);
+                yield run_git_authenticated_async (tmp_dir, { "git", "clone", wiki_url, "." }, cancellable);
                 string safe_title = page_title.strip ().replace (" ", "-").replace ("/", "-");
                 if (safe_title.length == 0) safe_title = "Home";
                 string md_path = GLib.Path.build_filename (tmp_dir, safe_title + ".md");
                 GLib.FileUtils.set_contents (md_path, markdown_content);
                 yield run_git_async (tmp_dir, { "git", "add", safe_title + ".md" }, cancellable);
                 yield run_git_async (tmp_dir, { "git", "commit", "-m", "Publish %s from Imladris".printf (safe_title) }, cancellable);
-                yield run_git_async (tmp_dir, { "git", "push", "origin", "HEAD" }, cancellable);
+                yield run_git_authenticated_async (tmp_dir, { "git", "push", "origin", "HEAD" }, cancellable);
                 return "https://github.com/%s/wiki/%s".printf (full_name, safe_title);
             } finally {
                 delete_tree_recursive (tmp_dir);
             }
         }
 
-        private string build_authenticated_git_url (string raw_url) {
+        private static string redact_token_text (string text) {
+            string sanitized = text.strip ();
+            try {
+                var rx = new GLib.Regex ("x-access-token:[^@\\s]+@");
+                sanitized = rx.replace (sanitized, -1, 0, "x-access-token:[REDACTED]@");
+            } catch (GLib.RegexError re) {}
+            return sanitized;
+        }
+
+        private async void run_git_authenticated_async (string cwd, string[] argv, Cancellable? cancellable) throws GLib.Error {
             string token = get_active_token ();
-            if (token.length > 0 && raw_url.has_prefix ("https://")) {
-                return "https://x-access-token:" + token + "@" + raw_url.substring (8);
+            if (token.length == 0) {
+                yield run_git_async (cwd, argv, cancellable);
+                return;
             }
-            return raw_url;
+            string run_dir = GLib.Path.build_filename (GLib.Environment.get_user_runtime_dir (), "imladris");
+            GLib.DirUtils.create_with_parents (run_dir, 0700);
+            string askpass_tmpl = GLib.Path.build_filename (run_dir, "askpass-XXXXXX");
+            string askpass_path = "";
+            try {
+                int fd = GLib.FileUtils.mkstemp (askpass_tmpl);
+                if (fd < 0) {
+                    throw new GLib.IOError.FAILED ("Failed to create temporary GIT_ASKPASS script.");
+                }
+                askpass_path = askpass_tmpl;
+                GLib.FileUtils.close (fd);
+                string script = "#!/bin/sh\ncase \"$1\" in\n  *Username*) printf 'x-access-token\\n' ;;\n  *) printf '%s\\n' \"$IMLADRIS_GIT_TOKEN\" ;;\nesac\n";
+                GLib.FileUtils.set_contents (askpass_path, script);
+                GLib.FileUtils.chmod (askpass_path, 0700);
+
+                var launcher = new SubprocessLauncher (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
+                launcher.set_cwd (cwd);
+                launcher.setenv ("GIT_TERMINAL_PROMPT", "0", true);
+                launcher.setenv ("GIT_ASKPASS", askpass_path, true);
+                launcher.setenv ("IMLADRIS_GIT_TOKEN", token, true);
+                var proc = launcher.spawnv (argv);
+                string out_s, err_s;
+                yield proc.communicate_utf8_async (null, cancellable, out out_s, out err_s);
+                if (!proc.get_successful ()) {
+                    throw new GLib.IOError.FAILED ("git %s failed: %s".printf (argv.length > 1 ? argv[1] : "", redact_token_text (err_s)));
+                }
+            } finally {
+                if (askpass_path.length > 0) {
+                    GLib.FileUtils.unlink (askpass_path);
+                }
+            }
         }
 
         private static async void run_git_async (string cwd, string[] argv, Cancellable? cancellable) throws GLib.Error {

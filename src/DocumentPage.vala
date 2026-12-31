@@ -40,6 +40,12 @@ namespace Imladris {
                 return "";
             }
         }
+        public Core.WorkspaceContext get_workspace_context () {
+            string dir = current_project_dir;
+            string ptype = project_type.to_string ().down ();
+            bool sandboxed = (project_type != ProjectType.STANDARD);
+            return new Core.WorkspaceContext (dir, ptype, doc_id, sandboxed);
+        }
         private unowned Window? parent_window;
         private uint update_debounce_id = 0;
         private int web_process_crashes = 0;

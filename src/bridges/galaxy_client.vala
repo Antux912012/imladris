@@ -309,7 +309,7 @@ namespace Imladris {
             msg.request_headers.append ("Accept", "application/json");
             msg.request_headers.append ("User-Agent", "Imladris-Workbench/1.0 (GTK4; Vala)");
 
-            GLib.Bytes bytes = yield session.send_and_read_async (msg, GLib.Priority.DEFAULT, cancellable);
+            GLib.Bytes bytes = yield Core.PolicyTransportFactory.send_and_read_async (session, msg, false, cancellable);
             uint status = msg.status_code;
 
             if (status == 401 || status == 403) {

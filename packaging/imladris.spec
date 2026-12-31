@@ -1,5 +1,5 @@
 Name:           imladris
-Version:        0.50.1
+Version:        0.60.0
 Release:        1%{?dist}
 Summary:        Native scientific notebook studio for Quarto, R, Python, and Jupyter
 
@@ -8,6 +8,7 @@ URL:            https://antux912012.github.io/imladris/
 Source0:        %{name}-%{version}.tar.gz
 
 BuildRequires:  gcc
+BuildRequires:  gcc-c++
 BuildRequires:  meson >= 0.60
 %if 0%{?suse_version}
 BuildRequires:  ninja
@@ -23,6 +24,8 @@ BuildRequires:  pkgconfig(libadwaita-1) >= 1.8
 BuildRequires:  pkgconfig(gtksourceview-5) >= 5.10
 BuildRequires:  pkgconfig(webkitgtk-6.0)
 BuildRequires:  pkgconfig(javascriptcoregtk-6.0)
+BuildRequires:  pkgconfig(vte-2.91-gtk4) >= 0.76
+BuildRequires:  pkgconfig(libcrypto) >= 3.0
 BuildRequires:  pkgconfig(cairo)
 BuildRequires:  pkgconfig(pangocairo)
 BuildRequires:  pkgconfig(zlib)
@@ -86,6 +89,7 @@ export GSETTINGS_BACKEND=memory
 %license LICENSE COPYING NOTICE
 %doc README.md
 %{_bindir}/imladris
+%{_libexecdir}/imladris-palantir-agent
 %{_datadir}/applications/io.github.Antux912012.Imladris.desktop
 %{_datadir}/metainfo/io.github.Antux912012.Imladris.metainfo.xml
 %{_datadir}/glib-2.0/schemas/io.github.Antux912012.Imladris.gschema.xml

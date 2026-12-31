@@ -42,6 +42,13 @@ namespace Imladris {
         private Gtk.Label elrond_telemetry_label;
 
         public string current_project_dir { get; private set; default = ""; }
+        public Core.WorkspaceContext get_active_workspace_context () {
+            var active = get_active_document ();
+            if (active != null) {
+                return active.get_workspace_context ();
+            }
+            return new Core.WorkspaceContext (current_project_dir, "standard", "window", false);
+        }
         public ProjectType current_project_type { get; private set; default = ProjectType.STANDARD; }
 
         // Ribbon buttons tracked for Context-Aware State Machine (Pillar 2)

@@ -21,7 +21,7 @@ namespace Imladris.Core {
 
     public class ProvenanceAttestationService : GLib.Object {
 
-        public const string VERSION = "0.49.6";
+        public const string VERSION = Imladris.VERSION;
 
         public static string compute_sha256_string (string content) {
             return GLib.Checksum.compute_for_string (GLib.ChecksumType.SHA256, content);
@@ -212,6 +212,122 @@ namespace Imladris.Core {
             );
 
             return manifest_path;
+        }
+
+        private static string node_to_compact_json (Json.Node? node, string fallback) {
+            if (node == null) return fallback;
+            var gen = new Json.Generator ();
+            gen.pretty = false;
+            gen.set_root (node);
+            return gen.to_data (null);
+        }
+
+        private static string? get_required_string (Json.Object obj, string key) {
+            if (!obj.has_member (key)) return null;
+            var node = obj.get_member (key);
+            if (node == null || node.is_null () || node.get_node_type () != Json.NodeType.VALUE) return null;
+            if (node.get_value_type () != typeof (string)) return null;
+            return node.get_string ();
+        }
+
+        public static int verify_provenance_cli (string lock_path, string? trusted_key_path = null) {
+            try {
+                string raw;
+                if (!GLib.FileUtils.get_contents (lock_path, out raw)) {
+                    stderr.printf ("FAIL: Cannot read provenance lockfile: %s\n", lock_path);
+                    return 1;
+                }
+                var parser = new Json.Parser ();
+                parser.load_from_data (raw, -1);
+                var root = parser.get_root ();
+                if (root == null || root.get_node_type () != Json.NodeType.OBJECT) {
+                    stderr.printf ("FAIL: Invalid provenance JSON root.\n");
+                    return 1;
+                }
+                var obj = root.get_object ();
+                string? expected_root = get_required_string (obj, "merkleRoot");
+                string? ts = get_required_string (obj, "timestampUtc");
+                if (expected_root == null || ts == null ||
+                    !obj.has_member ("manuscript") || obj.get_member ("manuscript").get_node_type () != Json.NodeType.OBJECT ||
+                    !obj.has_member ("signature") || obj.get_member ("signature").get_node_type () != Json.NodeType.OBJECT) {
+                    stderr.printf ("FAIL: Missing or invalid v3 Ed25519 receipt fields.\n");
+                    return 1;
+                }
+
+                var ms_obj = obj.get_object_member ("manuscript");
+                string? ms_sha = get_required_string (ms_obj, "sha256");
+                string? ms_path = get_required_string (ms_obj, "path");
+                if (ms_sha == null || ms_path == null) {
+                    stderr.printf ("FAIL: Missing manuscript path or sha256.\n");
+                    return 1;
+                }
+                string? actual_ms_sha = compute_sha256_file (ms_path);
+                if (actual_ms_sha == null || actual_ms_sha != ms_sha) {
+                    stderr.printf ("FAIL: Manuscript hash mismatch for %s\n", ms_path);
+                    return 1;
+                }
+
+                string inputs_json = node_to_compact_json (obj.get_member ("inputsManifest"), "[]");
+                string env_json = node_to_compact_json (obj.get_member ("environmentManifest"), "{}");
+                string outputs_json = node_to_compact_json (obj.get_member ("outputsManifest"), "[]");
+                string ai_json = node_to_compact_json (obj.get_member ("aiAttributionClaims"), "[]");
+
+                string? recomputed_root = Imladris.Mithril.compute_merkle_root (
+                    ms_sha, inputs_json, env_json, outputs_json, ai_json, ts
+                );
+                if (recomputed_root == null || recomputed_root != expected_root) {
+                    stderr.printf ("FAIL: Merkle root mismatch.\n");
+                    return 1;
+                }
+
+                var sig_obj = obj.get_object_member ("signature");
+                string? sig_b64 = get_required_string (sig_obj, "signatureB64");
+                string? pub_path = (trusted_key_path != null && trusted_key_path.length > 0)
+                    ? trusted_key_path
+                    : get_required_string (sig_obj, "publicKeyPath");
+                if (pub_path == null || sig_b64 == null) {
+                    stderr.printf ("FAIL: Missing public key path or signatureB64.\n");
+                    return 1;
+                }
+                if (trusted_key_path == null || trusted_key_path.length == 0) {
+                    stderr.printf ("WARN: Using self-asserted publicKeyPath from receipt; pass --trusted-key for strict verification.\n");
+                }
+                string? verr = null;
+                if (!Imladris.Mithril.ed25519_verify_hex (pub_path, expected_root, sig_b64, out verr)) {
+                    stderr.printf ("FAIL: Ed25519 signature invalid: %s\n", verr ?? "unknown");
+                    return 1;
+                }
+
+                // Re-hash referenced output files on disk.
+                if (obj.has_member ("outputsManifest") && obj.get_member ("outputsManifest").get_node_type () == Json.NodeType.ARRAY) {
+                    var outs = obj.get_array_member ("outputsManifest");
+                    for (uint i = 0; i < outs.get_length (); i++) {
+                        var item_node = outs.get_element (i);
+                        if (item_node == null || item_node.get_node_type () != Json.NodeType.OBJECT) {
+                            stderr.printf ("FAIL: Invalid outputsManifest entry.\n");
+                            return 1;
+                        }
+                        var item = item_node.get_object ();
+                        string? opath = get_required_string (item, "path");
+                        string? osha = get_required_string (item, "sha256");
+                        if (opath == null || osha == null) {
+                            stderr.printf ("FAIL: Incomplete outputsManifest entry.\n");
+                            return 1;
+                        }
+                        string? actual = compute_sha256_file (opath);
+                        if (actual == null || actual != osha) {
+                            stderr.printf ("FAIL: Output artifact hash mismatch for %s\n", opath);
+                            return 1;
+                        }
+                    }
+                }
+
+                stdout.printf ("OK: Verified Ed25519 Merkle provenance receipt %s\n", expected_root);
+                return 0;
+            } catch (GLib.Error e) {
+                stderr.printf ("FAIL: %s\n", e.message);
+                return 1;
+            }
         }
     }
 }

@@ -21,6 +21,24 @@ namespace Imladris {
             return 0;
         }
 
+        for (int i = 1; i < args.length; i++) {
+            if (args[i] == "--verify-provenance") {
+                if (i + 1 >= args.length) {
+                    stderr.printf ("Usage: imladris --verify-provenance <provenance.lock.json> [--trusted-key <pub.pem>]\n");
+                    return 1;
+                }
+                string lock_path = args[i + 1];
+                string? trusted_key = null;
+                for (int j = i + 2; j < args.length; j++) {
+                    if (args[j] == "--trusted-key" && j + 1 < args.length) {
+                        trusted_key = args[j + 1];
+                        break;
+                    }
+                }
+                return Imladris.Core.ProvenanceAttestationService.verify_provenance_cli (lock_path, trusted_key);
+            }
+        }
+
         // Configure GTK4 GSK Hardware Acceleration (OpenGL / Vulkan / Cairo) before Display init
         if (GLib.Environment.get_variable ("GSK_RENDERER") == null) {
             bool hw_accel = true;
@@ -71,11 +89,14 @@ namespace Imladris {
             if (GLib.FileUtils.get_contents ("/proc/cpuinfo", out cpuinfo)) {
                 foreach (string ln in cpuinfo.split ("\n")) {
                     if (ln.has_prefix ("model name")) {
-                        if (ln.contains ("Intel(R)") && (
-                            ln.contains ("-4") || ln.contains ("-3") || ln.contains ("-2") ||
-                            ln.contains ("Haswell") || ln.contains ("Ivy Bridge") || ln.contains ("Sandy Bridge")
-                        )) {
-                            return true;
+                        if (ln.contains ("Intel(R)")) {
+                            try {
+                                var legacy_intel_re = new GLib.Regex ("i[357]-[234][0-9]{3}[A-Z0-9]*\\b", GLib.RegexCompileFlags.OPTIMIZE);
+                                if (legacy_intel_re.match (ln) ||
+                                    ln.contains ("Haswell") || ln.contains ("Ivy Bridge") || ln.contains ("Sandy Bridge")) {
+                                    return true;
+                                }
+                            } catch (GLib.Error e) {}
                         }
                         break;
                     }

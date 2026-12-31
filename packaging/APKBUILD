@@ -1,6 +1,6 @@
 # Maintainer: Antonio De Gaetano <antux912012@users.noreply.github.com>
 pkgname=imladris
-pkgver=0.50.1
+pkgver=0.60.0
 pkgrel=0
 pkgdesc="Native GTK4/Libadwaita polyglot scientific workbench for Quarto, R, Python, Julia, LaTeX, and AI"
 url="https://github.com/Antux912012/imladris"
@@ -15,13 +15,16 @@ depends="
 	libgee
 	libsecret
 	libsoup3
+	openssl
 	pango
 	sqlite-libs
+	vte-gtk4
 	webkitgtk-6.0
 	zlib
 "
 makedepends="
 	cairo-dev
+	g++
 	glib-dev
 	gtk4.0-dev
 	gtksourceview5-dev
@@ -32,10 +35,12 @@ makedepends="
 	libsoup3-dev
 	meson
 	ninja
+	openssl-dev
 	pango-dev
 	pkgconf
 	sqlite-dev
 	vala
+	vte-gtk4-dev
 	webkitgtk-6.0-dev
 	zlib-dev
 "
