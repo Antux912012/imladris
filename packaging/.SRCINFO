@@ -1,6 +1,6 @@
 pkgbase = imladris
 	pkgdesc = Native scientific notebook IDE for Quarto, R, Python & Jupyter with GTK4 and AI
-	pkgver = 0.50.1
+	pkgver = 0.60.0
 	pkgrel = 1
 	url = https://antux912012.github.io/imladris/
 	arch = x86_64
@@ -15,6 +15,8 @@ pkgbase = imladris
 	depends = libadwaita>=1.8
 	depends = gtksourceview5>=5.10
 	depends = webkitgtk-6.0
+	depends = vte4
+	depends = openssl
 	depends = libsecret
 	depends = libsoup3
 	depends = json-glib
@@ -42,7 +44,7 @@ pkgbase = imladris
 	provides = imladris-toolchain
 	conflicts = imladris-toolchain
 	replaces = imladris-toolchain
-	source = imladris-0.50.1.tar.gz::https://github.com/Antux912012/imladris/archive/refs/tags/v0.50.1.tar.gz
-	sha256sums = cbbddd6b10871cd832a0966067947b7f5a10ec0651eaf8eb450c38216d362765
+	source = imladris-0.60.0.tar.gz::https://github.com/Antux912012/imladris/archive/refs/tags/v0.60.0.tar.gz
+	sha256sums = 34a94c9458329594c947543b28d54d38b44ab3327a3f5853b330c93fe3cf7bef
 
 pkgname = imladris

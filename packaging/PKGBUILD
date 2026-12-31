@@ -54,7 +54,7 @@ source=(
     "$pkgname-$pkgver.tar.gz::https://github.com/Antux912012/imladris/archive/refs/tags/v$pkgver.tar.gz"
 )
 # Maintainer note: run `updpkgsums` after tagging v$pkgver
-sha256sums=('cbbddd6b10871cd832a0966067947b7f5a10ec0651eaf8eb450c38216d362765')
+sha256sums=('34a94c9458329594c947543b28d54d38b44ab3327a3f5853b330c93fe3cf7bef')
 
 build() {
     cd "$srcdir/imladris-$pkgver"
