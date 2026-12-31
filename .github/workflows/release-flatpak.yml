@@ -69,7 +69,7 @@ jobs:
             io.github.Antux912012.Imladris.yml
           flatpak build-bundle --arch="${FP_ARCH}" repo "io.github.Antux912012.Imladris-${FP_ARCH}.flatpak" io.github.Antux912012.Imladris stable
           (cd build-dir/files && tar --no-same-owner --numeric-owner --owner=0 --group=0 \
-            -czf "${GITHUB_WORKSPACE}/io.github.Antux912012.Imladris-flatpak-${FP_ARCH}.tar.gz" $(ls -d bin lib share 2>/dev/null))
+            -czf "${GITHUB_WORKSPACE}/io.github.Antux912012.Imladris-flatpak-${FP_ARCH}.tar.gz" $(ls -d bin lib libexec share 2>/dev/null))
           sha256sum "io.github.Antux912012.Imladris-flatpak-${FP_ARCH}.tar.gz" "io.github.Antux912012.Imladris-${FP_ARCH}.flatpak"
 
       - name: Upload assets to GitHub Release

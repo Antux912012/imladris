@@ -27,6 +27,24 @@ cleanup:
   - '*.la'
   - '*.a'
 modules:
+  - name: vte
+    buildsystem: meson
+    config-opts:
+      - -Dgtk3=false
+      - -Dgtk4=true
+      - -Dvapi=true
+      - -Dgir=false
+      - -Ddocs=false
+      - -Dglade=false
+      - -D_systemd=false
+      - -Dgnutls=false
+      - -Dicu=true
+      - -Dlz4=false
+      - -Dsimd=false
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/vte/0.82/vte-0.82.4.tar.xz
+        sha256: 6b1c06fb4df10c82661e3596130fc6bf77a2fa9f57d8432826b1d5eca23bf3e1
   - name: imladris
     buildsystem: meson
     config-opts:
