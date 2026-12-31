@@ -33,7 +33,7 @@ modules:
       - -Dgtk3=false
       - -Dgtk4=true
       - -Dvapi=true
-      - -Dgir=false
+      - -Dgir=true
       - -Ddocs=false
       - -Dglade=false
       - -D_systemd=false
