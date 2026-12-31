@@ -392,6 +392,18 @@ Imladris is engineered as a **local-first, zero-telemetry** scientific workbench
 
 ---
 
+## Companion Ecosystem
+
+Imladris is part of a unified open-source scientific &amp; GNU/Linux workstation suite:
+
+| Project | Role | Stack &amp; Links |
+| :--- | :--- | :--- |
+| **[Imladris on Web](https://github.com/Antux912012/imladris-on-web)** (`v0.4.1`) | Self-hosted collaborative CRDT authoring and execution studio bringing Imladris notebooks and peer review to browser teams and regulated research labs. | `React 19`, `TypeScript`, `Fastify`, `Yjs`, `FastAPI` · [Repository](https://github.com/Antux912012/imladris-on-web) |
+| **[SilMOriL](https://github.com/Antux912012/Pymol-gtk)** (`v1.0.0`) | Native GTK4/Libadwaita 3D molecular visualization workbench *based on PyMOL™ technology* (formerly PyMOL-GTK). Hardened EGL bridge, fractional DPI, AlphaFold pLDDT, Explore/Analyze/Expert modes &amp; Unix-socket MCP bridge. | `C++`, `Python 3.14`, `EGL`, `GTK4` · [Release v1.0.0](https://github.com/Antux912012/Pymol-gtk/releases/tag/v1.0.0) · [FlatPark](https://flatpark.org/apps/io.github.antux912012.PyMOLGTK/) |
+| **[Belfalas](https://github.com/Antux912012/Belfalas)** (`v1.2.3`) | Native GTK4/Libadwaita/Vala presentation studio supporting Visual Canvas, Markdown/CSS (Reveal.js), and LaTeX Beamer slide decks for scientific talks. | `Vala`, `GTK4`, `Libadwaita`, `Poppler` · [Repository](https://github.com/Antux912012/Belfalas) |
+
+---
+
 ## Acknowledgements ("Made Possible By")
 
 Imladris builds on the work of the open-source maintainers, scientific toolmakers, and public research infrastructures whose software and open data standards make reproducible, local-first science possible:
