@@ -39,8 +39,6 @@ modules:
       - -D_systemd=false
       - -Dgnutls=false
       - -Dicu=true
-      - -Dlz4=false
-      - -Dsimd=false
     sources:
       - type: archive
         url: https://download.gnome.org/sources/vte/0.82/vte-0.82.4.tar.xz
